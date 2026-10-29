@@ -1,0 +1,114 @@
+{
+ "id": 23,
+ "title": "AI-First Startup Hackathon | Build a Startup Using AI Only",
+ "description": "<h2>🌍 Overview</h2><p>The <strong>AI-First Startup Hackathon</strong> is not just another coding event. This is where <strong>AI becomes your co-founder</strong>.</p><p>Participants are challenged to <strong>build a fully functional startup</strong> using AI for everything:</p><p>• Idea generation<br>• Market research<br>• UI/UX design<br>• Coding<br>• Testing<br>• Deployment<br>• Pitch creation</p><p>No traditional workflows. No manual-first development.</p><p>This is <strong>Vibe Coding, AI-Agents and Agentic AI at its peak</strong> where AI drives execution from zero to launch.</p><h2>🎯 Objective</h2><p>Build a <strong>real, usable startup product</strong> in record time using AI-first workflows.</p><p>By the end of the hackathon, every team must deliver one of the components of a startup function.</p><p>• A working product (web or mobile, or agent)<br>• AI-generated or AI-assisted codebase<br>• Live deployed application<br>• Pitch deck created using AI<br>• Demo video</p><h2>🧠 What is AI-First Building?</h2><p>AI-First means:</p><p>• AI is the <strong>primary builder</strong>, not assistant<br>• Humans guide, validate, and refine<br>• 80%+ of execution must be AI-driven<br>• Tools like ChatGPT, Claude, Copilot, n8n, AI agents frameworks, OpenClaw and others</p><h2>🏆 Hackathon Tracks</h2><p>Participants can choose one of the following startup tracks:</p><h3>💡 AI SaaS Startup</h3><p>Build a SaaS product powered by AI</p><h3>🏥 AI for Healthcare</h3><p>Diagnostics, wellness, or patient experience</p><h3>💰 AI FinTech</h3><p>Payments, fraud detection, trading tools</p><h3>🎓 AI for Education</h3><p>Learning platforms, skill assessment</p><h3>🌱 AI in any startup </h3><p>Climate, productivity, accessibility, or any other idea outside of the above tracks is acceptable </p><h2>⚙️ Rules &amp; Requirements</h2><p>• Minimum 1 and maximum 6 members per team<br>• At least <strong>80% of the product must be built using AI tools</strong><br>• Manual coding should be minimal<br>• Teams must <strong>document how AI was used</strong><br>• All submissions must be original</p><h2>🧪 Judging Criteria (AI Era Ready)</h2><img class=\"rounded-lg max-w-full h-auto\" src=\"https://khajana.blob.core.windows.net/hackindia/editor/1775269909992_fp26n6_Winning_Criteria.webp\"><h2>🚀 What Makes This Hackathon Unique</h2><p>• AI replaces traditional development workflows<br>• Focus on <strong>speed + execution + product thinking</strong><br>• Real startup mindset, not just prototypes<br>• Build in days what used to take months</p><h2>🧑‍💻 Deliverables</h2><p>Each team must submit:</p><p>• GitHub repository<br>• Live deployed app<br>• 3–5 min demo video<br>• Pitch deck<br>• AI usage report (tools + prompts)</p><h2>💰 Prizes &amp; Rewards</h2><p>• 🥇 Winner: $10,000 (In Sharp tokens) + Incubation Opportunity<br>• 🥈 Runner-up: $5,000 (in Sharp tokens)<br>• 🥉 Third Place: $2,000 (in Sharp tokens)<br>• 🎖 Special Awards:<br>• Best AI Usage<br>• Fastest Execution<br>• Most Scalable Idea</p><h2>📊 Bonus: AI Leaderboard</h2><p>We introduce a <strong>real-time leaderboard</strong>:</p><p>• Track team progress<br>• Compare AI usage<br>• See deployment speed<br>• Rank against global participants</p><h2>🎯 Who Should Join?</h2><p>• Developers<br>• Founders<br>• Designers<br>• Students<br>• AI enthusiasts</p><p>If you want to <strong>build startups at AI speed</strong>, this is for you.</p><h2>📅 Format</h2><p>• Duration: 48–72 hours<br>• Mode: Hybrid (Online + Offline hubs)<br>• Final Demo Day: Live judging</p><h2>🔥 Why This Matters</h2><p>We are entering a world where:</p><p>• Startups will be built in days, not years<br>• AI-native founders will dominate<br>• Speed is the biggest competitive advantage</p><p>This hackathon prepares you for that future.</p><h2>🚀 Call to Action</h2><p>Ready to build your startup with AI?</p><p>👉 Join now and compete with the next generation of AI-native builders.</p>",
+ "start_date": "2026-09-02T02:33:00.000Z",
+ "end_date": "2026-11-01T02:33:00.000Z",
+ "location": "Online",
+ "location_url": null,
+ "venue_details": "TBD",
+ "max_participants": 10000,
+ "current_participants": 1656,
+ "prize_pool": "$10,000 (In Sharp tokens) + Incubation Opportunity",
+ "status": "ongoing",
+ "tracks": [
+  "AI",
+  "ML",
+  "AI Agents",
+  "Agentic AI",
+  "Full stack",
+  "Web",
+  "Mobile app"
+ ],
+ "image_url": "https://khajana.blob.core.windows.net/hackindia/events/1790787169836_9hbn6b_cropped-image.webp",
+ "banner_url": "https://khajana.blob.core.windows.net/hackindia/events/1790594058731_5t5c5w_cropped-banner.webp",
+ "registration_start_date": "2026-07-02T02:35:00.000Z",
+ "registration_end_date": "2026-10-01T02:35:00.000Z",
+ "event_type": "hackathon",
+ "is_online": true,
+ "require_github_profile": false,
+ "require_institution": false,
+ "require_sharp_wallet_address": false,
+ "require_team_repo": true,
+ "require_academic_email": false,
+ "require_id_document": false,
+ "meeting_link": null,
+ "rules_url": null,
+ "schedule": [],
+ "sponsors": [],
+ "is_cancelled": false,
+ "show_builders": null,
+ "registration_fee": 0,
+ "registration_fee_currency": "INR",
+ "team_size_min": null,
+ "team_size_max": null,
+ "track_prizes": [],
+ "judging_criteria": [
+  {
+   "name": "AI-First Execution",
+   "weight": 25,
+   "description": "Meaningful use of AI as the primary builder across the product lifecycle."
+  },
+  {
+   "name": "Product & Innovation",
+   "weight": 20,
+   "description": "Originality, product quality, and strength of the solution to a real problem."
+  },
+  {
+   "name": "Functionality & Execution",
+   "weight": 20,
+   "description": "Working product, technical implementation, deployment, and overall execution."
+  },
+  {
+   "name": "Market Potential",
+   "weight": 15,
+   "description": "User need, market opportunity, scalability, and potential to become a viable startup."
+  },
+  {
+   "name": "AI Usage & Workflow",
+   "weight": 10,
+   "description": "Effective use of AI tools, agents, prompts, and AI-first workflows."
+  },
+  {
+   "name": "Demo & Pitch",
+   "weight": 10,
+   "description": "Clarity of the pitch, quality of the demo, storytelling, and ability to communicate the product."
+  }
+ ],
+ "rules": [
+  {
+   "heading": "Who can enter",
+   "body": "Students, working professionals, founders, developers, designers, and AI enthusiasts can participate."
+  },
+  "Teams must have a minimum of 1 member and a maximum of 6 members.",
+  "Every team member must register using their own HackIndia account."
+ ],
+ "faqs": [
+  {
+   "question": "Can I participate without a team?",
+   "answer": "Yes. You can register individually and participate as a solo builder or form a team with other participants."
+  },
+  {
+   "question": "What is the maximum team size?",
+   "answer": "Teams can have 1 to 6 members."
+  },
+  {
+   "question": "Do I need to be a student to participate?",
+   "answer": "No. Students, working professionals, founders, developers, designers and AI enthusiasts can participate."
+  },
+  {
+   "question": "How much of my product needs to be built using AI?",
+   "answer": "At least 80% of the product must be built using AI tools. AI should be the primary builder, while humans guide, validate and refine the work."
+  },
+  {
+   "question": "Do I need to deploy my project?",
+   "answer": "Yes. Teams are expected to submit a live deployed application that judges can access and evaluate."
+  },
+  {
+   "question": "Can I participate remotely?",
+   "answer": "Yes"
+  }
+ ],
+ "unique_team_count": 1042,
+ "participants": "1656/10000"
+}

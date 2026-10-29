@@ -1,0 +1,68 @@
+{
+ "id": 47,
+ "title": "AgentVerse' 26 (Supported by OpenAI)",
+ "description": "<p>Tracks and problem statements releasing soon. Register now.</p><h3>Why Join AgentVerse?</h3><ol><li><p><strong>₹100 Per Member</strong><br>Affordable entry to a global AI agents hackathon.</p></li><li><p><strong>OpenAI API Credits</strong><br>Eligible teams can receive $50 in API credits.</p></li><li><p><strong>₹5,000+ Prize Pool</strong><br>Compete for prizes, including 3 <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"https://stirae.ai/\">Stirae</a> Pro subscriptions offering 3 months of access each to winners with compatible Macs (M1 or newer).</p></li><li><p><strong>Internship Opportunities</strong><br>Connect with potential employers and participating partners. Top teams will be invited to the HackIndia National Finale in Delhi NCR.</p></li><li><p><strong>30K Sharp Tokens</strong><br>Earn tokens through participation and engagement.</p></li><li><p><strong>Certificate &amp; Recognition</strong><br>Showcase your work and get recognized by HackIndia.</p></li><li><p><strong>Build Real AI Agents</strong><br>Create research agents, voice agents, workflow automation, RAG systems, MCP integrations, and more.</p></li></ol><h5>About <span style=\"color: rgb(34, 34, 34);\">Stirae</span></h5><p><span style=\"color: rgb(34, 34, 34);\">Stirae turns your spoken thoughts into writing that sounds like you. With customizable Writing Styles, you decide the tone, structure, wording, and formatting, so the result reflects how you communicate. Use your styles across apps and websites on your Mac, with control over how you sound wherever you write. </span><strong>Website:</strong> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"https://stirae.ai/\">https://stirae.ai/</a></p>",
+ "start_date": "2026-10-29T18:38:00.000Z",
+ "end_date": "2026-11-29T18:38:00.000Z",
+ "location": "Virtual",
+ "location_url": null,
+ "venue_details": null,
+ "max_participants": 10000,
+ "current_participants": 1156,
+ "prize_pool": "$13,000 (OpenAI Credit)",
+ "status": "ongoing",
+ "tracks": [
+  "AI",
+  "AI Agents & Automation",
+  "GenAI"
+ ],
+ "image_url": "https://khajana.blob.core.windows.net/hackindia/events/1792337599013_q0fz18_cropped-image.webp",
+ "banner_url": "https://khajana.blob.core.windows.net/hackindia/events/1790861159692_ow1y1x_cropped-banner.webp",
+ "registration_start_date": "2026-09-21T18:40:00.000Z",
+ "registration_end_date": "2026-10-25T18:40:00.000Z",
+ "event_type": "hackathon",
+ "is_online": true,
+ "require_github_profile": true,
+ "require_institution": true,
+ "require_sharp_wallet_address": false,
+ "require_team_repo": true,
+ "require_academic_email": false,
+ "require_id_document": false,
+ "meeting_link": null,
+ "rules_url": null,
+ "schedule": [],
+ "sponsors": [],
+ "is_cancelled": false,
+ "show_builders": null,
+ "registration_fee": 100,
+ "registration_fee_currency": "INR",
+ "team_size_min": null,
+ "team_size_max": null,
+ "track_prizes": [],
+ "judging_criteria": [],
+ "rules": [],
+ "faqs": [
+  {
+   "question": "What is AgentVerse 2026?",
+   "answer": "AgentVerse is a global, virtual AI agents hackathon supported by OpenAI, where participants build practical AI-powered solutions."
+  },
+  {
+   "question": "Who can participate?",
+   "answer": "Developers, students, AI enthusiasts, and builders interested in creating AI agents are welcome."
+  },
+  {
+   "question": "What is the registration fee?",
+   "answer": "The registration fee is ₹100 per member."
+  },
+  {
+   "question": "Will I receive a certificate?",
+   "answer": "Participants can receive an official certificate of participation, subject to applicable participation requirements."
+  },
+  {
+   "question": "What are Sharp Tokens?",
+   "answer": "Participants can earn Sharp Tokens through eligible participation, contribution, and engagement. Download the App here: https://play.google.com/store/apps/details?id=com.mcn.csharpwallet&hl=en_IN"
+  }
+ ],
+ "unique_team_count": 1040,
+ "participants": "1156/10000"
+}

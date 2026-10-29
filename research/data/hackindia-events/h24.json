@@ -1,0 +1,549 @@
+{
+ "id": 24,
+ "title": "⚖️ AI for Lawyers Hackathon",
+ "description": "<h3>Build the Future of Legal Services Using AI</h3><h2>🌍 Overview</h2><p>The <strong>AI for Lawyers Hackathon</strong> is where law meets automation, intelligence, and efficiency.</p><p>Participants will build AI-powered solutions that can:</p><p>• Automate legal research<br>• Draft contracts and legal documents<br>• Analyze case law and precedents<br>• Improve compliance and risk management<br>• Enhance access to justice</p><p>This is practical innovation for the legal world, powered by AI.</p><h2>🎯 Objective</h2><p>Create real-world legal tech solutions using AI that law firms, corporations, and individuals can use immediately.</p><p>By the end of the hackathon, teams must deliver:</p><p>• A working AI-powered legal tool or platform<br>• Automated document or contract generation system<br>• Legal research or case analysis engine<br>• Compliance or risk monitoring solution<br>• Demo-ready product</p><h2>🧠 What is AI in Law</h2><p>AI in law means:</p><p>• Faster legal research and insights<br>• Automated document drafting<br>• Predictive case analysis<br>• Contract intelligence and review<br>• Scalable legal services</p><hr><h2>🛠 Allowed AI Tools</h2><p>Participants can use:</p><p>• ChatGPT<br>• Claude<br>• Harvey AI<br>• Casetext<br>• LexisNexis<br>• Westlaw</p><p>And any other AI-powered or legal tech tools.</p><h2>🏆 Hackathon Tracks</h2><h3>📄 AI Contract Drafting</h3><p>Automate creation and review of legal documents</p><h3>🔍 AI Legal Research</h3><p>Build tools to search, summarize, and analyze case law</p><h3>⚖️ Compliance and Risk AI</h3><p>Detect risks, ensure regulatory compliance</p><h3>🤖 Legal Assistants</h3><p>AI copilots for lawyers and clients</p><h3>🌍 Access to Justice</h3><p>Affordable and scalable legal solutions for everyone</p><h2>⚙️ Rules and Requirements</h2><p>• Teams of 2 to 5 participants<br>• AI must be a core component of the solution<br>• Must address a real legal or compliance problem<br>• Solutions should demonstrate accuracy and reliability<br>• All work must be original</p><h2>🧪 Judging Criteria</h2><img class=\"rounded-lg max-w-full h-auto\" src=\"https://khajana.blob.core.windows.net/hackindia/editor/1775270872420_wvlosd_Winning_Criteria.webp\"><h2>🚀 What Makes This Hackathon Unique</h2><p>• Focus on real legal use cases, not experiments<br>• Combines law, AI, and product thinking<br>• Encourages building deployable legal tools<br>• Strong emphasis on trust, accuracy, and compliance</p><h2>🧑‍💻 Deliverables</h2><p>Each team must submit:</p><p>• Working legal AI product or prototype<br>• Sample legal outputs such as contracts or research<br>• Explanation of AI workflows and models used<br>• Demo video and pitch deck</p><h2>💰 Prizes and Rewards</h2><p>• TBD</p><h2>📅 Format</h2><p>• Duration: 48 to 72 hours<br>• Mode: Hybrid or online<br>• Final demo day with live judging</p><h2>🎯 Who Should Join</h2><p>• Lawyers and legal professionals<br>• Law students<br>• Developers<br>• Founders<br>• Compliance experts</p><p>Anyone interested in transforming legal services using AI</p><h2>🔥 Why This Matters</h2><p>Legal services are expensive, slow, and complex.</p><p>AI can make legal systems:</p><p>• Faster<br>• More affordable<br>• More accessible<br>• More efficient</p><p>This hackathon prepares participants to lead that transformation.</p><h2>🚀 Call to Action</h2><p>Ready to build the future of legal tech</p><p>Join now and compete with the next generation of AI-powered legal innovators</p>",
+ "start_date": "2026-11-02T03:47:00.000Z",
+ "end_date": "2026-12-01T03:48:00.000Z",
+ "location": "Online",
+ "location_url": "https://www.google.com/maps/search/?api=1&query=57.9110833%2C59.9823317",
+ "venue_details": "проспект Ленина, Nizhny Tagil, Sverdlovsk Oblast, 622034, Russia",
+ "max_participants": 10000,
+ "current_participants": 163,
+ "prize_pool": null,
+ "status": "registration_open",
+ "tracks": [],
+ "image_url": "https://khajana.blob.core.windows.net/hackindia/events/1790612521051_6b1ts8_cropped-image.webp",
+ "banner_url": "https://khajana.blob.core.windows.net/hackindia/events/1786628547236_7ybhtc_cropped-banner.webp",
+ "registration_start_date": "2026-10-02T02:48:00.000Z",
+ "registration_end_date": "2026-11-11T03:48:00.000Z",
+ "event_type": "hackathon",
+ "is_online": true,
+ "require_github_profile": true,
+ "require_institution": true,
+ "require_sharp_wallet_address": true,
+ "require_team_repo": true,
+ "require_academic_email": false,
+ "require_id_document": false,
+ "meeting_link": null,
+ "rules_url": null,
+ "schedule": [
+  {
+   "day": "Day 1",
+   "items": [
+    {
+     "time": "08:17",
+     "title": "Check-in and welcome",
+     "note": "Bring the photo ID you registered with.",
+     "required": true
+    },
+    {
+     "time": "08:47",
+     "title": "Opening briefing and problem statements",
+     "required": true
+    },
+    {
+     "time": "09:17",
+     "title": "Hacking begins"
+    },
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-02"
+  },
+  {
+   "day": "Day 2",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-03"
+  },
+  {
+   "day": "Day 3",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-04"
+  },
+  {
+   "day": "Day 4",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-05"
+  },
+  {
+   "day": "Day 5",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-06"
+  },
+  {
+   "day": "Day 6",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-07"
+  },
+  {
+   "day": "Day 7",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-08"
+  },
+  {
+   "day": "Day 8",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-09"
+  },
+  {
+   "day": "Day 9",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-10"
+  },
+  {
+   "day": "Day 10",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-11"
+  },
+  {
+   "day": "Day 11",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-12"
+  },
+  {
+   "day": "Day 12",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-13"
+  },
+  {
+   "day": "Day 13",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-14"
+  },
+  {
+   "day": "Day 14",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-15"
+  },
+  {
+   "day": "Day 15",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-16"
+  },
+  {
+   "day": "Day 16",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-17"
+  },
+  {
+   "day": "Day 17",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-18"
+  },
+  {
+   "day": "Day 18",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-19"
+  },
+  {
+   "day": "Day 19",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-20"
+  },
+  {
+   "day": "Day 20",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-21"
+  },
+  {
+   "day": "Day 21",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-22"
+  },
+  {
+   "day": "Day 22",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-23"
+  },
+  {
+   "day": "Day 23",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-24"
+  },
+  {
+   "day": "Day 24",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-25"
+  },
+  {
+   "day": "Day 25",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-26"
+  },
+  {
+   "day": "Day 26",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-27"
+  },
+  {
+   "day": "Day 27",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-28"
+  },
+  {
+   "day": "Day 28",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-29"
+  },
+  {
+   "day": "Day 29",
+   "items": [
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "17:00",
+     "title": "Progress check-in with the organizers"
+    }
+   ],
+   "date": "2026-11-30"
+  },
+  {
+   "day": "Day 30",
+   "items": [
+    {
+     "time": "08:18",
+     "title": "One hour to code freeze"
+    },
+    {
+     "time": "09:18",
+     "title": "Code freeze: submissions close",
+     "note": "Submit from your team page before this time.",
+     "required": true
+    },
+    {
+     "time": "10:18",
+     "title": "Demos and judging",
+     "required": true
+    },
+    {
+     "time": "12:18",
+     "title": "Results and closing"
+    }
+   ],
+   "date": "2026-12-01"
+  }
+ ],
+ "sponsors": [],
+ "is_cancelled": false,
+ "show_builders": null,
+ "registration_fee": 0,
+ "registration_fee_currency": "INR",
+ "team_size_min": null,
+ "team_size_max": null,
+ "track_prizes": [],
+ "judging_criteria": [
+  {
+   "name": "Innovation",
+   "weight": 30,
+   "description": "Originality and creativity of the solution."
+  },
+  {
+   "name": "Technical Implementation",
+   "weight": 40,
+   "description": "Quality and viability of the technical solution."
+  },
+  {
+   "name": "User Experience",
+   "weight": 20,
+   "description": "Design and ease of use of the created solution."
+  },
+  {
+   "name": "Impact",
+   "weight": 10,
+   "description": "Potential influence on the legal industry."
+  }
+ ],
+ "rules": [
+  {
+   "heading": "Team Composition",
+   "body": "Teams can have up to 5 members."
+  },
+  {
+   "heading": "Code of Conduct",
+   "body": "Respect all participants and adhere to ethical guidelines."
+  },
+  {
+   "heading": "Submission Format",
+   "body": "Presentations should be no longer than 5 minutes."
+  },
+  {
+   "heading": "Intellectual Property",
+   "body": "All contributors retain rights to their creations."
+  }
+ ],
+ "faqs": [
+  {
+   "question": "Who can participate?",
+   "answer": "The hackathon is open to students and working developers."
+  },
+  {
+   "question": "Is there an entry fee?",
+   "answer": "No, registration is free."
+  },
+  {
+   "question": "What is the team size?",
+   "answer": "Teams can vary in size up to 5 members."
+  },
+  {
+   "question": "What are the prizes?",
+   "answer": "Prizes: fill in."
+  },
+  {
+   "question": "Where will the event take place?",
+   "answer": "The event is virtual, and details will be shared post-registration."
+  }
+ ],
+ "unique_team_count": 117,
+ "participants": "163/10000"
+}

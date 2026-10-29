@@ -1,0 +1,76 @@
+{
+ "id": 45,
+ "title": "Pixels to Products — Cloudinary AI Hackathon 2026",
+ "description": "<p><strong>Join the official WhatsApp group (only after registration of all team members): </strong><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"https://chat.whatsapp.com/HBudkY1sYmSEZSIitMRkHp?s=cl&amp;p=i&amp;mlu=4&amp;ilr=4\"><strong>https://chat.whatsapp.com/HBudkY1sYmSEZSIitMRkHp?s=cl&amp;p=i&amp;mlu=4&amp;ilr=4</strong></a></p><p>Build real AI-powered media products. Win up to ₹1,20,000 in prizes.</p><p>This is a fully virtual hackathon open to developers, designers, and builders across India. You will use Cloudinary — one of the world's leading media management platforms — to build something real. Images, video, audio, AI generation, automated pipelines. Your stack, your idea, your build.</p><p>No credit card required to get started. Cloudinary's free tier has everything you need.</p><h3>Prize Pool</h3><p>🥇 <strong>1st Place — Up to ₹1,20,000</strong><br>₹30,000 per teammate for teams of up to 4 members. Distributed as <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://Amazon.in\">Amazon.in</a> gift cards.</p><p>🥈 <strong>Runner Up — ₹20,000 total</strong><br>Divided equally among team members. Distributed as <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://Amazon.in\">Amazon.in</a> gift cards.</p><p><strong>Total Prize Pool: Up to ₹1,40,000</strong></p><p>To be eligible for prizes, every participant must complete the Cloudinary feedback survey at <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cld.media/hackathon-survey\">cld.media/hackathon-survey</a>. This is mandatory. No survey, no prize consideration.</p><hr><h3>The 3 Challenge Tracks</h3><p>Pick one track. Build something real. Every project must use Cloudinary as a core part of the product, not just for storing images.</p><p><strong>Track 1 — AI Media Pipelines</strong></p><p>Build a workflow that automatically ingests, organizes, analyzes, optimizes, or delivers media using Cloudinary's AI Skills Pack.</p><p>What this means in plain English: build something where media goes in, Cloudinary's AI does something smart to it automatically, like auto-tagging what is in a photo, removing backgrounds, cropping to the right part of the image, or moderating content, and the output is useful.</p><p>Capabilities to use: Upload API, auto-tagging, background removal, content-aware cropping, moderation, image and video transformations, Search API, structured metadata, optimized delivery with f_auto and q_auto.</p><p>Good example ideas: An automatic content moderation tool for user-generated images. A smart photo organizer that tags and categorizes uploads automatically. A video processing pipeline that optimizes and delivers clips at the right format and quality.</p><p><strong>Track 2 — Generative Content Workflows</strong></p><p>Use Cloudinary's AI image generation workflow, including variations and model choice, inside an existing pipeline.</p><p>What this means in plain English: build something where AI generates or transforms images, and those images flow through a Cloudinary pipeline to be delivered, stored, or used in a product.</p><p>Capabilities to use: Cloudinary AI image generation, generative variations, model choice, AI Vision, upload and delivery APIs, image transformations.</p><p>Good example ideas: A product photography tool that generates multiple variants of a product image automatically. A marketing asset generator that creates social media visuals from a brief. An avatar or character creation tool for a game or app.</p><p><strong>Track 3 — Your Media-Savvy Startup</strong></p><p>Build a startup-style product where media is genuinely central to the user experience. This is an open track.</p><p>What this means in plain English: build an actual product, something you could pitch as a startup, where Cloudinary is doing real work managing, delivering, or transforming the media that the product depends on.</p><p>Capabilities to use: Any meaningful combination of media upload, management, transformation, optimization, video, audio, search, tagging, structured metadata, AI, or delivery.</p><p>Good example ideas: A marketplace where sellers upload product photos and Cloudinary automatically optimizes them. A creator platform where user videos are stored, transformed, and delivered by Cloudinary. An ed-tech tool where course thumbnails and media are managed through Cloudinary.</p><h3>What Every Project Must Do</h3><p>Regardless of track, your project must:</p><ul><li><p>Use Cloudinary as an active part of the product, not just to host a static image</p></li><li><p>Upload, manage, transform, optimize, search, generate, or deliver media through Cloudinary</p></li><li><p>Include a live working demo where possible</p></li><li><p>Have a public GitHub repository with setup instructions</p></li><li><p>Include a README explaining your track, the problem, how you used Cloudinary, and how to test it</p></li><li><p>Include a 2 to 4 minute demo video showing the product and Cloudinary workflow in action</p></li><li><p>Complete the Cloudinary feedback survey at <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cld.media/hackathon-survey\">cld.media/hackathon-survey</a></p></li></ul><p>Do not put API keys or credentials in your public repository.</p><h3>How You Will Be Judged</h3><p>The top 10 submissions shortlisted by HackIndia will be sent to Cloudinary's team for final judging. Winners and runner-ups are selected from this shortlist.</p><h3>How to Get Started</h3><p><strong>Step 1 — Register on HackIndia</strong><br>Register your team on this page. All team members must register individually.</p><p><strong>Step 2 — Create your free Cloudinary account</strong><br>Go to <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cloudinary.com\">cloudinary.com</a> and sign up for free. No credit card required. You will get access to your cloud name and API credentials immediately.</p><p><strong>Step 3 — Explore the Hackathon Toolkit</strong><br>Everything you need to start building is at <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cld.media/hackathons\">cld.media/hackathons</a> including the React AI starter kit, Next.js starter kit, AI Skills Pack, VS Code extension, and AI Power Start prompt.</p><p><strong>Step 4 — Join the Pre-Event Zoom Workshop</strong><br>Cloudinary's team will walk you through the hackathon kits and answer all your questions before the build period starts. Details shared after registration.</p><p><strong>Step 5 — Build</strong><br>Build period starts.</p><p><strong>Step 6 — Submit</strong><br>Submit your project with a live demo link, GitHub repo, README, demo video, team details, and the completed Cloudinary feedback survey.</p><h3>Resources</h3><p>Everything you need is here. Bookmark these before you start building.</p><ul><li><p>Hackathon Toolkit: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cld.media/hackathons\">cld.media/hackathons</a></p></li><li><p>Cloudinary Documentation: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cloudinary.com/documentation\">cloudinary.com/documentation</a></p></li><li><p>SDK and API Reference: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cloudinary.com/developers\">cloudinary.com/developers</a></p></li><li><p>Upload API Guide: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cloudinary.com/documentation/image_upload_api_reference\">cloudinary.com/documentation/image_upload_api_reference</a></p></li><li><p>Image and Video Transformations: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cloudinary.com/documentation/transformation_reference\">cloudinary.com/documentation/transformation_reference</a></p></li><li><p>Cloudinary AI Resources: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cloudinary.com/documentation/ai_in_action\">cloudinary.com/documentation/ai_in_action</a></p></li><li><p>Community Discord: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://community.cloudinary.com\">community.cloudinary.com</a></p></li><li><p>Feedback Survey (mandatory): <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cld.media/hackathon-survey\">cld.media/hackathon-survey</a></p></li></ul><h3>Who Should Participate</h3><p>This hackathon is for you if you are a developer, designer, or builder who wants to ship something real using AI-powered media tools. You do not need to be a media or AI expert. If you can build a product and integrate an API, you are ready.</p><p>Teams of 1 to 4 members. All experience levels welcome.</p><h3>About Cloudinary</h3><p>Cloudinary is the world's leading media experience platform. Used by over 1.5 million developers and 10,000+ companies including Reddit, Peloton, and NBC, Cloudinary makes it easy to manage, transform, optimize, and deliver images, video, and audio at scale. The free tier gives you everything you need to build a production-ready media pipeline with zero upfront cost.</p><p><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://cloudinary.com\">cloudinary.com</a></p><hr><h3>About HackIndia</h3><p>HackIndia is India's largest hackathon series with 50,000+ active developers, 250+ partner universities, and 52+ cities across the country. We run year-round virtual and in-person hackathons connecting India's best builders with the world's most innovative technology companies.</p><p><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"http://hackindia.org\">hackindia.org</a></p>",
+ "start_date": "2026-09-14T18:30:00.000Z",
+ "end_date": "2026-10-03T18:45:00.000Z",
+ "location": "Virtual",
+ "location_url": null,
+ "venue_details": null,
+ "max_participants": 10000,
+ "current_participants": 1613,
+ "prize_pool": "Rs. 1,40,000",
+ "status": "completed",
+ "tracks": [
+  "AI",
+  "Cloudinary"
+ ],
+ "image_url": "https://khajana.blob.core.windows.net/hackindia/events/1788450210575_0epmhp_cropped-image.webp",
+ "banner_url": "https://khajana.blob.core.windows.net/hackindia/events/1790786057495_0h93yx_cropped-banner.webp",
+ "registration_start_date": "2026-09-02T19:48:00.000Z",
+ "registration_end_date": null,
+ "event_type": "hackathon",
+ "is_online": true,
+ "require_github_profile": false,
+ "require_institution": false,
+ "require_sharp_wallet_address": false,
+ "require_team_repo": true,
+ "require_academic_email": false,
+ "require_id_document": false,
+ "meeting_link": null,
+ "rules_url": "https://forms.gle/GtukHAhcua6fviicA",
+ "schedule": [],
+ "sponsors": [],
+ "is_cancelled": false,
+ "show_builders": null,
+ "registration_fee": 0,
+ "registration_fee_currency": "INR",
+ "team_size_min": null,
+ "team_size_max": null,
+ "track_prizes": [],
+ "judging_criteria": [],
+ "rules": [
+  {
+   "heading": "Important",
+   "body": "A Google Form will be circulated for final submissions. Each team must submit their public GitHub repository link, LinkedIn and X project post link tagging HackIndia, Jen Looper and Cloudinary, project demo video link, and confirm whether the mandatory hackathon feedback survey has been completed. All details must be submitted through the form for the project to be considered for evaluation."
+  }
+ ],
+ "faqs": [
+  {
+   "question": "Can I create my own GitHub repository for the project?",
+   "answer": "Yes. You can create and submit your own public GitHub repository. The HackIndia GitHub repository is optional. Your repository must be public, accessible to the judging team, contain your complete project code, and follow all hackathon submission rules."
+  },
+  {
+   "question": "Does my project have to use Cloudinary?",
+   "answer": "Yes. Cloudinary must be an active and meaningful part of your project. Your README should clearly explain how Cloudinary is integrated and what role it plays."
+  },
+  {
+   "question": "What should my README contain?",
+   "answer": "Your README should clearly explain the problem, solution, track, technologies used, Cloudinary integration, setup instructions and how to run/use the project."
+  },
+  {
+   "question": "Do I need to submit a demo video?",
+   "answer": "Yes. A project demo video must be submitted through the final submission form."
+  },
+  {
+   "question": "Is the feedback survey mandatory?",
+   "answer": "Yes. The hackathon feedback survey is mandatory and completion will be confirmed in the final submission form."
+  },
+  {
+   "question": "Where do we submit the final project?",
+   "answer": "https://forms.gle/GtukHAhcua6fviicA"
+  }
+ ],
+ "unique_team_count": 879,
+ "participants": "1613/10000"
+}

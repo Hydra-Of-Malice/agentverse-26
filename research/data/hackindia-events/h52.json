@@ -1,0 +1,173 @@
+{
+ "id": 52,
+ "title": "T HACKS 9.0",
+ "description": "<h1>T HACKS 9.0 – Hackathon Description</h1><p><strong>T HACKS 9.0</strong>, a flagship hackathon of <strong>TECHNORAX V12.0</strong>, is organized by IEEE ADGIPS at Dr. Akhilesh Das Gupta Institute of Professional Studies (ADGIPS), Delhi, on <strong>22nd October 2026</strong>, with HackIndia as the hackathon platform partner.</p><p>The hackathon invites students, developers, innovators, and technology enthusiasts to collaborate, explore emerging technologies, and develop innovative solutions to real-world challenges. Participants can transform their ideas into working prototypes, showcase their technical skills, and compete for exciting prizes.</p><p><strong>Team Size:</strong> 2–4 members per team.</p><p><strong>Shortlisting Process:</strong> Teams will undergo an initial evaluation, and only shortlisted teams will be invited to participate in the <strong>in-person hackathon at ADGIPS, Delhi</strong>.</p><h3>Hackathon Themes</h3><ol><li><p><strong>AI Agents &amp; Autonomous Systems</strong> – Build intelligent agents and autonomous solutions.</p></li><li><p><strong>Cybersecurity &amp; Digital Trust</strong> – Develop solutions for digital security and data protection.</p></li><li><p><strong>Climate Tech &amp; Sustainability</strong> – Use technology to address environmental challenges.</p></li><li><p><strong>Robotics &amp; Physical AI</strong> – Create intelligent machines and automation systems.</p></li><li><p><strong>Blockchain &amp; Decentralized Applications</strong> – Explore blockchain, smart contracts, and decentralized platforms.</p></li><li><p><strong>EdTech &amp; Future of Learning</strong> – Innovate in education through AI-powered and technology-driven learning solutions.</p></li><li><p><strong>Open Innovation – Build Anything</strong> – Develop creative solutions using any technology stack.</p></li></ol><h3>Prizes</h3><ul><li><p><strong>1st Prize:</strong> ₹7,000</p></li><li><p><strong>2nd Prize:</strong> ₹3,000</p></li><li><p><strong>3rd Prize:</strong> Exciting goodies</p></li></ul><h3>Event Details</h3><ul><li><p><strong>Date:</strong> 22nd October 2026</p></li><li><p><strong>Venue:</strong> ADGIPS, Delhi</p></li><li><p><strong>Fest:</strong> TECHNORAX V12.0</p></li><li><p><strong>Hackathon:</strong> T HACKS 9.0</p></li><li><p><strong>Platform Partner:</strong> HackIndia</p></li></ul><p>Join T HACKS 9.0 to innovate, collaborate, solve real-world problems, and turn your ideas into impactful technological solutions. Bring your team, showcase your creativity, and build the future!<br>📢 <strong>Join our WhatsApp Community</strong> for the latest event updates and announcements:<br><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline\" href=\"https://chat.whatsapp.com/EOzFWkq6z5o3sID5HkcX5v?s=sh&amp;p=a&amp;mlu=4&amp;ilr=4\">https://chat.whatsapp.com/EOzFWkq6z5o3sID5HkcX5v?s=sh&amp;p=a&amp;mlu=4&amp;ilr=4</a></p>",
+ "start_date": "2026-10-22T03:30:00.000Z",
+ "end_date": "2026-10-22T12:30:00.000Z",
+ "location": "ADGIPS College, Delhi",
+ "location_url": "https://wgoogle.com/maps?ll=28.677985,77.260742&z=16&t=m&hl=en&gl=IN&mapclient=embed&cid=5925296817570311372ww.google.com/maps/search/?api=1&query=28.65195%2C77.23149",
+ "venue_details": "ADGIPS, NEW DELHI,  FC-26, SHASTRI PARK, DELHI – 110 053",
+ "max_participants": 1000,
+ "current_participants": 196,
+ "prize_pool": "₹10,000",
+ "status": "completed",
+ "tracks": [
+  "AI/ML",
+  "Generative AI",
+  "Web3",
+  "Blockchain",
+  "Cloud",
+  "Cybersecurity",
+  "IoT",
+  "Open Innovation"
+ ],
+ "image_url": "https://khajana.blob.core.windows.net/hackindia/events/1791773790138_rcjpxu_cropped-image.webp",
+ "banner_url": "https://khajana.blob.core.windows.net/hackindia/events/1791776212845_k4u7lk_cropped-banner.webp",
+ "registration_start_date": "2026-10-12T03:10:00.000Z",
+ "registration_end_date": "2026-10-20T17:30:00.000Z",
+ "event_type": "hackathon",
+ "is_online": false,
+ "require_github_profile": true,
+ "require_institution": true,
+ "require_sharp_wallet_address": true,
+ "require_team_repo": true,
+ "require_academic_email": false,
+ "require_id_document": false,
+ "meeting_link": null,
+ "rules_url": null,
+ "schedule": [
+  {
+   "day": "Day 1",
+   "items": [
+    {
+     "time": "08:30",
+     "title": "Check-in and welcome",
+     "note": "Bring the photo ID you registered with.",
+     "required": true
+    },
+    {
+     "time": "08:30",
+     "title": "Opening briefing and problem statements",
+     "required": true
+    },
+    {
+     "time": "09:00",
+     "title": "Hacking begins"
+    },
+    {
+     "time": "11:00",
+     "title": "Mentor round: book a slot with a mentor"
+    },
+    {
+     "time": "12:00",
+     "title": "One hour to code freeze"
+    },
+    {
+     "time": "14:00",
+     "title": "Code freeze: submissions close",
+     "note": "Submit from your team page before this time.",
+     "required": true
+    },
+    {
+     "time": "17:00",
+     "title": "Demos and judging",
+     "required": true
+    },
+    {
+     "time": "21:00",
+     "title": "Results and closing"
+    }
+   ],
+   "date": "2026-10-22"
+  }
+ ],
+ "sponsors": [],
+ "is_cancelled": false,
+ "show_builders": null,
+ "registration_fee": 0,
+ "registration_fee_currency": "INR",
+ "team_size_min": 2,
+ "team_size_max": 4,
+ "track_prizes": [
+  {
+   "label": "Cash Prize",
+   "amount": "10000"
+  },
+  {
+   "label": "Sharp Tokens",
+   "amount": "40000"
+  }
+ ],
+ "judging_criteria": [
+  {
+   "name": "Innovation",
+   "weight": 25,
+   "description": "How new the idea or the approach is."
+  },
+  {
+   "name": "Technical execution",
+   "weight": 30,
+   "description": "Does it work, and how well is it built?"
+  },
+  {
+   "name": "Impact",
+   "weight": 25,
+   "description": "How much it would matter to the people it is for."
+  },
+  {
+   "name": "Presentation",
+   "weight": 20,
+   "description": "How clearly the demo and the pitch explain it."
+  }
+ ],
+ "rules": [
+  {
+   "heading": "Who can take part",
+   "body": "Students and working professionals can take part. Every team member registers on HackIndia with their own account."
+  },
+  {
+   "heading": "Teams",
+   "body": "Teams have 2–4 builders. Solo builders are welcome and can find teammates in the community channel before hacking starts."
+  },
+  {
+   "heading": "Original work",
+   "body": "Build your project during the hackathon. Open-source libraries, public APIs and AI tools are allowed; list what you used in your README."
+  },
+  {
+   "heading": "Code of conduct",
+   "body": "Be respectful to everyone. Harassment of any kind means removal from the event."
+  },
+  {
+   "heading": "Judging",
+   "body": "Judges' decisions are final. Winners are announced on this page."
+  }
+ ],
+ "faqs": [
+  {
+   "question": "Who can take part?",
+   "answer": "Anyone who builds: students, working professionals and first-time hackers are all welcome."
+  },
+  {
+   "question": "Does it cost anything?",
+   "answer": "No. Entry is free."
+  },
+  {
+   "question": "How big can a team be?",
+   "answer": "Teams have 2–4 builders. You can register alone and find a team before hacking starts."
+  },
+  {
+   "question": "Where is it held?",
+   "answer": "At ADGIPS College, Delhi. The full address and directions are under Venue."
+  },
+  {
+   "question": "Do I need experience?",
+   "answer": "No. Mentors help teams get unstuck, and first-time hackers ship projects every year."
+  },
+  {
+   "question": "Who owns what we build?",
+   "answer": "Your team does. Sponsors may ask to talk about taking a project further; nothing changes hands without your agreement."
+  }
+ ],
+ "unique_team_count": 94,
+ "participants": "196/1000"
+}
