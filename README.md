@@ -44,6 +44,7 @@ Mahesh Chand (C# Corner), Avneesh Aryan (HackIndia), Saumya Smriti, Abhishek Bor
 ## Files here
 - TASKS.md - ordered checklist with dates
 - RULES_AND_SUBMISSION.md - what is known vs unknown
-- IDEAS.md - 5 OpenAI-agent project ideas
+- IDEAS_V2.md - ideas built on your own repos + what won agent hackathons in 2026 (start here)
+- IDEAS.md - first, generic idea list (superseded)
 - research/REPORT.md - full scrape: past editions, competitor repos, OpenAI stack, recommended problem statements
 - project/ - build here
