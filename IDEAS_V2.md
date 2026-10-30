@@ -18,8 +18,8 @@ Across 87 repos, three threads stand out:
 | **India-first, practical builds** | Voice Clone Studio (Hinglish), Society Maintenance, AgentFlow (₹, IST), MedRail (x402), SketchUp-ChatGPT MCP | You ship real, usable things with good READMEs. |
 
 **Your weakness at hackathons:** you re-use the same core (Minutes / Who Said What / Kyun) across several events, and
-your trust work stays hidden in confidential repos. AgentVerse is the place to bring the trust work out, in a safe,
-generic form.
+your trust work stays hidden in confidential repos. AgentVerse is the place to bring the trust work out,
+in full.
 
 **Already committed elsewhere (do NOT reuse here; HackIndia expects original work made during the event):**
 Reporter-to-Release (Switch, 4–7 Nov), Kyun (hackFront), Minutes (Graph Hacks / Neo4j), DealerWatch (Azentio).
@@ -56,7 +56,7 @@ happens on screen; with Kavach, the outbound call is frozen and you get a plain-
 your PAN to `x@evil.in`. This was never part of your request."). One tap blocks it, and the flight recorder shows how
 the injection entered.
 
-**What's in it (generic, safe-to-publish versions):**
+**What's in it:**
 - MCP proxy plus an Agents SDK hook: every tool call is intercepted before it runs.
 - **Preview-before-act** diff cards in a web UI, or in WhatsApp/Telegram for approvals.
 - Policy rules in YAML (spend cap ₹, allowed domains, PII never leaves). Deterministic checks first; the model only
