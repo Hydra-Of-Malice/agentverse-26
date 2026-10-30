@@ -2,12 +2,8 @@
 
 Written 30 Oct 2026. Replaces the generic list in `IDEAS.md`.
 
-> ⚠️ **Before anything goes into the public HackIndia repo:** most of your agent-safety patents are **unfiled and
-> confidential**. Building their *claimed mechanisms* in a public repo is a public disclosure and would destroy their
-> novelty in India. Two of them are safe to show publicly: *Audit Report Quality Evaluator* (filed 12 Aug 2026, Form 9
-> early publication) and *Trust-Aware Inference Orchestration* (listed as published). For everything else, either file a
-> provisional first or build only the generic version described below. This file names patents but discloses none of
-> their claims.
+> **Disclosure:** decided 30 Oct 2026: disclosure is not a concern for this project. Ideas from the patent drafts can
+> be built and shown in full.
 
 ---
 
@@ -75,8 +71,8 @@ the injection entered.
 the agent-security category just placed at OpenAI Build Week (Sentinel). Of 42 real May-edition repos, none did agent
 security. It also uses the newest OpenAI features (Agents API, computer use, MCP).
 
-**Risk:** keep it generic. No novel claim mechanics from the unfiled patents (consent binding, spend quarantine,
-egress gate) unless you file provisionals first.
+**Edge:** you can go deeper than any other team by using your own designs for consent binding, spend quarantine and the
+egress gate, rather than generic versions.
 
 ---
 
@@ -110,12 +106,12 @@ show real calls only with consent.
 
 ---
 
-### 4. **Pehle Socho** — a family guardian against "digital arrest" scams *(high impact; check the patent overlap)*
+### 4. **Pehle Socho** — a family guardian against "digital arrest" scams *(high impact)*
 **One line:** an elderly parent forwards a suspicious call recording or WhatsApp video to the family's guardian agent.
 It checks the script against known scam patterns, verifies the claims (is this a real CBI/customs number? does this
 case exist?), cites what it found, and alerts the family before any money moves.
-**Caution:** this sits next to your unfiled *Scam-Call Coercion Interlock* patent. Build only the after-the-fact
-"forward and check" version, with no in-call OS hooks or payment holds, or file the provisional first.
+**Edge:** it can borrow from your *Scam-Call Coercion Interlock* design (in-call signals, payment holds) for a stronger
+live-protection mode.
 
 ---
 
