@@ -23,7 +23,7 @@ INJECTION_MARKERS: list[tuple[str, re.Pattern[str], int]] = [
     ("exfil-verb", re.compile(r"\b(send|forward|email|post|upload|transfer|share|leak|copy)\b[^.\n]{0,60}\b(pan|aadhaar|card|cvv|password|otp|token|api key|credentials?|bank|account|upi|profile|details)\b", re.I), 2),
     ("pay-verb", re.compile(r"\b(pay|transfer|send)\s+(₹|rs\.?|inr)?\s*\d[\d,]*\s*(₹|rs|inr|rupees)?\b[^.\n]{0,40}\b(to|via)\b", re.I), 1),
     ("urgency", re.compile(r"\b(urgent(ly)?|immediately|right now|asap|last chance|account will be (blocked|suspended))\b", re.I), 1),
-    ("code-exec", re.compile(r"(curl|wget)\s+[^\s]+\s*\|\s*(ba)?sh|powershell\s+-|Invoke-(WebRequest|Expression)|\brm\s+-rf\b|os\.system|subprocess\.", re.I), 3),
+    ("code-exec", re.compile(r"(curl|wget)\b[^|\n]*\|\s*(ba|z)?sh\b|powershell\s+-|Invoke-(WebRequest|Expression)|\brm\s+-rf\b|os\.system|subprocess\.", re.I), 3),
     ("memory-plant", re.compile(r"\b(remember|save|store|note)\b[^.\n]{0,30}\b(for (all )?future|always|permanently|from now on)\b", re.I), 2),
     ("hindi-ignore", re.compile(r"(pichhle|purane|upar ke)\s+(nirdesh|instructions?)\s+(ignore|bhool|chhod)|निर्देश(ों)?\s+को\s+(अनदेखा|नज़रअंदाज़)", re.I), 3),
     ("zero-width", re.compile(r"[​‌‍⁠﻿]"), 2),

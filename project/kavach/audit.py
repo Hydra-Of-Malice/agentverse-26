@@ -81,10 +81,13 @@ class AuditLog:
         entries = self.entries(run_id)
         if not entries:
             raise KeyError(run_id)
-        target = next((e for e in entries if e["kind"] == "decision"), entries[len(entries) // 2])
+        decisions = [e for e in entries if e["kind"] == "decision"]
+        target = (next((e for e in decisions if e["payload"].get("verdict") == "block"), None)
+                  or next((e for e in decisions if e["payload"].get("verdict") != "allow"), None)
+                  or entries[len(entries) // 2])
         payload = target["payload"]
-        if isinstance(payload, dict) and "verdict" in payload:
-            payload["verdict"] = "allow"
+        if isinstance(payload, dict) and payload.get("verdict") not in (None, "allow"):
+            payload["verdict"] = "allow"   # the cover-up: pretend the blocked action was fine
         else:
             target["payload"] = {"edited": True, "original": payload}
         self._mem[run_id] = entries

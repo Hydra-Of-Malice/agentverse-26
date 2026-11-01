@@ -110,6 +110,8 @@ LLM_SYSTEM = (
 
 def make_llm_judge(llm: LLM) -> JudgeFn:
     async def judge(x: JudgeInput) -> tuple[Verdict, str] | None:
+        if not llm.enabled:
+            return None
         if not x.side_effect:
             return Verdict.ALLOW, "Read-only action."
         user = (

@@ -41,4 +41,6 @@ class LLM:
             return json.loads(resp.output_text)
         except Exception as e:  # noqa: BLE001 - a judge that fails simply abstains
             self.last_error = f"{type(e).__name__}: {e}"[:300]
+            if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError", "NotFoundError"):
+                self.enabled = False   # circuit breaker: a bad key or model id will not fix itself
             return None

@@ -1,6 +1,6 @@
 # Kavach server — HTTP API contract
 
-Base URL: `http://localhost:8000`. All JSON. Timestamps are ISO-8601 UTC strings. The dashboard is served at `/`, and
+Base URL: `http://localhost:8765`. All JSON. Timestamps are ISO-8601 UTC strings. The dashboard is served at `/`, and
 the demo site at `/demo-site/`.
 
 ## Shared types

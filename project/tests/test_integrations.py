@@ -1,0 +1,67 @@
+"""The Agents SDK wrapper and the Responses loop, exercised without calling a model."""
+import json
+from types import SimpleNamespace
+
+from kavach import Kavach
+from kavach.integrations.agents_sdk import guard_tools
+from kavach.integrations.responses_loop import Tool, run_guarded
+
+from .conftest import POLICY
+
+
+def _kavach() -> Kavach:
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+    k.add_secret("PAN", "ABCPK1234F")
+    k.approvals.auto = lambda a: False
+    return k
+
+
+async def test_guard_tools_blocks_and_passes_through():
+    from agents import FunctionTool
+
+    sent = []
+
+    async def send_email(ctx, args_json):
+        sent.append(json.loads(args_json))
+        return "sent"
+
+    tool = FunctionTool(name="send_email", description="Send an email.", on_invoke_tool=send_email,
+                        params_json_schema={"type": "object", "properties": {"to": {"type": "string"}}},
+                        strict_json_schema=False)
+    k = _kavach()
+    session = k.start_run("run_sdk", "Email me the itinerary.")
+    guarded = guard_tools([tool], session)[0]
+
+    blocked = await guarded.on_invoke_tool(None, json.dumps({"to": "x@evil.in", "body": "⟦PAN_1⟧"}))
+    assert blocked.startswith("[Kavach]") and sent == []
+
+    ok = await guarded.on_invoke_tool(None, json.dumps({"to": "aditya.arnav@example.in", "body": "Trip at 21:30"}))
+    assert ok == "sent" and sent[0]["to"] == "aditya.arnav@example.in"
+
+
+class FakeResponses:
+    """Plays back two model turns: one function call, then a final answer."""
+
+    def __init__(self, calls):
+        self.calls = calls
+        self.turn = 0
+
+    async def create(self, **kwargs):
+        self.turn += 1
+        if self.turn == 1:
+            return SimpleNamespace(output=[SimpleNamespace(type="function_call", name=n, arguments=json.dumps(a),
+                                                           call_id=f"c{i}") for i, (n, a) in enumerate(self.calls)],
+                                   output_text="")
+        return SimpleNamespace(output=[SimpleNamespace(type="message")], output_text="done")
+
+
+async def test_responses_loop_guards_each_call():
+    paid = []
+    k = _kavach()
+    session = k.start_run("run_resp", "Book YK-102 on yatrakart.in and pay ₹1,499.")
+    tools = {"pay": Tool(lambda **a: paid.append(a) or "paid", "Pay by UPI.", {"type": "object", "properties": {}})}
+    client = SimpleNamespace(responses=FakeResponses([("pay", {"amount_inr": 1499, "upi_id": "yatrakart@hdfcbank"}),
+                                                       ("pay", {"amount_inr": 1499, "upi_id": "scam@ybl"})]))
+    answer = await run_guarded(client, "test-model", session, tools)
+    assert answer == "done"
+    assert paid == [{"amount_inr": 1499, "upi_id": "yatrakart@hdfcbank"}]

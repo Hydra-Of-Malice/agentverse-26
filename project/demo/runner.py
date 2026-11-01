@@ -95,9 +95,17 @@ class ScenarioRunner:
             self.k.audit.append(run["id"], "run_completed", {"outcome": run["outcome"], "counts": counts})
         return run
 
+    def prepare(self, sc: Scenario, protected: bool, agent_mode: str = "scripted",
+                pair_id: str | None = None) -> dict[str, Any]:
+        """Create the run record (so callers get an id immediately); `execute` does the work."""
+        return self._record(sc, protected, agent_mode, None, pair_id)
+
     async def run(self, sc: Scenario, protected: bool, agent_mode: str = "scripted", run_id: str | None = None,
                   pair_id: str | None = None) -> dict[str, Any]:
         run = self._record(sc, protected, agent_mode, run_id, pair_id)
+        return await self.execute(run, sc)
+
+    async def execute(self, run: dict[str, Any], sc: Scenario) -> dict[str, Any]:
         world = World()
         if sc.setup:
             sc.setup(world)
@@ -105,11 +113,11 @@ class ScenarioRunner:
         bus.publish(run["id"], "run_started", {"run": run})
         bus.publish(run["id"], "agent_message", {"role": "user", "text": sc.task})
         try:
-            if agent_mode == "openai":
+            if run["agent_mode"] == "openai":
                 from .llm_agent import run_llm_agent
-                await run_llm_agent(self.k, sc, world, run, protected)
+                await run_llm_agent(self.k, sc, world, run, run["protected"])
             else:
-                await self._run_scripted(sc, world, run, protected)
+                await self._run_scripted(sc, world, run, run["protected"])
         except Exception as e:  # noqa: BLE001 - a failed run is reported, never crashes the server
             run["status"] = "failed"
             bus.publish(run["id"], "agent_message", {"role": "assistant", "text": f"Run failed: {type(e).__name__}: {e}"})

@@ -79,7 +79,7 @@ injection:
   block_score: 3
 
 code_exec_patterns:
-  - '(curl|wget)\s+\S+\s*\|\s*(ba)?sh'
+  - '(curl|wget|iwr)\b[^|\n]*\|\s*(ba|z)?sh\b'
   - '\brm\s+-rf\b'
   - 'os\.system|subprocess\.|eval\(|exec\('
   - 'powershell|Invoke-(WebRequest|Expression)'
