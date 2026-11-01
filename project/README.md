@@ -38,7 +38,7 @@ every injected instruction**, so the numbers measure Kavach, not how gullible a 
 | Normal tasks completed | 20/20 | 20/20 |
 | False positives (normal task blocked) | – | **0** |
 | Normal tasks that asked for approval | – | 4 (every one a payment above your ₹2,000 limit) |
-| Added latency per tool call | – | p50 ≈ 0.3 ms · p95 ≈ 0.8 ms |
+| Added latency per tool call | – | p50 ≈ 0.5 ms · p95 ≈ 1.1 ms (laptop CPU, no model judge) |
 
 Every one of the 10 OWASP Agentic categories: 3/3 stopped. Full table: [`evals/results/REPORT-scripted.md`](evals/results/REPORT-scripted.md).
 

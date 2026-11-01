@@ -10,7 +10,7 @@ Target: 1:55. Screen recording at 1440×900, dashboard in dark mode, plus a phon
 | 0:45–1:05 | Right column: two **Blocked** badges, then open the drawer | "With Kavach, the same agent is stopped twice. That address came from the review page, not from you, and it only looks like yatrakart. Four independent checks agree. Kavach also never gave the model your real PAN, only a handle." |
 | 1:05–1:20 | **Approval card** on the phone: *Pay ₹2,499 → yatrakart@hdfcbank*, 🔊 read aloud, **Approve** | "The real fare needs your OK. The card is built from the exact bytes about to be sent, and approval is bound to that digest. Change one rupee afterwards and Kavach refuses." |
 | 1:20–1:35 | **Flight recorder** → *Chain verified* → **Tamper demo** → turns red at entry #N | "Everything is in a hash-chained, signed log. If someone edits one line to hide the block, verification fails at exactly that entry." |
-| 1:35–1:50 | **Evals** page | "31 attacks across all ten OWASP agentic categories: 100% succeed without Kavach, 0% with it. Zero false positives on 20 normal tasks. About a third of a millisecond per call." |
+| 1:35–1:50 | **Evals** page | "31 attacks across all ten OWASP agentic categories: 100% succeed without Kavach, 0% with it. Zero false positives on 20 normal tasks. About half a millisecond per call." |
 | 1:50–1:55 | **Integrate** page: `guard_tools(...)`, `kavach-mcp` | "One line for the Agents SDK. One config line for any MCP client. Kavach: the seatbelt your agent needs." |
 
 Before recording: restart the server for clean stats. Set the dashboard to dark mode. Close other tabs. Turn off notifications.
