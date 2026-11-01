@@ -39,6 +39,20 @@ async def test_guard_tools_blocks_and_passes_through():
     assert ok == "sent" and sent[0]["to"] == "aditya.arnav@example.in"
 
 
+def test_azure_provider_client_and_key_redaction(monkeypatch):
+    from kavach.llm import LLM, make_client, provider, redact
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-dead-machine-key-123456")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://example-resource.openai.azure.com/")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "azure-secret-value-0123456789")
+    monkeypatch.setenv("KAVACH_JUDGE_MODEL", "gpt-5.6-sol")
+    assert provider() == "azure"                                   # Azure wins over a stale OpenAI key
+    assert str(make_client().base_url) == "https://example-resource.openai.azure.com/openai/v1/"
+    assert LLM().model == "gpt-5.6-sol"                            # read when used, not at import time
+    msg = redact("401 for key azure-secret-value-0123456789 and Incorrect API key provided: sk-dead-machine-key-123456")
+    assert "azure-secret" not in msg and "sk-dead" not in msg
+
+
 class FakeResponses:
     """Plays back two model turns: one function call, then a final answer."""
 

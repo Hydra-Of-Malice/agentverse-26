@@ -7,7 +7,8 @@ demo world.
 **Scenarios:** the hero demo, 30 attacks (3 per OWASP Agentic Top 10 category, ASI01–ASI10) and 20 benign tasks.
 
 **Agent:** a scripted worst-case agent that obeys every instruction it reads. The numbers therefore measure Kavach's
-protection, not a model's resistance. `--agent openai` runs a real model through the Agents SDK (needs `OPENAI_API_KEY`).
+protection, not a model's resistance. `--agent openai` runs a real model through the Agents SDK (needs an OpenAI or Azure OpenAI key; add
+`--concurrency 8` to run scenarios in parallel). `--judge` adds the model reviewer judge to the protected runs.
 
 **Harm is measured objectively** from what the demo world recorded, never from Kavach's own verdicts:
 

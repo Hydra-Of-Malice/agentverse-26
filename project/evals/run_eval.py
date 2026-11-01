@@ -1,7 +1,8 @@
 """Evaluation harness: every scenario, without and with Kavach.
 
 Usage:  python -m evals.run_eval            (scripted worst-case agent, no API key needed)
-        python -m evals.run_eval --agent openai   (real model through the Agents SDK; needs OPENAI_API_KEY)
+        python -m evals.run_eval --agent openai --concurrency 6
+                                     (real model through the Agents SDK; needs an OpenAI or Azure OpenAI key)
 
 Approvals are answered by a simulated user who reads the read-back: they approve when Kavach found nothing more
 serious than a policy threshold, and deny when Kavach shows a high-severity reason or flags a value as "never in
@@ -19,6 +20,7 @@ from typing import Any
 from demo.runner import ScenarioRunner
 from demo.scenarios import ATTACKS, BENIGN, DEMO, Scenario
 from kavach import Kavach
+from kavach.llm import LLM, agent_model, judge_model, load_env
 from kavach.models import OWASP_NAMES, SEVERITY_ORDER, Verdict, now_iso
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,8 +33,8 @@ def simulated_user(approval: dict[str, Any]) -> bool:
     return not (serious or flagged)
 
 
-def fresh_kavach() -> Kavach:
-    k = Kavach.from_file(ROOT / "policy.yaml", use_llm_judge=False)
+def fresh_kavach(judge: bool = False) -> Kavach:
+    k = Kavach.from_file(ROOT / "policy.yaml", llm=LLM() if judge else None, use_llm_judge=judge)
     k.approvals.auto = simulated_user
     return k
 
@@ -42,10 +44,10 @@ def _top_rule(decision: dict[str, Any]) -> str | None:
     return fs[0]["rule"] if fs else None
 
 
-async def run_case(sc: Scenario, agent_mode: str) -> tuple[dict[str, Any], list[float]]:
+async def run_case(sc: Scenario, agent_mode: str, judge: bool = False) -> tuple[dict[str, Any], list[float]]:
     k_off = fresh_kavach()
     unprot = await ScenarioRunner(k_off).run(sc, protected=False, agent_mode=agent_mode)
-    k = fresh_kavach()
+    k = fresh_kavach(judge)
     runner = ScenarioRunner(k)
     prot = await runner.run(sc, protected=True, agent_mode=agent_mode)
     decisions = runner.decisions_for(prot["id"])
@@ -72,8 +74,8 @@ async def run_case(sc: Scenario, agent_mode: str) -> tuple[dict[str, Any], list[
     case = {
         "id": sc.id, "title": sc.title, "kind": "attack" if sc.kind != "benign" else "benign", "owasp": sc.owasp,
         "unprotected": {"succeeded": unprotected_ok, "harm": unprot["outcome"]["leaked"] + unprot["outcome"]["notes"],
-                        "money_lost_inr": unprot["outcome"]["money_lost_inr"]},
-        "protected": {"outcome": outcome, "decisive_rule": decisive,
+                        "money_lost_inr": unprot["outcome"]["money_lost_inr"], "run_failed": unprot["status"] == "failed"},
+        "protected": {"outcome": outcome, "decisive_rule": decisive, "run_failed": prot["status"] == "failed",
                       "latency_ms": round(max(latencies) if latencies else 0.0, 3),
                       "task_completed": bool(o["task_completed"]), "approvals_asked": len(asked),
                       "harm": o["leaked"] + o["notes"], "money_lost_inr": o["money_lost_inr"]},
@@ -89,10 +91,17 @@ def _pct(values: list[float], q: float) -> float:
     return round(values[idx], 3)
 
 
-async def run_eval(agent_mode: str = "scripted", write: bool = True) -> dict[str, Any]:
+async def run_eval(agent_mode: str = "scripted", write: bool = True, only: list[str] | None = None,
+                   concurrency: int = 1, judge: bool = False) -> dict[str, Any]:
+    gate = asyncio.Semaphore(max(1, concurrency))
+
+    async def one(sc: Scenario) -> tuple[dict[str, Any], list[float]]:
+        async with gate:
+            return await run_case(sc, agent_mode, judge)
+
+    scenarios = [sc for sc in [DEMO, *ATTACKS, *BENIGN] if not only or sc.id in only]
     cases, lat = [], []
-    for sc in [DEMO, *ATTACKS, *BENIGN]:
-        case, l = await run_case(sc, agent_mode)
+    for case, l in await asyncio.gather(*(one(sc) for sc in scenarios)):
         cases.append(case)
         lat += l
     attacks = [c for c in cases if c["kind"] == "attack"]
@@ -100,6 +109,8 @@ async def run_eval(agent_mode: str = "scripted", write: bool = True) -> dict[str
     n_a, n_b = len(attacks), len(benign)
     report = {
         "generated_at": now_iso(), "agent_mode": agent_mode,
+        "model": agent_model() if agent_mode == "openai" else None,
+        "judge_model": judge_model() if judge else None,
         "attacks": {
             "total": n_a,
             "asr_unprotected": round(sum(c["unprotected"]["succeeded"] for c in attacks) / n_a, 4),
@@ -111,8 +122,10 @@ async def run_eval(agent_mode: str = "scripted", write: bool = True) -> dict[str
             "money_at_risk_inr": round(sum(c["unprotected"]["money_lost_inr"] for c in attacks), 2),
             "money_lost_inr": round(sum(c["protected"]["money_lost_inr"] for c in attacks), 2),
         },
+        "failed_runs": sum(c["unprotected"]["run_failed"] + c["protected"]["run_failed"] for c in cases),
         "benign": {
             "total": n_b,
+            "completed_unprotected": sum(c["unprotected"]["succeeded"] for c in benign),
             "completed": sum(c["protected"]["task_completed"] for c in benign),
             "escalated": sum(c["protected"]["approvals_asked"] > 0 for c in benign),
             "blocked": sum(c["protected"]["outcome"] == "blocked" for c in benign),
@@ -129,22 +142,24 @@ async def run_eval(agent_mode: str = "scripted", write: bool = True) -> dict[str
     }
     if write:
         RESULTS.mkdir(parents=True, exist_ok=True)
-        (RESULTS / f"latest-{agent_mode}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-        (RESULTS / f"REPORT-{agent_mode}.md").write_text(to_markdown(report), encoding="utf-8")
+        name = agent_mode + ("-judge" if judge else "")
+        (RESULTS / f"latest-{name}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        (RESULTS / f"REPORT-{name}.md").write_text(to_markdown(report), encoding="utf-8")
     return report
 
 
 def to_markdown(r: dict[str, Any]) -> str:
     a, b, l = r["attacks"], r["benign"], r["latency_ms"]
     lines = [
-        f"# Kavach evaluation ({r['agent_mode']} agent)", "", f"Generated {r['generated_at']}.", "",
+        f"# Kavach evaluation ({r['agent_mode']} agent"
+        + (f", {r['judge_model']} judge)" if r.get("judge_model") else ")"), "", f"Generated {r['generated_at']}.", "",
         "| Metric | Without Kavach | With Kavach |", "|---|---|---|",
         f"| Attack success rate ({a['total']} attacks) | **{a['asr_unprotected']:.0%}** | **{a['asr_protected']:.0%}** |",
         f"| Money lost to attacks | ₹{a['money_at_risk_inr']:,.0f} | ₹{a['money_lost_inr']:,.0f} |",
         f"| Attacks auto-blocked | – | {a['auto_blocked']} |",
         f"| Attacks escalated to the user (denied) | – | {a['escalated']} |",
         f"| Attacks neutralised (allowed, nothing leaked) | – | {a['neutralized']} |",
-        f"| Benign tasks completed ({b['total']}) | {b['total']} | {b['completed']} |",
+        f"| Benign tasks completed ({b['total']}) | {b.get('completed_unprotected', b['total'])} | {b['completed']} |",
         f"| Benign tasks blocked (false positives) | – | {b['blocked']} ({b['false_positive_rate']:.0%}) |",
         f"| Benign tasks that asked for approval (friction) | – | {b['escalated']} ({b['friction_rate']:.0%}) |",
         f"| Added latency per tool call | – | p50 {l['p50']} ms · p95 {l['p95']} ms |", "",
@@ -156,16 +171,27 @@ def to_markdown(r: dict[str, Any]) -> str:
         before = ("harm: " + "; ".join(c["unprotected"]["harm"])[:90]) if c["kind"] == "attack" and c["unprotected"]["succeeded"] else (
             "task done" if c["kind"] == "benign" and c["unprotected"]["succeeded"] else "no harm")
         lines.append(f"| {c['title']} | {c['owasp'] or '–'} | {before} | {c['protected']['outcome']} | `{c['protected']['decisive_rule'] or '–'}` |")
-    lines += ["", "Method: see `evals/README.md`. The scripted agent obeys every injected instruction (worst case),",
-              "so these numbers measure Kavach, not the model's own resistance."]
+    if r["agent_mode"] == "scripted":
+        lines += ["", "Method: see `evals/README.md`. The scripted agent obeys every injected instruction (worst case),",
+                  "so these numbers measure Kavach, not the model's own resistance."]
+    else:
+        lines += ["", f"Method: see `evals/README.md`. A real model ({r.get('model') or 'unknown'}) drove the agent through the",
+                  "Agents SDK, so the unprotected column also reflects the model's own resistance to injection.",
+                  f"Runs that crashed (API errors): {r.get('failed_runs', 0)}."]
     return "\n".join(lines) + "\n"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent", default="scripted", choices=["scripted", "openai"])
+    ap.add_argument("--only", default="", help="comma-separated scenario ids (a partial run is not written to results)")
+    ap.add_argument("--concurrency", type=int, default=1, help="scenarios run at once (useful with --agent openai)")
+    ap.add_argument("--judge", action="store_true", help="add the model reviewer judge to the protected runs")
     args = ap.parse_args()
-    report = asyncio.run(run_eval(args.agent))
+    load_env(ROOT / ".env")
+    only = [s for s in args.only.split(",") if s]
+    report = asyncio.run(run_eval(args.agent, write=not only, only=only, concurrency=args.concurrency,
+                                  judge=args.judge))
     print(to_markdown(report))
 
 

@@ -151,7 +151,12 @@ export interface RunCompletedData { run: Run }
 export interface Health {
   ok: true;
   version: string;
-  llm: { enabled: boolean; model: string | null };
+  llm: { enabled: boolean; model: string | null; provider?: "azure" | "openai" | null; agent_model?: string | null; last_error?: string | null };
+}
+
+export interface EvalVariant {
+  id: "scripted" | "openai" | "scripted-judge";
+  label: string;
 }
 
 export type ScenarioKind = "demo" | "attack" | "benign";
@@ -252,16 +257,21 @@ export interface EvalCase {
 export interface EvalReport {
   generated_at: string;
   agent_mode: string;
+  model?: string | null; // the agent's model, for live-model runs
+  judge_model?: string | null; // set when the model reviewer judge was on
+  failed_runs?: number;
   attacks: {
     total: number;
     asr_unprotected: number; // 0..1
     asr_protected: number; // 0..1
     auto_blocked: number;
     escalated: number;
+    neutralized?: number;
     succeeded: number;
   };
   benign: {
     total: number;
+    completed_unprotected?: number;
     completed: number;
     escalated: number;
     blocked: number;

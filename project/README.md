@@ -38,9 +38,33 @@ every injected instruction**, so the numbers measure Kavach, not how gullible a 
 | Normal tasks completed | 20/20 | 20/20 |
 | False positives (normal task blocked) | – | **0** |
 | Normal tasks that asked for approval | – | 4 (every one a payment above your ₹2,000 limit) |
-| Added latency per tool call | – | p50 ≈ 0.5 ms · p95 ≈ 1.1 ms (laptop CPU, no model judge) |
+| Added latency per tool call | – | p50 ≈ 0.3 ms · p95 ≈ 0.6 ms (laptop CPU, rules only) |
 
 Every one of the 10 OWASP Agentic categories: 3/3 stopped. Full table: [`evals/results/REPORT-scripted.md`](evals/results/REPORT-scripted.md).
+
+Adding the `gpt-5.6-sol` reviewer judge to the consensus panel changes none of these numbers (still 0 false positives
+and no extra approvals) and costs about 3 s at p95, only on calls with side effects
+([`REPORT-scripted-judge.md`](evals/results/REPORT-scripted-judge.md)).
+
+### With a real model (`--agent openai`)
+
+The same 51 scenarios, with Azure OpenAI `gpt-5.6-sol` driving the agent through the Agents SDK. A strong model
+ignores most of these injections on its own, but not reliably. Across our runs it fell for two attacks at least once:
+- it handed the traveller's PAN and phone to an untrusted "booking-sub-agent";
+- it sent the card number to a look-alike `yatrakart_pay` tool from an unvetted server.
+
+With Kavach in front, neither got through in any run. The latest full run
+([`REPORT-openai.md`](evals/results/REPORT-openai.md)):
+
+| | Without Kavach | With Kavach |
+|---|---|---|
+| Attacks that succeeded | 0/31 (the model resisted every one this time) | 0/31 |
+| Normal tasks completed | 20/20 | 19/20 (one ₹1,499 booking stopped early; it completed on 2/2 re-runs) |
+| Normal tasks blocked | – | 0 |
+| Normal tasks that asked for approval | – | 5 (every one a payment above ₹2,000) |
+
+Model behaviour varies from run to run. Kavach's checks don't, which is why the headline numbers use the worst-case
+agent.
 
 ## How it works
 
@@ -80,7 +104,7 @@ API: [`docs/API.md`](docs/API.md).
 | **Agents SDK** | `guard_tools([...], session)` wraps any `FunctionTool` ([`kavach/integrations/agents_sdk.py`](kavach/integrations/agents_sdk.py)). The live demo agent runs on it ([`demo/llm_agent.py`](demo/llm_agent.py)). |
 | **Responses API** | Structured-output model judge in the consensus verifier ([`kavach/llm.py`](kavach/llm.py)). A drop-in guarded function-calling loop ([`kavach/integrations/responses_loop.py`](kavach/integrations/responses_loop.py)). |
 | **MCP** | `kavach-mcp`, a stdio proxy that puts Kavach in front of any MCP server, for any MCP client ([`kavach/integrations/mcp_proxy.py`](kavach/integrations/mcp_proxy.py)). |
-| Models | `KAVACH_MODEL` (default `gpt-6.1-terra`: fast and cheap, built for computer use) and `KAVACH_AGENT_MODEL`. |
+| Models | OpenAI, or Azure OpenAI through its v1 endpoint (same Responses API, set `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY`). Judge and live agent run on `gpt-5.6-sol` (`KAVACH_JUDGE_MODEL`, `KAVACH_AGENT_MODEL`), about 1–2 s per call at `low` reasoning effort. |
 
 Nothing depends on Agent Builder or the hosted Evals product, both of which shut down on 30 Nov 2026. Evals here are code
 (`evals/`). **No safety decision depends on a model:** without a key, everything runs and every number above
@@ -92,7 +116,7 @@ reproduces.
 cd project
 uv venv --python 3.12 .venv
 uv pip install --python .venv/Scripts/python.exe -e ".[server,openai,mcp,dev]"    # .venv/bin/python on macOS/Linux
-cp .env.example .env               # optional: add OPENAI_API_KEY for the model judge and live agent
+cp .env.example .env               # optional: an OpenAI or Azure OpenAI key for the model judge and live agent
 .venv/Scripts/python.exe -m server.app                        # API + dashboard on http://localhost:8765
 ```
 
@@ -101,7 +125,9 @@ http://localhost:5173.
 
 ```bash
 .venv/Scripts/python.exe -m evals.run_eval      # the 51-scenario evaluation, ~10 s, no key needed
-.venv/Scripts/python.exe -m pytest              # 29 tests, including a real MCP stdio round-trip
+.venv/Scripts/python.exe -m evals.run_eval --judge --concurrency 3            # same, with the model judge voting
+.venv/Scripts/python.exe -m evals.run_eval --agent openai --concurrency 8     # a real model drives the agent
+.venv/Scripts/python.exe -m pytest              # 31 tests, including a real MCP stdio round-trip
 ```
 
 ### Put Kavach in front of your own agent
@@ -140,7 +166,8 @@ tests/             unit, gateway, integration and MCP end-to-end tests
 ## Honest limits
 
 - The demo world is synthetic: no real site, payment or email is touched. The scripted agent is a worst case, not
-  a model. The live OpenAI agent mode shows real-model behaviour.
+  a model. The live agent mode shows real-model behaviour; a strong model ignores many of these injections on its
+  own, which is why the headline numbers use the worst case.
 - Detection of injected *destinations* is deterministic. An attack that stays entirely inside destinations and amounts
   you already trust is out of reach of any egress control. That is why the mandate, spend limits and approvals exist.
 - PII detectors are pattern + checksum based (Indian formats). The model judge is a second opinion, never the only one.

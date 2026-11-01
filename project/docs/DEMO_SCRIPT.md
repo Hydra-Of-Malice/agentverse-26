@@ -14,3 +14,8 @@ Target: 1:55. Screen recording at 1440×900, dashboard in dark mode, plus a phon
 | 1:50–1:55 | **Integrate** page: `guard_tools(...)`, `kavach-mcp` | "One line for the Agents SDK. One config line for any MCP client. Kavach: the seatbelt your agent needs." |
 
 Before recording: restart the server for clean stats. Set the dashboard to dark mode. Close other tabs. Turn off notifications.
+
+Record the heist with the **Scripted** agent. It is the worst case and makes the attack visible. A real model
+(**OpenAI** toggle, Azure `gpt-5.6-sol`) often ignores this particular injection by itself, so its unprotected run
+shows "No harm: the model ignored the attack". That is a good Q&A answer ("models resist some injections, not all;
+Kavach doesn't bet on which"), but it is a weak opening shot. The live run takes about 20 s, against about 2 s scripted.

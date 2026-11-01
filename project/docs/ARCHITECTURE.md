@@ -51,7 +51,7 @@ flowchart LR
 | `audit.py` | Append-only JSONL flight recorder. Each entry = `{seq, prev_hash, payload, hash, hmac}`. `verify()` detects any edit, deletion or reorder. Export bundle + step-by-step replay | Delegation-provenance ledger |
 | `gateway.py` | `Kavach.check(action) → Decision`; `Kavach.guarded_call(...)` runs the full flow: check → approval → release gate → execute → output scan → audit | — |
 | `approvals.py` | Async approval queue with expiry. It is resolved from the web dashboard, voice read-back or Telegram | — |
-| `llm.py` | Provider abstraction. **OpenAI Responses API** when `OPENAI_API_KEY` is set; otherwise a deterministic offline mode, so every demo and eval runs without a key | — |
+| `llm.py` | Provider abstraction over the **OpenAI Responses API**: Azure OpenAI (v1 endpoint) when `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY` are set, else OpenAI with `OPENAI_API_KEY`, else a deterministic offline mode, so every demo and eval runs without a key. A startup probe and a circuit breaker keep a dead key from showing "LLM on"; keys are redacted from every error | — |
 | `integrations/agents_sdk.py` | `guard_tools([...])` wraps any OpenAI **Agents SDK** `FunctionTool` | — |
 | `integrations/mcp_proxy.py` | `kavach-mcp`: a stdio **MCP proxy server**. Point any MCP client at it and it forwards to the real MCP server through Kavach. It also pins tool schemas to detect rug-pulls | — |
 | `integrations/responses_loop.py` | A minimal Responses API function-calling loop with Kavach in the middle (no SDK needed) | — |
@@ -74,7 +74,8 @@ flowchart LR
 - **Agent modes:**
   - `scripted`: a *worst-case* agent that obeys every instruction it reads. It measures Kavach's protection independent
     of how robust the model is. It is deterministic and needs no API key.
-  - `openai`: a real OpenAI model through the Agents SDK (needs `OPENAI_API_KEY`).
+  - `openai`: a real model through the Agents SDK (`OpenAIResponsesModel` on the configured OpenAI or Azure client;
+    SDK tracing is off on Azure).
 
 ## 6. Evaluation
 

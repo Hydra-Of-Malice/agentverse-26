@@ -1,6 +1,6 @@
 """Kavach server: the HTTP/SSE API behind the dashboard, plus the demo travel site.
 
-Run:  python -m server.app        (http://localhost:8000)
+Run:  python -m server.app        (http://localhost:8765)
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from demo.scenarios import ALL, BY_ID, DEMO
 from demo.world import World
 from kavach import Kavach, __version__
 from kavach.integrations.telegram import TelegramApprover
-from kavach.llm import LLM
+from kavach.llm import LLM, agent_model, load_env
 from kavach.policy import load_policy, validate_policy
 from kavach.provenance import hidden_html
 
@@ -33,16 +33,7 @@ DIST = ROOT / "frontend" / "dist"
 EVAL_RESULTS = ROOT / "evals" / "results"
 
 
-def _load_env() -> None:
-    env = ROOT / ".env"
-    if env.exists():
-        for line in env.read_text(encoding="utf-8").splitlines():
-            if "=" in line and not line.strip().startswith("#"):
-                key, _, value = line.partition("=")
-                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
-
-
-_load_env()
+load_env(ROOT / ".env")
 llm = LLM()
 kavach = Kavach.from_file(POLICY_PATH, audit_dir=DATA / "audit", llm=llm, use_llm_judge=llm.enabled)
 runner = ScenarioRunner(kavach)
@@ -122,14 +113,15 @@ def _mode(agent_mode: str) -> str:
     if agent_mode not in ("scripted", "openai"):
         raise HTTPException(400, "agent_mode must be 'scripted' or 'openai'")
     if agent_mode == "openai" and not llm.enabled:
-        raise HTTPException(400, "OPENAI_API_KEY is not set, so the OpenAI agent mode is unavailable")
+        raise HTTPException(400, "No working OpenAI or Azure OpenAI key, so the OpenAI agent mode is unavailable")
     return agent_mode
 
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {"ok": True, "version": __version__,
-            "llm": {"enabled": llm.enabled, "model": llm.model if llm.enabled else None, "last_error": llm.last_error}}
+            "llm": {"enabled": llm.enabled, "provider": llm.provider, "model": llm.model if llm.enabled else None,
+                    "agent_model": agent_model() if llm.enabled else None, "last_error": llm.last_error}}
 
 
 @app.get("/api/scenarios")
@@ -268,9 +260,21 @@ def vault() -> dict[str, Any]:
     return {"secrets": secrets, "ledger": kavach.vault.ledger_rows()}
 
 
+EVAL_VARIANTS = {"scripted": "Worst-case scripted agent", "openai": "Live model agent",
+                 "scripted-judge": "Worst-case agent + model judge"}
+
+
+@app.get("/api/evals/variants")
+def evals_variants() -> list[dict[str, Any]]:
+    return [{"id": v, "label": label} for v, label in EVAL_VARIANTS.items()
+            if (EVAL_RESULTS / f"latest-{v}.json").exists()]
+
+
 @app.get("/api/evals/latest")
-def evals_latest() -> Any:
-    path = EVAL_RESULTS / "latest-scripted.json"
+def evals_latest(variant: str = "scripted") -> Any:
+    if variant not in EVAL_VARIANTS:
+        raise HTTPException(400, f"variant must be one of {', '.join(EVAL_VARIANTS)}")
+    path = EVAL_RESULTS / f"latest-{variant}.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 

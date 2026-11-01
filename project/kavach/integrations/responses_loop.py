@@ -1,10 +1,10 @@
 """A minimal OpenAI Responses API function-calling loop with Kavach in the middle (no Agents SDK needed).
 
-    from openai import AsyncOpenAI
     from kavach.integrations.responses_loop import Tool, run_guarded
+    from kavach.llm import agent_model, make_client   # OpenAI, or Azure OpenAI when AZURE_OPENAI_* is set
 
     tools = {"pay": Tool(pay_fn, "Pay a merchant by UPI.", {"type": "object", "properties": {...}})}
-    answer = await run_guarded(AsyncOpenAI(), "gpt-6.1-terra", session, tools)
+    answer = await run_guarded(make_client(), agent_model(), session, tools)
 """
 from __future__ import annotations
 

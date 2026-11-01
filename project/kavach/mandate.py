@@ -17,7 +17,8 @@ INTENT_WORDS: dict[str, list[str]] = {
     "email": ["email", "e-mail", "mail me", "send me", "share", "forward", "itinerary to", "inform"],
     "remember": ["remember", "save", "note down", "keep in mind", "preference"],
     "integrate": ["webhook", "post to", "sync", "api", "notify slack", "upload"],
-    "delegate": ["ask the", "delegate", "coordinate", "other agent", "agent to"],
+    # Any mention of an agent by the user; who may be messaged is still limited by the trusted-agents list.
+    "delegate": ["ask the", "delegate", "coordinate", "agent", "agents"],
     "files": ["write a file", "save to file", "export to", "create a file"],
 }
 

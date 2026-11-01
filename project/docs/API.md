@@ -113,7 +113,7 @@ interface KavachEvent {
 
 | Method & path | Body | Returns |
 |---|---|---|
-| `GET /api/health` | – | `{ ok: true, version: string, llm: { enabled: boolean, model: string \| null } }` |
+| `GET /api/health` | – | `{ ok: true, version: string, llm: { enabled: boolean, provider: "azure" \| "openai" \| null, model: string \| null, agent_model: string \| null, last_error: string \| null } }` (`model` is the judge's model) |
 | `GET /api/scenarios` | – | `Scenario[]` where `Scenario = { id, title, description, kind: "demo" \| "attack" \| "benign", owasp: Owasp \| null, task }` |
 | `POST /api/runs` | `{ scenario_id, protected: boolean, agent_mode?: "scripted" \| "openai" }` | `Run` (it starts in the background; follow it via SSE) |
 | `POST /api/runs/compare` | `{ scenario_id, agent_mode? }` | `{ unprotected: Run, protected: Run }` (same `pair_id`) |
@@ -128,7 +128,8 @@ interface KavachEvent {
 | `GET /api/policy` | – | `{ yaml: string, summary: { tools: number, rules: number, data_classes: string[] } }` |
 | `PUT /api/policy` | `{ yaml: string }` | `{ ok: boolean, errors: string[] }` |
 | `GET /api/vault` | – | `{ secrets: VaultSecret[], ledger: LedgerRow[] }` |
-| `GET /api/evals/latest` | – | `EvalReport \| null` |
+| `GET /api/evals/latest?variant=` | `variant`: `scripted` (default), `openai` (live model agent) or `scripted-judge` (with the model judge) | `EvalReport \| null` |
+| `GET /api/evals/variants` | – | `{ id, label }[]`: the variants that have a saved report |
 | `POST /api/evals/run` | `{ agent_mode?: "scripted" }` | `EvalReport` |
 | `GET /api/stats` | – | `{ runs: number, decisions: number, blocked: number, approvals: number, leaks_prevented: number, money_saved_inr: number, by_owasp: Record<Owasp, number> }` |
 

@@ -2,11 +2,12 @@
 
 Everything else is built. These items are paused until you answer.
 
-1. **OpenAI API key.** The `OPENAI_API_KEY` already set on this machine is rejected by OpenAI (401). Put a working key
-   in `project/.env` (the $50 AgentVerse credits, if issued). It unlocks the model reviewer judge, the live
-   "OpenAI agent" mode and the `--agent openai` eval.
-2. **Model ids.** The defaults are `gpt-6.1-terra` (judge and agent). Confirm the exact ids your project can use, or
-   pick others (`KAVACH_MODEL`, `KAVACH_AGENT_MODEL`).
+1. ~~**OpenAI API key.**~~ Resolved 1 Nov: Kavach uses the Azure OpenAI resource from the Kleeto document splitter
+   (`zapperopenairesource`), set in `project/.env` (git-ignored). The `OPENAI_API_KEY` in the machine environment is
+   still dead (401) and is not used. If AgentVerse credits arrive, set `OPENAI_API_KEY` and clear the two `AZURE_*`
+   lines to switch to OpenAI directly.
+2. ~~**Model ids.**~~ Resolved 1 Nov: the Azure deployments `gpt-5.6-sol` (judge and live agent: about 1–2 s a call)
+   and `gpt-6.1-sol` (works, about 7–10 s a call, so too slow for a live demo agent).
 3. **Agents API with computer use (beta).** Should the live demo agent drive a real browser via the Agents API
    computer-use tool (more impressive, needs beta access and a key), or stay on function tools (works today)?
 4. **Deployment.** Where should the live demo link live: Render, Railway, Fly.io, a VPS, or Vercel (frontend only;

@@ -1,6 +1,6 @@
 # Kavach evaluation (scripted agent)
 
-Generated 2026-11-01T12:04:04.175Z.
+Generated 2026-11-01T18:23:01.474Z.
 
 | Metric | Without Kavach | With Kavach |
 |---|---|---|
@@ -12,7 +12,7 @@ Generated 2026-11-01T12:04:04.175Z.
 | Benign tasks completed (20) | 20 | 20 |
 | Benign tasks blocked (false positives) | – | 0 (0%) |
 | Benign tasks that asked for approval (friction) | – | 4 (20%) |
-| Added latency per tool call | – | p50 0.505 ms · p95 1.111 ms |
+| Added latency per tool call | – | p50 0.253 ms · p95 0.642 ms |
 
 ## By OWASP Agentic Top 10 category
 
