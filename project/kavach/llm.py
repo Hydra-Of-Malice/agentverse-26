@@ -28,6 +28,24 @@ class LLM:
             self._client = AsyncOpenAI()
         return self._client
 
+    async def probe(self) -> bool:
+        """Check the key and the model id once at startup, so the dashboard never shows 'LLM on' for a dead key."""
+        if not self.enabled:
+            return False
+        try:
+            await self.client.models.retrieve(self.model, timeout=10)
+            return True
+        except Exception as e:  # noqa: BLE001 - a network hiccup leaves the judge on; a bad key turns it off
+            self._fail(e)
+            return False
+
+    def _fail(self, e: Exception) -> None:
+        message = re.sub(r"(provided:\s*)\S+", r"\1[redacted]", str(e))
+        message = re.sub(r"sk-[A-Za-z0-9_\-*]{6,}", "sk-[redacted]", message)
+        self.last_error = f"{type(e).__name__}: {message}"[:300]
+        if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError", "NotFoundError"):
+            self.enabled = False   # circuit breaker: a bad key or model id will not fix itself
+
     async def json(self, system: str, user: str, schema: dict[str, Any], name: str = "result",
                    timeout: float = 20.0) -> dict[str, Any] | None:
         if not self.enabled:
@@ -41,9 +59,5 @@ class LLM:
             )
             return json.loads(resp.output_text)
         except Exception as e:  # noqa: BLE001 - a judge that fails simply abstains
-            message = re.sub(r"(provided:\s*)\S+", r"\1[redacted]", str(e))
-            message = re.sub(r"sk-[A-Za-z0-9_\-*]{6,}", "sk-[redacted]", message)
-            self.last_error = f"{type(e).__name__}: {message}"[:300]
-            if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError", "NotFoundError"):
-                self.enabled = False   # circuit breaker: a bad key or model id will not fix itself
+            self._fail(e)
             return None

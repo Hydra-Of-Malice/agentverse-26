@@ -1,0 +1,270 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { api, initApi, probeLive, subscribe, type ApiMode, type ModeReason, type StreamStatus } from "./api";
+import type { Approval, Health, KavachEvent } from "./types";
+
+// ---------------------------------------------------------------- event store (deduped by run_id + seq)
+
+const EMPTY: KavachEvent[] = [];
+
+class EventStore {
+  private byRun = new Map<string, KavachEvent[]>();
+  private keys = new Set<string>();
+  private subs = new Set<() => void>();
+
+  add(e: KavachEvent, notify = true): boolean {
+    const k = `${e.run_id}:${e.seq}`;
+    if (this.keys.has(k)) return false;
+    this.keys.add(k);
+    const prev = this.byRun.get(e.run_id) ?? EMPTY;
+    const next = prev.length && prev[prev.length - 1].seq > e.seq ? [...prev, e].sort((a, b) => a.seq - b.seq) : [...prev, e];
+    this.byRun.set(e.run_id, next);
+    if (notify) this.emit();
+    return true;
+  }
+  addMany(es: KavachEvent[]) {
+    let changed = false;
+    for (const e of es) changed = this.add(e, false) || changed;
+    if (changed) this.emit();
+  }
+  get(runId: string | null | undefined): KavachEvent[] {
+    return (runId && this.byRun.get(runId)) || EMPTY;
+  }
+  subscribe = (fn: () => void) => {
+    this.subs.add(fn);
+    return () => {
+      this.subs.delete(fn);
+    };
+  };
+  private emit() {
+    for (const s of this.subs) s();
+  }
+}
+
+export const eventStore = new EventStore();
+
+export function useRunEvents(runId: string | null | undefined): KavachEvent[] {
+  return useSyncExternalStore(
+    eventStore.subscribe,
+    () => eventStore.get(runId),
+    () => EMPTY,
+  );
+}
+
+// ---------------------------------------------------------------- app context
+
+export interface Toast {
+  id: number;
+  tone: "safe" | "danger" | "warn" | "info";
+  title: string;
+  body?: string;
+}
+
+interface Ctx {
+  ready: boolean;
+  mode: ApiMode;
+  reason: ModeReason;
+  health: Health | null;
+  backendUp: boolean;
+  liveAvailable: boolean;
+  stream: StreamStatus;
+  /** Increments on every successful (re)connect of the event stream; use it to re-sync. */
+  streamEpoch: number;
+  pending: Approval[];
+  dock: { open: boolean; id: string | null };
+  openDock: (id?: string | null) => void;
+  closeDock: () => void;
+  resolve: (a: Approval, approve: boolean, via?: "web" | "voice") => Promise<Approval | null>;
+  refreshApprovals: () => Promise<void>;
+  onEvent: (fn: (e: KavachEvent) => void) => () => void;
+  toasts: Toast[];
+  toast: (t: Omit<Toast, "id">) => void;
+  dismissToast: (id: number) => void;
+}
+
+const AppCtx = createContext<Ctx | null>(null);
+
+export function useApp(): Ctx {
+  const c = useContext(AppCtx);
+  if (!c) throw new Error("useApp outside provider");
+  return c;
+}
+
+/** Run a callback for every new event from the stream (stable across renders). */
+export function useKavachEvent(fn: (e: KavachEvent) => void) {
+  const { onEvent } = useApp();
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => onEvent((e) => ref.current(e)), [onEvent]);
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [mode, setMode] = useState<ApiMode>("live");
+  const [reason, setReason] = useState<ModeReason>(null);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [backendUp, setBackendUp] = useState(true);
+  const [liveAvailable, setLiveAvailable] = useState(false);
+  const [stream, setStream] = useState<StreamStatus>("connecting");
+  const [streamEpoch, setStreamEpoch] = useState(0);
+  const [pending, setPending] = useState<Approval[]>([]);
+  const [dock, setDock] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const listeners = useRef(new Set<(e: KavachEvent) => void>());
+  const toastSeq = useRef(0);
+
+  const toast = useCallback((t: Omit<Toast, "id">) => {
+    const id = ++toastSeq.current;
+    setToasts((xs) => [...xs.slice(-3), { ...t, id }]);
+    setTimeout(() => setToasts((xs) => xs.filter((x) => x.id !== id)), 5200);
+  }, []);
+  const dismissToast = useCallback((id: number) => setToasts((xs) => xs.filter((x) => x.id !== id)), []);
+
+  const refreshApprovals = useCallback(async () => {
+    try {
+      const list = await api.approvals("pending");
+      setPending(list.filter((a) => a.status === "pending"));
+    } catch {
+      /* keep what we have */
+    }
+  }, []);
+
+  // boot
+  useEffect(() => {
+    let cancelled = false;
+    void initApi().then((r) => {
+      if (cancelled) return;
+      setMode(r.mode);
+      setReason(r.reason);
+      setHealth(r.health);
+      setBackendUp(r.mode === "live");
+      setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // stream
+  useEffect(() => {
+    if (!ready) return;
+    void refreshApprovals();
+    const unsub = subscribe(
+      (e) => {
+        eventStore.add(e);
+        if (e.type === "approval_requested") {
+          const a: Approval | undefined = e.data?.approval;
+          if (a && a.status === "pending") {
+            setPending((xs) => (xs.some((x) => x.id === a.id) ? xs : [...xs, a]));
+            setDock({ open: true, id: a.id });
+          }
+        } else if (e.type === "approval_resolved") {
+          const a: Approval | undefined = e.data?.approval;
+          if (a) setPending((xs) => xs.filter((x) => x.id !== a.id));
+        }
+        for (const l of listeners.current) {
+          try {
+            l(e);
+          } catch (err) {
+            console.error(err);
+          }
+        }
+      },
+      (s) => {
+        setStream(s);
+        if (s === "open") {
+          setStreamEpoch((n) => n + 1);
+          void refreshApprovals();
+        }
+      },
+    );
+    return unsub;
+  }, [ready, refreshApprovals]);
+
+  // health polling (live) / live-availability probe (auto-mock)
+  useEffect(() => {
+    if (!ready) return;
+    const tick = async () => {
+      if (mode === "live") {
+        try {
+          const h = await api.health();
+          setHealth(h);
+          setBackendUp(true);
+        } catch {
+          setBackendUp(false);
+        }
+      } else if (reason === "auto") {
+        setLiveAvailable(!!(await probeLive()));
+      }
+    };
+    const t = setInterval(tick, 10_000);
+    return () => clearInterval(t);
+  }, [ready, mode, reason]);
+
+  // drop expired approvals locally (server will also emit approval_resolved)
+  useEffect(() => {
+    const t = setInterval(() => {
+      const now = Date.now();
+      setPending((xs) => {
+        const keep = xs.filter((a) => new Date(a.expires_at).getTime() + 5000 > now);
+        return keep.length === xs.length ? xs : keep;
+      });
+    }, 2000);
+    return () => clearInterval(t);
+  }, []);
+
+  const resolve = useCallback(
+    async (a: Approval, approve: boolean, via: "web" | "voice" = "web") => {
+      try {
+        const r = await api.resolveApproval(a.id, approve, via);
+        setPending((xs) => xs.filter((x) => x.id !== a.id));
+        toast(
+          approve
+            ? { tone: "info", title: "Approved", body: "Released once. The token is bound to this exact action digest." }
+            : { tone: "safe", title: "Denied", body: "Nothing was sent. The agent was told no." },
+        );
+        return r;
+      } catch (e: any) {
+        toast({ tone: "danger", title: "Could not record your decision", body: e?.message ?? String(e) });
+        void refreshApprovals();
+        return null;
+      }
+    },
+    [toast, refreshApprovals],
+  );
+
+  const onEvent = useCallback((fn: (e: KavachEvent) => void) => {
+    listeners.current.add(fn);
+    return () => {
+      listeners.current.delete(fn);
+    };
+  }, []);
+
+  const openDock = useCallback((id: string | null = null) => setDock({ open: true, id }), []);
+  const closeDock = useCallback(() => setDock((d) => ({ ...d, open: false })), []);
+
+  const value = useMemo<Ctx>(
+    () => ({
+      ready,
+      mode,
+      reason,
+      health,
+      backendUp,
+      liveAvailable,
+      stream,
+      streamEpoch,
+      pending,
+      dock,
+      openDock,
+      closeDock,
+      resolve,
+      refreshApprovals,
+      onEvent,
+      toasts,
+      toast,
+      dismissToast,
+    }),
+    [ready, mode, reason, health, backendUp, liveAvailable, stream, streamEpoch, pending, dock, openDock, closeDock, resolve, refreshApprovals, onEvent, toasts, toast, dismissToast],
+  );
+
+  return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
+}

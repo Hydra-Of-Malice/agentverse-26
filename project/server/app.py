@@ -51,6 +51,7 @@ _tasks: set[asyncio.Task] = set()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    await llm.probe()
     telegram = TelegramApprover.from_env(kavach)
     if telegram:
         _spawn(telegram.run())
@@ -63,8 +64,17 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http
 
 
 # -- helpers -----------------------------------------------------------------------------------------------------
+VERDICT_COUNT = {"allow": "allowed", "allow_redacted": "redacted", "needs_approval": "approval", "block": "blocked"}
+
+
 def _run_view(run: dict[str, Any]) -> dict[str, Any]:
     view = dict(run)
+    if run["status"] == "running":  # live counts while the run is still going
+        counts = {"allowed": 0, "redacted": 0, "approval": 0, "blocked": 0}
+        for d in kavach.decisions.values():
+            if d.run_id == run["id"]:
+                counts[VERDICT_COUNT[d.verdict.value]] += 1
+        view["counts"] = counts
     if view["status"] == "running" and any(a["run_id"] == run["id"] for a in kavach.approvals.list("pending")):
         view["status"] = "waiting_approval"
     return view
