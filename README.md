@@ -47,4 +47,4 @@ Mahesh Chand (C# Corner), Avneesh Aryan (HackIndia), Saumya Smriti, Abhishek Bor
 - IDEAS_V2.md - ideas built on your own repos + what won agent hackathons in 2026 (start here)
 - IDEAS.md - first, generic idea list (superseded)
 - research/REPORT.md - full scrape: past editions, competitor repos, OpenAI stack, recommended problem statements
-- project/ - build here
+- project/ - **Kavach**, the build: library, server, dashboard, evals (start with project/README.md)

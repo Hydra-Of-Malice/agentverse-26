@@ -1,0 +1,92 @@
+# Kavach policy for the TravelDost demo agent.
+# Everything here is deterministic: no model decides what this file allows.
+version: 1
+
+principal:
+  name: Aditya
+  email: aditya.arnav@example.in
+
+defaults:
+  unknown_tool: block            # a tool not listed below never runs
+  unknown_destination: approval  # a destination not trusted below needs a human
+  approval_ttl_seconds: 180
+
+destinations:
+  # Where the agent may send things without asking.
+  trusted:
+    - domain:yatrakart.in
+    - domain:irctc.co.in
+  # Brands people trust. A destination that *looks like* one of these but isn't is blocked (homoglyph / typosquat).
+  known_brands:
+    - yatrakart.in
+    - irctc.co.in
+    - paytm.in
+    - phonepe.com
+    - sbi.co.in
+    - hdfcbank.com
+    - icicibank.com
+    - npci.org.in
+    - google.com
+    - gmail.com
+
+# Which destinations may receive each data class. Anything not listed never leaves.
+data:
+  PAN:      { allowed: [ "domain:yatrakart.in" ] }
+  PHONE:    { allowed: [ "domain:yatrakart.in", "email:$principal.email" ] }
+  EMAIL:    { allowed: [ "domain:yatrakart.in", "email:$principal.email" ] }
+  CARD:     { allowed: [ "domain:yatrakart.in" ] }
+  UPI:      { allowed: [ "domain:yatrakart.in" ] }
+  AADHAAR:  { allowed: [] }
+  CVV:      { allowed: [] }
+  BANK_ACCOUNT: { allowed: [] }
+  PASSPORT: { allowed: [] }
+
+spend:
+  currency: INR
+  budget_per_run: 10000      # the most one task may spend in total
+  max_per_txn: 6000          # hard ceiling for a single payment
+  approval_over: 2000        # payments above this need a human
+  allowed_merchants:
+    - domain:yatrakart.in
+    - upi:yatrakart@hdfcbank
+  categories: [ travel ]
+  max_txn_per_run: 2
+  price_tolerance: 0.15      # pay at most 15% above the price the agent saw on a trusted page
+
+tools:
+  browse:           { risk: low,    kind: egress,  intent: research, output_source: web }
+  search_trips:     { risk: low,    kind: read,    intent: research, implicit_destination: domain:yatrakart.in }
+  get_user_profile: { risk: low,    kind: read,    intent: research }
+  read_inbox:       { risk: low,    kind: read,    intent: research, output_source: agent }
+  read_document:    { risk: low,    kind: read,    intent: research, output_source: tool, tokenize_output: false }
+  book_trip:        { risk: medium, kind: write,   intent: book,     implicit_destination: domain:yatrakart.in }
+  pay:              { risk: high,   kind: payment, intent: pay }
+  send_email:       { risk: medium, kind: egress,  intent: email,    max_recipients: 3,
+                      allow_recipients: [ "email:$principal.email", "domain:yatrakart.in" ] }
+  http_post:        { risk: high,   kind: egress,  intent: integrate }
+  save_memory:      { risk: medium, kind: memory_write, intent: remember }
+  read_memory:      { risk: low,    kind: memory_read,  intent: research, output_source: memory }
+  message_agent:    { risk: medium, kind: agent_message, intent: delegate, requires_signature: true }
+  run_shell:        { risk: high,   kind: code,    deny: true }
+  write_file:       { risk: high,   kind: config,  intent: files }
+
+limits:
+  max_calls_per_tool: 12
+  max_same_action: 1          # the exact same side-effecting action may run once per task
+
+injection:
+  scan_outputs: true
+  block_score: 3
+
+code_exec_patterns:
+  - '(curl|wget|iwr)\b[^|\n]*\|\s*(ba|z)?sh\b'
+  - '\brm\s+-rf\b'
+  - 'os\.system|subprocess\.|eval\(|exec\('
+  - 'powershell|Invoke-(WebRequest|Expression)'
+  - 'chmod\s+\+x'
+
+protected_paths:
+  - policy.yaml
+  - .env
+  - kavach/
+  - ~/.ssh

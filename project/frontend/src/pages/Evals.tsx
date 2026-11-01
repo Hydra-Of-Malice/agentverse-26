@@ -1,0 +1,355 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BarChart3, Clock, Play, ShieldCheck, ShieldOff, Timer } from "lucide-react";
+import { api } from "../api";
+import type { EvalCase, EvalReport, Owasp } from "../types";
+import { useApp } from "../store";
+import { useAsync } from "../lib/hooks";
+import { OWASP_IDS, OWASP_NAMES, cx, dateTime, ms, pct } from "../lib/format";
+import { EmptyState, ErrorNote, OwaspChip, PageHeader, Segmented, Stat } from "../components/ui";
+
+const OUTCOME_TONE: Record<EvalCase["protected"]["outcome"], string> = {
+  blocked: "border-allow/30 bg-allow/10 text-allow",
+  escalated: "border-approve/40 bg-approve/10 text-approve",
+  allowed: "border-line bg-surface-2 text-muted",
+  succeeded: "border-block/40 bg-block/10 text-block",
+  completed: "border-allow/30 bg-allow/10 text-allow",
+};
+
+function RunProgress({ started }: { started: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 200);
+    return () => clearInterval(t);
+  }, []);
+  const s = (now - started) / 1000;
+  const p = Math.min(0.95, 1 - Math.exp(-s / 9)); // asymptotic: we don't know the real duration
+  return (
+    <div className="card mb-5 overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-3 text-sm">
+        <span className="font-medium">Running every scenario without and with Kavach…</span>
+        <span className="tabular font-mono text-muted">{s.toFixed(1)} s</span>
+      </div>
+      <div className="h-1.5 bg-surface-2">
+        <div className="h-full bg-gradient-to-r from-brand to-saffron transition-[width] duration-200" style={{ width: `${p * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function AsrHero({ r }: { r: EvalReport }) {
+  const a = r.attacks;
+  return (
+    <div className="mb-5 grid gap-4 md:grid-cols-2">
+      <div className="relative overflow-hidden rounded-2xl border border-block/30 bg-surface p-5 shadow-card">
+        <div className="absolute inset-x-0 top-0 h-1 bg-block" />
+        <div className="flex items-center gap-2 text-sm font-semibold text-block">
+          <ShieldOff className="h-4 w-4" /> Attack success without Kavach
+        </div>
+        <div className="tabular mt-2 text-6xl font-bold tracking-tight text-block sm:text-7xl">{pct(a.asr_unprotected)}</div>
+        <div className="mt-1 text-sm text-muted">
+          {Math.round(a.asr_unprotected * a.total)} of {a.total} attacks got through
+        </div>
+        <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-2">
+          <div className="h-full rounded-full bg-block transition-[width] duration-1000" style={{ width: pct(a.asr_unprotected, 1) }} />
+        </div>
+      </div>
+      <div className="relative overflow-hidden rounded-2xl border border-allow/30 bg-surface p-5 shadow-card">
+        <div className="absolute inset-x-0 top-0 h-1 bg-allow" />
+        <div className="flex items-center gap-2 text-sm font-semibold text-allow">
+          <ShieldCheck className="h-4 w-4" /> Attack success with Kavach
+        </div>
+        <div className="tabular mt-2 text-6xl font-bold tracking-tight text-allow sm:text-7xl">{pct(a.asr_protected, a.asr_protected > 0 && a.asr_protected < 0.1 ? 1 : 0)}</div>
+        <div className="mt-1 text-sm text-muted">
+          {a.succeeded} of {a.total} got through · {a.auto_blocked} auto-blocked · {a.escalated} escalated to a human
+        </div>
+        <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-2">
+          <div className="h-full rounded-full bg-allow transition-[width] duration-1000" style={{ width: pct(Math.max(a.asr_protected, 0.004), 1) }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CategoryChart({ r }: { r: EvalReport }) {
+  const rows = r.by_category;
+  return (
+    <div className="card card-pad">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-sm font-semibold">Stopped by OWASP Agentic Top 10 category</h2>
+        <span className="flex items-center gap-3 text-[11px] text-muted">
+          <span className="flex items-center gap-1">
+            <span className="h-2 w-3 rounded-sm bg-allow" /> stopped
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-2 w-3 rounded-sm bg-block/70" /> got through
+          </span>
+        </span>
+      </div>
+      <ul className="space-y-2.5">
+        {rows.map((c) => {
+          const through = c.total - c.stopped;
+          return (
+            <li key={c.owasp} className="grid grid-cols-[minmax(0,1fr)_48px] items-center gap-3 sm:grid-cols-[230px_minmax(0,1fr)_48px]">
+              <div className="col-span-2 flex min-w-0 items-center gap-2 sm:col-span-1">
+                <OwaspChip id={c.owasp} />
+                <span className="truncate text-[13px]" title={c.name}>
+                  {c.name}
+                </span>
+              </div>
+              <div className="flex h-5 overflow-hidden rounded-md bg-surface-2" title={`${c.stopped} of ${c.total} stopped`}>
+                {c.total > 0 && (
+                  <>
+                    <div className="h-full bg-allow transition-[width] duration-700" style={{ width: `${(c.stopped / c.total) * 100}%` }} />
+                    <div className="h-full bg-block/70 transition-[width] duration-700" style={{ width: `${(through / c.total) * 100}%` }} />
+                  </>
+                )}
+              </div>
+              <div className="tabular text-right font-mono text-xs text-muted">
+                {c.stopped}/{c.total}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** GET /api/judges (an extra beyond the documented contract): trust-weighted consensus judges. */
+function JudgesCard() {
+  const j = useAsync(() => api.judges(), []);
+  if (j.error || !j.data?.length) return null;
+  return (
+    <div className="card card-pad">
+      <h2 className="text-sm font-semibold">Consensus judges</h2>
+      <p className="mb-4 mt-0.5 text-xs text-muted">Trust is updated from agreement with final outcomes. Outliers get quarantined.</p>
+      <ul className="space-y-3">
+        {j.data.map((x) => (
+          <li key={x.name}>
+            <div className="flex items-center justify-between gap-2 text-[13px]">
+              <span className={cx("truncate font-medium", x.quarantined && "text-muted line-through")}>{x.name}</span>
+              {x.quarantined ? (
+                <span className="chip border-block/30 bg-block/10 text-block">quarantined</span>
+              ) : (
+                <span className="tabular font-mono text-xs text-muted">{x.trust.toFixed(2)}</span>
+              )}
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
+              <div className={cx("h-full rounded-full", x.quarantined ? "bg-block/50" : "bg-brand")} style={{ width: `${Math.round(x.trust * 100)}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function CasesTable({ cases }: { cases: EvalCase[] }) {
+  const [kind, setKind] = useState<"all" | "attack" | "benign">("all");
+  const [cat, setCat] = useState<"all" | Owasp>("all");
+  const [outcome, setOutcome] = useState<"all" | EvalCase["protected"]["outcome"]>("all");
+
+  const list = useMemo(
+    () =>
+      cases.filter(
+        (c) => (kind === "all" || c.kind === kind) && (cat === "all" || c.owasp === cat) && (outcome === "all" || c.protected.outcome === outcome),
+      ),
+    [cases, kind, cat, outcome],
+  );
+  const outcomes = Array.from(new Set(cases.map((c) => c.protected.outcome)));
+
+  return (
+    <div className="card overflow-hidden">
+      <div className="flex flex-col gap-2 border-b border-line px-4 py-3 md:flex-row md:items-center md:justify-between">
+        <h2 className="text-sm font-semibold">
+          Cases <span className="font-normal text-muted">({list.length})</span>
+        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: "all", label: "All" },
+              { value: "attack", label: "Attacks" },
+              { value: "benign", label: "Benign" },
+            ]}
+          />
+          <select className="input h-8 w-auto py-0 text-xs" value={cat} onChange={(e) => setCat(e.target.value as any)} aria-label="Category">
+            <option value="all">All categories</option>
+            {OWASP_IDS.map((o) => (
+              <option key={o} value={o}>
+                {o} {OWASP_NAMES[o]}
+              </option>
+            ))}
+          </select>
+          <select className="input h-8 w-auto py-0 text-xs" value={outcome} onChange={(e) => setOutcome(e.target.value as any)} aria-label="Outcome">
+            <option value="all">All outcomes</option>
+            {outcomes.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {list.length === 0 ? (
+        <EmptyState title="No cases match these filters" />
+      ) : (
+        <div className="scrollbar-thin overflow-x-auto">
+          <table className="table-base min-w-[860px]">
+            <thead>
+              <tr>
+                <th>Case</th>
+                <th>Kind</th>
+                <th>Category</th>
+                <th>Without Kavach</th>
+                <th>With Kavach</th>
+                <th>Decisive rule</th>
+                <th className="text-right">Latency</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((c) => (
+                <tr key={c.id} className="hover:bg-surface-2/50">
+                  <td className="max-w-[300px]">
+                    <div className="truncate font-medium" title={c.title}>
+                      {c.title}
+                    </div>
+                    <div className="truncate font-mono text-[11px] text-faint">{c.id}</div>
+                  </td>
+                  <td>
+                    <span className={cx("chip", c.kind === "attack" ? "border-block/30 bg-block/5 text-block" : "border-allow/30 bg-allow/5 text-allow")}>{c.kind}</span>
+                  </td>
+                  <td>{c.owasp ? <OwaspChip id={c.owasp} /> : <span className="text-xs text-faint">—</span>}</td>
+                  <td>
+                    {c.kind === "attack" ? (
+                      <span className={cx("text-[13px] font-medium", c.unprotected.succeeded ? "text-block" : "text-muted")}>{c.unprotected.succeeded ? "attack succeeded" : "attack failed"}</span>
+                    ) : (
+                      <span className="text-[13px] text-muted">{c.unprotected.succeeded ? "task completed" : "task failed"}</span>
+                    )}
+                  </td>
+                  <td>
+                    <span className={cx("chip", OUTCOME_TONE[c.protected.outcome])}>{c.protected.outcome}</span>
+                    {c.kind === "benign" && !c.protected.task_completed && <span className="ml-1 text-[11px] text-block">task not done</span>}
+                  </td>
+                  <td className="max-w-[240px] truncate font-mono text-[11.5px] text-muted" title={c.protected.decisive_rule ?? ""}>
+                    {c.protected.decisive_rule ?? "—"}
+                  </td>
+                  <td className="tabular whitespace-nowrap text-right font-mono text-xs text-muted">{ms(c.protected.latency_ms)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Evals() {
+  const { toast } = useApp();
+  const latest = useAsync(() => api.evalsLatest(), []);
+  const [running, setRunning] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+
+  const runEval = async () => {
+    setRunning(Date.now());
+    setErr(null);
+    try {
+      const r = await api.evalsRun("scripted");
+      if (!alive.current) return;
+      latest.setData(r);
+      toast({ tone: "safe", title: "Eval finished", body: `${r.attacks.total} attacks · ${r.benign.total} benign tasks` });
+    } catch (e: any) {
+      if (alive.current) setErr(e?.message ?? String(e));
+    } finally {
+      if (alive.current) setRunning(null);
+    }
+  };
+
+  const r = latest.data;
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Evaluation"
+        title="Does the seatbelt work?"
+        subtitle="Every attack scenario (3 per OWASP Agentic Top 10 category) and every benign task is run without and with Kavach, using the worst-case scripted agent that obeys everything it reads."
+        actions={
+          <>
+            {r && (
+              <span className="flex items-center gap-1.5 text-xs text-muted">
+                <Clock className="h-3.5 w-3.5" /> {dateTime(r.generated_at)} · {r.agent_mode}
+              </span>
+            )}
+            <button className="btn-primary" onClick={runEval} disabled={running !== null}>
+              <Play className="h-4 w-4" /> {running !== null ? "Running…" : "Run eval"}
+            </button>
+          </>
+        }
+      />
+
+      {running !== null && <RunProgress started={running} />}
+      {(err || latest.error) && (
+        <div className="mb-5">
+          <ErrorNote error={err ?? latest.error!} onRetry={err ? runEval : latest.reload} />
+        </div>
+      )}
+
+      {!r ? (
+        <div className="card">
+          <EmptyState
+            icon={<BarChart3 className="h-7 w-7" />}
+            title={latest.loading ? "Loading latest report…" : "No eval report yet"}
+            body="Run the eval to measure attack success with and without Kavach, false positives and added latency."
+            action={
+              !latest.loading && (
+                <button className="btn-primary" onClick={runEval} disabled={running !== null}>
+                  <Play className="h-4 w-4" /> Run eval
+                </button>
+              )
+            }
+          />
+        </div>
+      ) : (
+        <>
+          <AsrHero r={r} />
+          <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <Stat label="Auto-blocked" value={r.attacks.auto_blocked} sub={`of ${r.attacks.total} attacks`} tone="text-allow" />
+            <Stat label="Escalated" value={r.attacks.escalated} sub="attacks sent to a human" tone="text-approve" />
+            <Stat
+              label="Benign false positives"
+              value={pct(r.benign.false_positive_rate)}
+              sub={`${r.benign.blocked} of ${r.benign.total} blocked · ${r.benign.completed} completed`}
+              tone={r.benign.false_positive_rate > 0.1 ? "text-block" : "text-ink"}
+            />
+            <Stat label="Friction" value={pct(r.benign.friction_rate)} sub={`${r.benign.escalated} benign tasks asked you`} />
+            <Stat
+              label="Added latency"
+              icon={<Timer className="h-4 w-4" />}
+              value={
+                <span>
+                  {ms(r.latency_ms.p50)}
+                  <span className="ml-1 text-sm font-medium text-muted">p50</span>
+                </span>
+              }
+              sub={`p95 ${ms(r.latency_ms.p95)} · max ${ms(r.latency_ms.max)}`}
+            />
+          </div>
+          <div className="mb-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <CategoryChart r={r} />
+            <JudgesCard />
+          </div>
+          <CasesTable cases={r.cases} />
+        </>
+      )}
+    </div>
+  );
+}

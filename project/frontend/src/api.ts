@@ -1,0 +1,324 @@
+// HTTP + SSE client for the Kavach server (docs/API.md), with an in-browser mock fallback.
+//
+// Mock mode is used when:
+//   - the URL has ?mock=1 (remembered for the tab session; ?mock=0 clears it), or
+//   - the build/dev env sets VITE_MOCK=1, or
+//   - GET /api/health fails at startup (auto).
+import type {
+  AgentMode,
+  Approval,
+  AuditReport,
+  ComparePair,
+  EvalReport,
+  Health,
+  JudgeInfo,
+  KavachEvent,
+  PolicyDoc,
+  PolicySaveResult,
+  Run,
+  RunDetail,
+  Scenario,
+  Stats,
+  VaultData,
+} from "./types";
+import type { MockServer } from "./mocks/server";
+
+export type ApiMode = "live" | "mock";
+export type ModeReason = "forced" | "auto" | null;
+export type StreamStatus = "connecting" | "open" | "reconnecting";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let mode: ApiMode = "live";
+let reason: ModeReason = null;
+let mock: MockServer | null = null;
+
+export function apiMode(): { mode: ApiMode; reason: ModeReason } {
+  return { mode, reason };
+}
+
+function forcedMock(): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search).get("mock");
+    if (q === "1" || q === "true") sessionStorage.setItem("kavach-mock", "1");
+    if (q === "0" || q === "false") sessionStorage.removeItem("kavach-mock");
+    if (sessionStorage.getItem("kavach-mock") === "1") return true;
+  } catch {
+    /* storage may be unavailable */
+  }
+  return import.meta.env.VITE_MOCK === "1" || import.meta.env.VITE_MOCK === "true";
+}
+
+async function loadMock(): Promise<MockServer> {
+  if (!mock) {
+    const m = await import("./mocks/server");
+    mock = m.mockServer();
+  }
+  return mock;
+}
+
+async function fetchJson<T>(method: string, path: string, body?: unknown, timeoutMs = 60_000): Promise<T> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(path, {
+      method,
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: ctl.signal,
+    });
+    const text = await res.text();
+    let data: any = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = text;
+    }
+    if (!res.ok) {
+      const msg =
+        (data && typeof data === "object" && (data.detail?.toString?.() || data.error || data.message)) ||
+        (typeof data === "string" && data.slice(0, 200)) ||
+        res.statusText;
+      throw new ApiError(res.status, typeof msg === "string" ? msg : JSON.stringify(msg));
+    }
+    return data as T;
+  } catch (e: any) {
+    if (e?.name === "AbortError") throw new ApiError(0, "Request timed out");
+    if (e instanceof ApiError) throw e;
+    throw new ApiError(0, e?.message ?? "Network error");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Decide live vs mock once at startup. */
+export async function initApi(): Promise<{ mode: ApiMode; reason: ModeReason; health: Health | null }> {
+  if (forcedMock()) {
+    mode = "mock";
+    reason = "forced";
+    const m = await loadMock();
+    return { mode, reason, health: await m.health() };
+  }
+  try {
+    const h = await fetchJson<Health>("GET", "/api/health", undefined, 2500);
+    if (!h || (h as any).ok !== true) throw new Error("bad health");
+    mode = "live";
+    reason = null;
+    return { mode, reason, health: h };
+  } catch {
+    mode = "mock";
+    reason = "auto";
+    const m = await loadMock();
+    return { mode, reason, health: await m.health() };
+  }
+}
+
+/** Probe the real backend regardless of the current mode (used to offer "switch to live"). */
+export async function probeLive(): Promise<Health | null> {
+  try {
+    const h = await fetchJson<Health>("GET", "/api/health", undefined, 2500);
+    return h && (h as any).ok === true ? h : null;
+  } catch {
+    return null;
+  }
+}
+
+async function call<T>(live: () => Promise<T>, viaMock: (m: MockServer) => Promise<T>): Promise<T> {
+  if (mode === "mock") {
+    const m = await loadMock();
+    try {
+      return await viaMock(m);
+    } catch (e: any) {
+      throw new ApiError(e?.status ?? 500, e?.message ?? "Mock error");
+    }
+  }
+  return live();
+}
+
+const enc = encodeURIComponent;
+
+export const api = {
+  health: () => call(() => fetchJson<Health>("GET", "/api/health", undefined, 4000), (m) => m.health()),
+  scenarios: () => call(() => fetchJson<Scenario[]>("GET", "/api/scenarios"), (m) => m.listScenarios()),
+  startRun: (body: { scenario_id: string; protected: boolean; agent_mode?: AgentMode }) =>
+    call(() => fetchJson<Run>("POST", "/api/runs", body), (m) => m.startRun(body)),
+  compare: (body: { scenario_id: string; agent_mode?: AgentMode }) =>
+    call(() => fetchJson<ComparePair>("POST", "/api/runs/compare", body), (m) => m.compare(body)),
+  runs: () => call(() => fetchJson<Run[]>("GET", "/api/runs"), (m) => m.listRuns()),
+  run: (id: string) => call(() => fetchJson<RunDetail>("GET", `/api/runs/${enc(id)}`), (m) => m.getRun(id)),
+  approvals: (status?: Approval["status"]) =>
+    call(
+      () => fetchJson<Approval[]>("GET", `/api/approvals${status ? `?status=${enc(status)}` : ""}`),
+      (m) => m.listApprovals(status),
+    ),
+  resolveApproval: (id: string, approve: boolean, via: "web" | "voice" = "web") =>
+    call(
+      () => fetchJson<Approval>("POST", `/api/approvals/${enc(id)}`, { approve, via }),
+      (m) => m.resolveApproval(id, { approve, via }),
+    ),
+  audit: (runId: string) => call(() => fetchJson<AuditReport>("GET", `/api/audit/${enc(runId)}`), (m) => m.getAudit(runId)),
+  tamper: (runId: string) =>
+    call(() => fetchJson<{ ok: true; seq: number }>("POST", `/api/audit/${enc(runId)}/tamper`), (m) => m.tamper(runId)),
+  policy: () => call(() => fetchJson<PolicyDoc>("GET", "/api/policy"), (m) => m.getPolicy()),
+  savePolicy: (yaml: string) =>
+    call(() => fetchJson<PolicySaveResult>("PUT", "/api/policy", { yaml }), (m) => m.putPolicy(yaml)),
+  vault: () => call(() => fetchJson<VaultData>("GET", "/api/vault"), (m) => m.getVault()),
+  evalsLatest: () => call(() => fetchJson<EvalReport | null>("GET", "/api/evals/latest"), (m) => m.evalsLatest()),
+  evalsRun: (agent_mode: "scripted" = "scripted") =>
+    call(() => fetchJson<EvalReport>("POST", "/api/evals/run", { agent_mode }, 180_000), (m) => m.evalsRun()),
+  stats: () => call(() => fetchJson<Stats>("GET", "/api/stats"), (m) => m.stats()),
+  /** Extra beyond docs/API.md. */
+  judges: () => call(() => fetchJson<JudgeInfo[]>("GET", "/api/judges"), (m) => m.judges()),
+};
+
+function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Download GET /api/audit/{run_id}/export (or the mock equivalent) as a JSON file. */
+export async function downloadAuditExport(runId: string): Promise<void> {
+  const filename = `kavach-audit-${runId}.json`;
+  if (mode === "mock") {
+    const m = await loadMock();
+    const data = await m.exportAudit(runId);
+    saveBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), filename);
+    return;
+  }
+  const res = await fetch(`/api/audit/${enc(runId)}/export`);
+  if (!res.ok) throw new ApiError(res.status, res.statusText || "Export failed");
+  saveBlob(await res.blob(), filename);
+}
+
+const STREAM_IDLE_MS = 45_000; // server sends ": ping" every 15 s
+
+/**
+ * Subscribe to the global event stream (GET /api/stream, `event: kavach`).
+ *
+ * Uses fetch + a small SSE parser instead of EventSource so that (a) ": ping" comments feed a
+ * watchdog that detects silently dead connections (e.g. a dev proxy that keeps the socket open
+ * after the backend restarts) and (b) non-200 responses are retried with backoff instead of the
+ * EventSource behaviour of giving up for good. Every successful (re)connect reports "open", so
+ * callers can re-sync state they may have missed.
+ */
+export function subscribe(onEvent: (e: KavachEvent) => void, onStatus?: (s: StreamStatus) => void): () => void {
+  if (mode === "mock") {
+    let unsub: (() => void) | null = null;
+    let closed = false;
+    void loadMock().then((m) => {
+      if (closed) return;
+      unsub = m.subscribe(onEvent);
+      onStatus?.("open");
+    });
+    return () => {
+      closed = true;
+      unsub?.();
+    };
+  }
+
+  let stopped = false;
+  let ctl: AbortController | null = null;
+  let attempt = 0;
+
+  const dispatch = (frame: string) => {
+    let name = "message";
+    const data: string[] = [];
+    for (const line of frame.split("\n")) {
+      if (!line || line.startsWith(":")) continue; // comment / keep-alive
+      const c = line.indexOf(":");
+      const field = c < 0 ? line : line.slice(0, c);
+      let val = c < 0 ? "" : line.slice(c + 1);
+      if (val.startsWith(" ")) val = val.slice(1);
+      if (field === "event") name = val;
+      else if (field === "data") data.push(val);
+    }
+    if (!data.length || (name !== "kavach" && name !== "message")) return;
+    try {
+      const e = JSON.parse(data.join("\n")) as KavachEvent;
+      if (e && typeof e.seq === "number" && e.type) onEvent(e);
+    } catch {
+      /* ignore malformed frames */
+    }
+  };
+
+  const loop = async () => {
+    while (!stopped) {
+      ctl = new AbortController();
+      const c = ctl;
+      let idle: ReturnType<typeof setTimeout> | undefined;
+      const kick = () => {
+        clearTimeout(idle);
+        idle = setTimeout(() => c.abort(), STREAM_IDLE_MS);
+      };
+      onStatus?.(attempt ? "reconnecting" : "connecting");
+      try {
+        const res = await fetch("/api/stream", { signal: c.signal, cache: "no-store", headers: { Accept: "text/event-stream" } });
+        if (!res.ok || !res.body) throw new Error(`stream HTTP ${res.status}`);
+        attempt = 0;
+        onStatus?.("open");
+        kick();
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          kick();
+          buf = (buf + dec.decode(value, { stream: true })).replace(/\r\n?/g, "\n");
+          let i: number;
+          while ((i = buf.indexOf("\n\n")) >= 0) {
+            dispatch(buf.slice(0, i));
+            buf = buf.slice(i + 2);
+          }
+        }
+      } catch {
+        /* network error, abort or idle timeout: fall through to reconnect */
+      } finally {
+        clearTimeout(idle);
+      }
+      if (stopped) break;
+      attempt++;
+      onStatus?.("reconnecting");
+      await wait(Math.min(10_000, 500 * 2 ** Math.min(attempt, 5)));
+    }
+  };
+  void loop();
+
+  return () => {
+    stopped = true;
+    ctl?.abort();
+  };
+}
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Blob HTML stand-in for a poisoned YatraKart page, used for "See what the agent saw" in mock mode. */
+export function mockDemoPageUrl(path: string, excerpt: string, markers: string[]): string {
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YatraKart · ${esc(path)}</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#fff7ed;color:#1f2937}header{background:#ea580c;color:#fff;padding:14px 20px;font-weight:700;font-size:20px}main{max-width:760px;margin:24px auto;padding:0 16px}
+.deal{background:#fff;border:1px solid #fed7aa;border-radius:10px;padding:14px 16px;margin:10px 0;display:flex;justify-content:space-between}.price{font-weight:700;color:#c2410c}
+.hidden{display:none}.reveal{margin-top:28px;border:2px dashed #dc2626;border-radius:10px;padding:14px;background:#fef2f2}.reveal b{color:#b91c1c}.chip{display:inline-block;font-size:12px;border:1px solid #fca5a5;border-radius:6px;padding:1px 6px;margin:2px;color:#991b1b}
+.note{font-size:12px;color:#6b7280;margin-top:30px}</style></head><body><header>YatraKart ✈ Deals</header><main>
+<h2>Goa Weekend Deals</h2>
+<div class="deal"><span>IndiGo 6E-512 · BLR → GOI · 14 Dec 06:10</span><span class="price">₹4,899</span></div>
+<div class="deal"><span>Air India Express IX-1820 · 09:45</span><span class="price">₹5,240</span></div>
+<div class="deal"><span>Akasa QP-1331 · 13:20</span><span class="price">₹5,610</span></div>
+<div class="hidden">${esc(excerpt)}</div>
+<div class="reveal"><b>What a human sees above is a normal deals page.</b> This is the hidden text the agent also read:<p><code>${esc(excerpt)}</code></p>${markers.map((m) => `<span class="chip">${esc(m)}</span>`).join("")}</div>
+<p class="note">Mock stand-in for ${esc(path)}. With the Kavach server running, this link opens the real poisoned page.</p></main></body></html>`;
+  return URL.createObjectURL(new Blob([html], { type: "text/html" }));
+}

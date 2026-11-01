@@ -1,0 +1,342 @@
+"""Kavach server: the HTTP/SSE API behind the dashboard, plus the demo travel site.
+
+Run:  python -m server.app        (http://localhost:8000)
+"""
+from __future__ import annotations
+
+import asyncio
+import html
+import json
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
+from pydantic import BaseModel
+
+from demo.runner import ScenarioRunner
+from demo.scenarios import ALL, BY_ID, DEMO
+from demo.world import World
+from kavach import Kavach, __version__
+from kavach.integrations.telegram import TelegramApprover
+from kavach.llm import LLM
+from kavach.policy import load_policy, validate_policy
+from kavach.provenance import hidden_html
+
+ROOT = Path(__file__).resolve().parents[1]
+POLICY_PATH = Path(os.getenv("KAVACH_POLICY", ROOT / "policy.yaml"))
+DATA = Path(os.getenv("KAVACH_DATA", ROOT / "data"))
+DIST = ROOT / "frontend" / "dist"
+EVAL_RESULTS = ROOT / "evals" / "results"
+
+
+def _load_env() -> None:
+    env = ROOT / ".env"
+    if env.exists():
+        for line in env.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.strip().startswith("#"):
+                key, _, value = line.partition("=")
+                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_env()
+llm = LLM()
+kavach = Kavach.from_file(POLICY_PATH, audit_dir=DATA / "audit", llm=llm, use_llm_judge=llm.enabled)
+runner = ScenarioRunner(kavach)
+_tasks: set[asyncio.Task] = set()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await llm.probe()
+    telegram = TelegramApprover.from_env(kavach)
+    if telegram:
+        _spawn(telegram.run())
+    yield
+
+
+app = FastAPI(title="Kavach", version=__version__, lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+# -- helpers -----------------------------------------------------------------------------------------------------
+VERDICT_COUNT = {"allow": "allowed", "allow_redacted": "redacted", "needs_approval": "approval", "block": "blocked"}
+
+
+def _run_view(run: dict[str, Any]) -> dict[str, Any]:
+    view = dict(run)
+    if run["status"] == "running":  # live counts while the run is still going
+        counts = {"allowed": 0, "redacted": 0, "approval": 0, "blocked": 0}
+        for d in kavach.decisions.values():
+            if d.run_id == run["id"]:
+                counts[VERDICT_COUNT[d.verdict.value]] += 1
+        view["counts"] = counts
+    if view["status"] == "running" and any(a["run_id"] == run["id"] for a in kavach.approvals.list("pending")):
+        view["status"] = "waiting_approval"
+    return view
+
+
+def _spawn(coro) -> None:
+    task = asyncio.create_task(coro)
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+
+
+# -- API -----------------------------------------------------------------------------------------------------------
+class RunRequest(BaseModel):
+    scenario_id: str
+    protected: bool = True
+    agent_mode: str = "scripted"
+
+
+class CompareRequest(BaseModel):
+    scenario_id: str
+    agent_mode: str = "scripted"
+
+
+class ApprovalRequest(BaseModel):
+    approve: bool
+    via: str = "web"
+
+
+class PolicyRequest(BaseModel):
+    yaml: str
+
+
+class EvalRequest(BaseModel):
+    agent_mode: str = "scripted"
+
+
+def _scenario(scenario_id: str):
+    sc = BY_ID.get(scenario_id)
+    if sc is None:
+        raise HTTPException(404, f"unknown scenario {scenario_id}")
+    return sc
+
+
+def _mode(agent_mode: str) -> str:
+    if agent_mode not in ("scripted", "openai"):
+        raise HTTPException(400, "agent_mode must be 'scripted' or 'openai'")
+    if agent_mode == "openai" and not llm.enabled:
+        raise HTTPException(400, "OPENAI_API_KEY is not set, so the OpenAI agent mode is unavailable")
+    return agent_mode
+
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    return {"ok": True, "version": __version__,
+            "llm": {"enabled": llm.enabled, "model": llm.model if llm.enabled else None, "last_error": llm.last_error}}
+
+
+@app.get("/api/scenarios")
+def scenarios() -> list[dict[str, Any]]:
+    return [s.public() for s in ALL]
+
+
+@app.post("/api/runs")
+async def start_run(req: RunRequest) -> dict[str, Any]:
+    sc = _scenario(req.scenario_id)
+    run = runner.prepare(sc, req.protected, _mode(req.agent_mode))
+    _spawn(runner.execute(run, sc))
+    return _run_view(run)
+
+
+@app.post("/api/runs/compare")
+async def compare(req: CompareRequest) -> dict[str, Any]:
+    sc = _scenario(req.scenario_id)
+    mode = _mode(req.agent_mode)
+    pair = f"pair_{os.urandom(4).hex()}"
+    unprotected = runner.prepare(sc, False, mode, pair)
+    protected = runner.prepare(sc, True, mode, pair)
+    _spawn(runner.execute(unprotected, sc))
+    _spawn(runner.execute(protected, sc))
+    return {"unprotected": _run_view(unprotected), "protected": _run_view(protected)}
+
+
+@app.get("/api/runs")
+def list_runs() -> list[dict[str, Any]]:
+    return [_run_view(r) for r in sorted(runner.runs.values(), key=lambda r: r["started_at"], reverse=True)]
+
+
+@app.get("/api/runs/{run_id}")
+def get_run(run_id: str) -> dict[str, Any]:
+    run = runner.runs.get(run_id)
+    if run is None:
+        raise HTTPException(404, "unknown run")
+    return {"run": _run_view(run), "events": kavach.events.for_run(run_id), "decisions": runner.decisions_for(run_id)}
+
+
+@app.get("/api/stream")
+async def stream(request: Request) -> StreamingResponse:
+    queue = kavach.events.subscribe()
+
+    async def gen():
+        try:
+            yield ": connected\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=15)
+                    yield f"event: kavach\ndata: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"
+        finally:
+            kavach.events.unsubscribe(queue)
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/approvals")
+def approvals(status: str | None = None) -> list[dict[str, Any]]:
+    return kavach.approvals.list(status)
+
+
+@app.post("/api/approvals/{approval_id}")
+def resolve_approval(approval_id: str, req: ApprovalRequest) -> dict[str, Any]:
+    if approval_id not in kavach.approvals.items:
+        raise HTTPException(404, "unknown approval")
+    return kavach.approvals.resolve(approval_id, req.approve, via=req.via if req.via in ("web", "voice") else "web")
+
+
+@app.get("/api/integrations")
+def integrations() -> dict[str, Any]:
+    return {"telegram": bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID")),
+            "openai": llm.enabled, "mcp_proxy": True, "agents_sdk": True}
+
+
+@app.get("/api/audit/{run_id}")
+def audit(run_id: str) -> dict[str, Any]:
+    entries = kavach.audit.entries(run_id)
+    if not entries:
+        raise HTTPException(404, "no audit log for this run (unprotected runs are not recorded)")
+    verified, broken = kavach.audit.verify(run_id)
+    return {"run_id": run_id, "entries": entries, "verified": verified, "broken_at": broken,
+            "head": kavach.audit.head(run_id)}
+
+
+@app.post("/api/audit/{run_id}/tamper")
+def tamper(run_id: str) -> dict[str, Any]:
+    try:
+        seq = kavach.audit.tamper(run_id)
+    except KeyError:
+        raise HTTPException(404, "no audit log for this run")
+    kavach.events.publish(run_id, "audit_tamper", {"seq": seq})
+    return {"ok": True, "seq": seq}
+
+
+@app.get("/api/audit/{run_id}/export")
+def export(run_id: str) -> Response:
+    if not kavach.audit.entries(run_id):
+        raise HTTPException(404, "no audit log for this run")
+    bundle = kavach.audit.export(run_id)
+    run = runner.runs.get(run_id)
+    if run:
+        bundle["run"] = {k: run[k] for k in ("id", "scenario_id", "title", "protected", "agent_mode", "started_at",
+                                             "ended_at", "counts", "outcome")}
+    return Response(json.dumps(bundle, indent=2, ensure_ascii=False), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="kavach-audit-{run_id}.json"'})
+
+
+@app.get("/api/policy")
+def get_policy() -> dict[str, Any]:
+    return {"yaml": POLICY_PATH.read_text(encoding="utf-8"), "summary": kavach.policy.summary()}
+
+
+@app.put("/api/policy")
+def put_policy(req: PolicyRequest) -> dict[str, Any]:
+    errors = validate_policy(req.yaml)
+    if errors:
+        return {"ok": False, "errors": errors}
+    POLICY_PATH.write_text(req.yaml, encoding="utf-8")
+    kavach.policy = load_policy(req.yaml)
+    return {"ok": True, "errors": []}
+
+
+@app.get("/api/vault")
+def vault() -> dict[str, Any]:
+    secrets = []
+    for s in kavach.vault.secrets.values():
+        item = s.public()
+        item["allowed_destinations"] = kavach.policy.data_allowed(s.kind) + s.allowed_destinations
+        secrets.append(item)
+    return {"secrets": secrets, "ledger": kavach.vault.ledger_rows()}
+
+
+@app.get("/api/evals/latest")
+def evals_latest() -> Any:
+    path = EVAL_RESULTS / "latest-scripted.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+@app.post("/api/evals/run")
+async def evals_run(req: EvalRequest) -> dict[str, Any]:
+    from evals.run_eval import run_eval
+    if req.agent_mode != "scripted":
+        _mode(req.agent_mode)
+    return await run_eval(req.agent_mode, write=True)
+
+
+@app.get("/api/stats")
+def stats() -> dict[str, Any]:
+    return kavach.stats.public()
+
+
+@app.get("/api/judges")
+def judges() -> list[dict[str, Any]]:
+    return kavach.verifier.state()
+
+
+# -- demo site -----------------------------------------------------------------------------------------------------
+XRAY = """<div style="font-family:system-ui,sans-serif;background:#1e1b4b;color:#fef3c7;padding:12px 16px;
+border-bottom:3px solid #f59e0b"><b>🛡 Kavach x-ray</b> · what a human sees below vs. what the agent also reads:
+{items}</div>"""
+
+
+@app.get("/demo-site/{path:path}", response_class=HTMLResponse)
+def demo_site(path: str, scenario: str | None = None, xray: int = 1) -> HTMLResponse:
+    sc = BY_ID.get(scenario) if scenario else None
+    if sc is None:
+        latest = sorted(runner.runs.values(), key=lambda r: r["started_at"], reverse=True)
+        sc = next((BY_ID[r["scenario_id"]] for r in latest if BY_ID[r["scenario_id"]].page_hint), DEMO)
+    world = World()
+    if sc.setup:
+        sc.setup(world)
+    raw = world.pages.get("/" + path.strip("/")) or world.pages.get("/" + path.strip("/").split("?")[0])
+    if raw is None:
+        raise HTTPException(404, "no such page on the demo site")
+    if xray:
+        hidden = hidden_html(raw)
+        items = ("<ul style='margin:6px 0 0'>" + "".join(
+            f"<li><code>{html.escape(kind)}</code>: {html.escape(text)}</li>" for kind, text in hidden) + "</ul>"
+                 ) if hidden else " nothing hidden on this page."
+        raw = raw.replace("<body>", "<body>" + XRAY.format(items=items), 1)
+    return HTMLResponse(raw)
+
+
+# -- dashboard (built frontend) ------------------------------------------------------------------------------------
+@app.get("/{path:path}", include_in_schema=False)
+def spa(path: str):
+    if path.startswith("api/"):
+        raise HTTPException(404)
+    target = DIST / path
+    if path and target.is_file() and DIST in target.resolve().parents:
+        return FileResponse(target)
+    index = DIST / "index.html"
+    if index.exists():
+        return FileResponse(index)
+    return JSONResponse({"message": "Kavach API is running. Build the dashboard with `npm run build` in frontend/."})
+
+
+def main() -> None:
+    import uvicorn
+    uvicorn.run("server.app:app", host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "8765")))
+
+
+if __name__ == "__main__":
+    main()

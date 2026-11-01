@@ -1,0 +1,159 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 243 245 250;
+  --surface: 255 255 255;
+  --surface-2: 237 240 247;
+  --line: 222 226 238;
+  --ink: 13 19 46;
+  --muted: 80 90 122;
+  --faint: 134 143 172;
+  --brand: 58 70 196;
+  --brand-soft: 231 233 251;
+  --navy: 11 18 48;
+  --navy-2: 22 31 74;
+  --allow: 21 128 61;
+  --redact: 109 64 214;
+  --approve: 196 102 0;
+  --block: 210 35 35;
+  --saffron: 255 153 51;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: 7 11 28;
+  --surface: 14 20 44;
+  --surface-2: 21 29 60;
+  --line: 36 46 86;
+  --ink: 229 233 246;
+  --muted: 152 162 196;
+  --faint: 100 111 150;
+  --brand: 135 146 250;
+  --brand-soft: 29 35 82;
+  --navy: 5 8 22;
+  --navy-2: 15 21 48;
+  --allow: 52 211 153;
+  --redact: 172 146 252;
+  --approve: 251 176 59;
+  --block: 248 113 113;
+  --saffron: 255 153 51;
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    font-feature-settings: "ss01", "tnum" 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: rgb(var(--saffron) / 0.35);
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--brand));
+    outline-offset: 2px;
+  }
+  code,
+  kbd,
+  pre,
+  .font-mono {
+    font-variant-ligatures: none;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-surface shadow-card;
+  }
+  .card-pad {
+    @apply p-4 sm:p-5;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors
+      disabled:cursor-not-allowed disabled:opacity-50 select-none;
+  }
+  .btn-primary {
+    @apply btn bg-brand text-white hover:bg-brand/90 dark:text-navy;
+  }
+  .btn-ghost {
+    @apply btn text-ink hover:bg-surface-2;
+  }
+  .btn-outline {
+    @apply btn border border-line bg-surface text-ink hover:bg-surface-2;
+  }
+  .btn-danger {
+    @apply btn bg-block text-white hover:bg-block/90 dark:text-navy;
+  }
+  .btn-allow {
+    @apply btn bg-allow text-white hover:bg-allow/90 dark:text-navy;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap;
+  }
+  .label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-faint;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint
+      focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20;
+  }
+  .table-base {
+    @apply w-full text-left text-sm;
+  }
+  .table-base th {
+    @apply border-b border-line px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-faint whitespace-nowrap;
+  }
+  .table-base td {
+    @apply border-b border-line/70 px-3 py-2.5 align-top;
+  }
+  .table-base tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .scan-bar {
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(var(--brand) / 0.18) 45%,
+      rgb(var(--brand) / 0.32) 50%,
+      rgb(var(--brand) / 0.18) 55%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+    @apply animate-scan;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--line)) transparent;
+  }
+  .jaali {
+    background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.07) 1px, transparent 0),
+      radial-gradient(circle at 9px 9px, rgb(255 255 255 / 0.04) 1px, transparent 0);
+    background-size: 16px 16px;
+  }
+  .safe-bottom {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

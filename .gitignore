@@ -24,3 +24,7 @@ Thumbs.db
 # run artifacts
 runs/
 *.log
+
+# kavach runtime data
+project/data/
+*.egg-info/
