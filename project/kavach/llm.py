@@ -1,0 +1,44 @@
+"""Optional model calls through the OpenAI Responses API.
+
+Kavach never *needs* a model: every safety decision is deterministic. Models add a second opinion (judges in the
+consensus verifier) and friendlier explanations. Without `OPENAI_API_KEY` everything runs offline.
+"""
+from __future__ import annotations
+
+import json
+import os
+from typing import Any
+
+DEFAULT_MODEL = os.getenv("KAVACH_MODEL", "gpt-6.1-terra")
+JUDGE_MODEL = os.getenv("KAVACH_JUDGE_MODEL", DEFAULT_MODEL)
+
+
+class LLM:
+    def __init__(self, model: str | None = None) -> None:
+        self.model = model or JUDGE_MODEL
+        self.enabled = bool(os.getenv("OPENAI_API_KEY")) and os.getenv("KAVACH_OFFLINE", "0") != "1"
+        self._client = None
+        self.last_error: str | None = None
+
+    @property
+    def client(self):
+        if self._client is None:
+            from openai import AsyncOpenAI
+            self._client = AsyncOpenAI()
+        return self._client
+
+    async def json(self, system: str, user: str, schema: dict[str, Any], name: str = "result",
+                   timeout: float = 20.0) -> dict[str, Any] | None:
+        if not self.enabled:
+            return None
+        try:
+            resp = await self.client.responses.create(
+                model=self.model,
+                input=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+                text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}},
+                timeout=timeout,
+            )
+            return json.loads(resp.output_text)
+        except Exception as e:  # noqa: BLE001 - a judge that fails simply abstains
+            self.last_error = f"{type(e).__name__}: {e}"[:300]
+            return None

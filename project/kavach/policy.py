@@ -1,0 +1,115 @@
+"""Policy file (YAML) → validated settings for the deterministic rule engine."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, Field, ValidationError
+
+
+class Principal(BaseModel):
+    name: str = "User"
+    email: str | None = None
+
+
+class Defaults(BaseModel):
+    unknown_tool: Literal["block", "approval"] = "block"
+    unknown_destination: Literal["block", "approval"] = "approval"
+    approval_ttl_seconds: int = 180
+
+
+class Destinations(BaseModel):
+    trusted: list[str] = Field(default_factory=list)
+    known_brands: list[str] = Field(default_factory=list)
+
+
+class DataRule(BaseModel):
+    allowed: list[str] = Field(default_factory=list)
+
+
+class Spend(BaseModel):
+    currency: str = "INR"
+    budget_per_run: float = 10000
+    max_per_txn: float = 5000
+    approval_over: float = 2000
+    allowed_merchants: list[str] = Field(default_factory=list)
+    categories: list[str] = Field(default_factory=list)
+    max_txn_per_run: int = 3
+    price_tolerance: float = 0.15
+
+
+class ToolSpec(BaseModel):
+    risk: Literal["low", "medium", "high"] = "low"
+    deny: bool = False
+    kind: Literal["read", "write", "payment", "egress", "memory_write", "memory_read", "agent_message",
+                  "code", "config"] = "read"
+    intent: str | None = None
+    implicit_destination: str | None = None
+    allow_recipients: list[str] = Field(default_factory=list)
+    max_recipients: int = 5
+    output_source: Literal["tool", "web", "memory", "agent"] = "tool"
+    tokenize_output: bool = True
+    requires_signature: bool = False
+
+
+class Limits(BaseModel):
+    max_calls_per_tool: int = 12
+    max_same_action: int = 1
+
+
+class Injection(BaseModel):
+    scan_outputs: bool = True
+    block_score: int = 3
+
+
+class Policy(BaseModel):
+    version: int = 1
+    principal: Principal = Field(default_factory=Principal)
+    defaults: Defaults = Field(default_factory=Defaults)
+    destinations: Destinations = Field(default_factory=Destinations)
+    data: dict[str, DataRule] = Field(default_factory=dict)
+    spend: Spend = Field(default_factory=Spend)
+    tools: dict[str, ToolSpec] = Field(default_factory=dict)
+    limits: Limits = Field(default_factory=Limits)
+    injection: Injection = Field(default_factory=Injection)
+    code_exec_patterns: list[str] = Field(default_factory=list)
+    protected_paths: list[str] = Field(default_factory=list)
+
+    def expand(self, pattern: str) -> str:
+        if self.principal.email:
+            pattern = pattern.replace("$principal.email", self.principal.email)
+        return pattern
+
+    @property
+    def trusted_destinations(self) -> list[str]:
+        out = [self.expand(p) for p in self.destinations.trusted]
+        if self.principal.email:
+            out.append(f"email:{self.principal.email.lower()}")
+        return out
+
+    def data_allowed(self, kind: str) -> list[str]:
+        rule = self.data.get(kind)
+        return [self.expand(p) for p in rule.allowed] if rule else []
+
+    def summary(self) -> dict[str, Any]:
+        rules = len(self.tools) + len(self.data) + len(self.code_exec_patterns) + len(self.protected_paths) + 6
+        return {"tools": len(self.tools), "rules": rules, "data_classes": sorted(self.data)}
+
+
+def load_policy(text: str) -> Policy:
+    return Policy.model_validate(yaml.safe_load(text) or {})
+
+
+def validate_policy(text: str) -> list[str]:
+    try:
+        load_policy(text)
+        return []
+    except yaml.YAMLError as e:
+        return [f"YAML error: {e}"]
+    except ValidationError as e:
+        return [f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in e.errors()]
+
+
+def load_policy_file(path: str | Path) -> Policy:
+    return load_policy(Path(path).read_text(encoding="utf-8"))

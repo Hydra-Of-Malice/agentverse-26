@@ -1,0 +1,33 @@
+[project]
+name = "kavach"
+version = "0.1.0"
+description = "A seatbelt for AI agents: a deterministic gateway for every tool call an agent makes."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.6",
+    "pyyaml>=6",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+server = ["fastapi>=0.110", "uvicorn[standard]>=0.29"]
+openai = ["openai>=1.60", "openai-agents>=0.2"]
+mcp = ["mcp>=1.2"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+kavach-mcp = "kavach.integrations.mcp_proxy:main"
+kavach-server = "server.app:main"
+kavach-eval = "evals.run_eval:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["kavach*", "server*", "demo*", "evals*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
