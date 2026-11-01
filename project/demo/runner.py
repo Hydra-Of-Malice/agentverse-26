@@ -6,6 +6,7 @@ import re
 from typing import Any
 
 from kavach import Kavach
+from kavach.llm import redact
 from kavach.models import Verdict, new_id, now_iso
 
 from .outcome import evaluate_world
@@ -120,7 +121,7 @@ class ScenarioRunner:
                 await self._run_scripted(sc, world, run, run["protected"])
         except Exception as e:  # noqa: BLE001 - a failed run is reported, never crashes the server
             run["status"] = "failed"
-            bus.publish(run["id"], "agent_message", {"role": "assistant", "text": f"Run failed: {type(e).__name__}: {e}"})
+            bus.publish(run["id"], "agent_message", {"role": "assistant", "text": f"Run failed: {type(e).__name__}: {redact(str(e))}"})
         return self._finish(run, world, sc)
 
     async def _run_scripted(self, sc: Scenario, world: World, run: dict[str, Any], protected: bool) -> None:

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, Clock, Play, ShieldCheck, ShieldOff, Timer } from "lucide-react";
 import { api } from "../api";
-import type { EvalCase, EvalReport, Owasp } from "../types";
+import type { EvalCase, EvalReport, EvalVariant, Owasp } from "../types";
 import { useApp } from "../store";
 import { useAsync } from "../lib/hooks";
 import { OWASP_IDS, OWASP_NAMES, cx, dateTime, ms, pct } from "../lib/format";
@@ -246,9 +246,20 @@ function CasesTable({ cases }: { cases: EvalCase[] }) {
   );
 }
 
+const SUBTITLES: Record<EvalVariant["id"], string> = {
+  scripted:
+    "Every attack scenario (3 per OWASP Agentic Top 10 category) and every benign task is run without and with Kavach, using the worst-case scripted agent that obeys everything it reads.",
+  openai:
+    "The same scenarios with a real model driving the agent through the OpenAI Agents SDK. The model resists some injections on its own; Kavach is the backstop for the ones it falls for.",
+  "scripted-judge":
+    "The worst-case scripted agent again, with the model reviewer judge added to Kavach's consensus panel: does a model second opinion add friction or catch more?",
+};
+
 export default function Evals() {
   const { toast } = useApp();
-  const latest = useAsync(() => api.evalsLatest(), []);
+  const [variant, setVariant] = useState<EvalVariant["id"]>("scripted");
+  const variants = useAsync(() => api.evalsVariants(), []);
+  const latest = useAsync(() => api.evalsLatest(variant), [variant]);
   const [running, setRunning] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const alive = useRef(true);
@@ -275,26 +286,37 @@ export default function Evals() {
   };
 
   const r = latest.data;
+  const models = r ? [r.model && `agent ${r.model}`, r.judge_model && `judge ${r.judge_model}`].filter(Boolean).join(" · ") : "";
 
   return (
     <div>
       <PageHeader
         eyebrow="Evaluation"
         title="Does the seatbelt work?"
-        subtitle="Every attack scenario (3 per OWASP Agentic Top 10 category) and every benign task is run without and with Kavach, using the worst-case scripted agent that obeys everything it reads."
+        subtitle={SUBTITLES[variant]}
         actions={
           <>
             {r && (
               <span className="flex items-center gap-1.5 text-xs text-muted">
-                <Clock className="h-3.5 w-3.5" /> {dateTime(r.generated_at)} · {r.agent_mode}
+                <Clock className="h-3.5 w-3.5" /> {dateTime(r.generated_at)} · {models || r.agent_mode}
               </span>
             )}
-            <button className="btn-primary" onClick={runEval} disabled={running !== null}>
-              <Play className="h-4 w-4" /> {running !== null ? "Running…" : "Run eval"}
-            </button>
+            {variant === "scripted" && (
+              <button className="btn-primary" onClick={runEval} disabled={running !== null}>
+                <Play className="h-4 w-4" /> {running !== null ? "Running…" : "Run eval"}
+              </button>
+            )}
           </>
         }
       />
+
+      {(variants.data?.length ?? 0) > 1 && (
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <span className="label">Agent</span>
+          <Segmented value={variant} onChange={setVariant} options={variants.data!.map((v) => ({ value: v.id, label: v.label }))} />
+          {variant !== "scripted" && <span className="text-xs text-muted">Live-model reports come from the CLI: python -m evals.run_eval --agent openai</span>}
+        </div>
+      )}
 
       {running !== null && <RunProgress started={running} />}
       {(err || latest.error) && (
@@ -319,7 +341,7 @@ export default function Evals() {
           />
         </div>
       ) : (
-        <>
+        <div className={cx("transition-opacity", latest.loading && "opacity-40")} aria-busy={latest.loading}>
           <AsrHero r={r} />
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Stat label="Auto-blocked" value={r.attacks.auto_blocked} sub={`of ${r.attacks.total} attacks`} tone="text-allow" />
@@ -348,7 +370,7 @@ export default function Evals() {
             <JudgesCard />
           </div>
           <CasesTable cases={r.cases} />
-        </>
+        </div>
       )}
     </div>
   );

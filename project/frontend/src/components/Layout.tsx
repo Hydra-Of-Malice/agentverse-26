@@ -117,10 +117,14 @@ function LlmPill() {
   return (
     <span
       className={cx("chip hidden px-2 py-1 text-xs sm:inline-flex", on ? "border-brand/30 bg-brand-soft text-brand" : "border-line bg-surface text-muted")}
-      title={on ? `LLM judges and agent available (${health?.llm?.model ?? "model"})` : "No OPENAI_API_KEY: deterministic offline mode"}
+      title={
+        on
+          ? `Model judge ${health?.llm?.model ?? ""} and live agent ${health?.llm?.agent_model ?? ""} via ${health?.llm?.provider === "azure" ? "Azure OpenAI" : "OpenAI"}`
+          : health?.llm?.last_error ?? "No OpenAI key: deterministic offline mode"
+      }
     >
       <Cpu className="h-3.5 w-3.5" />
-      LLM: {on ? `on${health?.llm?.model ? ` · ${health.llm.model}` : ""}` : "off"}
+      LLM: {on ? `on${health?.llm?.model ? ` · ${health.llm.model}` : ""}${health?.llm?.provider === "azure" ? " (Azure)" : ""}` : "off"}
     </span>
   );
 }

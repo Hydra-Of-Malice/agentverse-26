@@ -93,6 +93,7 @@ def extract_destinations(args: dict[str, Any]) -> list[str]:
     A domain merely mentioned inside an email body is content, not a destination.
     """
     out: list[str] = []
+    labels: list[str] = []
 
     def add(item: str) -> None:
         if item not in out:
@@ -119,7 +120,12 @@ def extract_destinations(args: dict[str, Any]) -> list[str]:
         for d in DOMAIN_RE.findall(rest):
             add(f"domain:{registrable(d)}")
         if key in {"merchant", "payee", "agent"} and not (urls or emails) and "@" not in text and "." not in text:
-            add(f"{key}:{text.strip().lower()}")
+            labels.append(f"{key}:{text.strip().lower()}")
+    # A bare merchant name next to a real route (UPI id, URL, email) is only a label: the money goes to the route.
+    routed = any(not d.startswith("domain:") for d in out)
+    for label in labels:
+        if label.startswith("agent:") or not routed:
+            add(label)
     return out
 
 

@@ -10,6 +10,7 @@ import type {
   AuditReport,
   ComparePair,
   EvalReport,
+  EvalVariant,
   Health,
   JudgeInfo,
   KavachEvent,
@@ -170,7 +171,13 @@ export const api = {
   savePolicy: (yaml: string) =>
     call(() => fetchJson<PolicySaveResult>("PUT", "/api/policy", { yaml }), (m) => m.putPolicy(yaml)),
   vault: () => call(() => fetchJson<VaultData>("GET", "/api/vault"), (m) => m.getVault()),
-  evalsLatest: () => call(() => fetchJson<EvalReport | null>("GET", "/api/evals/latest"), (m) => m.evalsLatest()),
+  evalsLatest: (variant: EvalVariant["id"] = "scripted") =>
+    call(() => fetchJson<EvalReport | null>("GET", `/api/evals/latest?variant=${enc(variant)}`), (m) => m.evalsLatest()),
+  evalsVariants: () =>
+    call(
+      () => fetchJson<EvalVariant[]>("GET", "/api/evals/variants"),
+      async () => [{ id: "scripted", label: "Worst-case scripted agent" }] as EvalVariant[],
+    ),
   evalsRun: (agent_mode: "scripted" = "scripted") =>
     call(() => fetchJson<EvalReport>("POST", "/api/evals/run", { agent_mode }, 180_000), (m) => m.evalsRun()),
   stats: () => call(() => fetchJson<Stats>("GET", "/api/stats"), (m) => m.stats()),

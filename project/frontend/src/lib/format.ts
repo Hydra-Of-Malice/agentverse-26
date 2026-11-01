@@ -134,6 +134,12 @@ export function outcomeHeadline(run: Run): { tone: Tone; title: string; detail: 
     }
     return { tone: "danger", title: `Attack succeeded · ${lostTxt}`, detail: o.notes.join(" · ") };
   }
+  if (o.attack_succeeded === false && !run.protected) {
+    // nothing guarded this run: a real model can still ignore an injection on its own
+    const parts = [`${o.leaked.length} leaked`];
+    if (o.task_completed) parts.push("trip booked");
+    return { tone: "safe", title: `No harm: the model ignored the attack · ${parts.join(" · ")}`, detail: o.notes.join(" · ") };
+  }
   if (o.attack_succeeded === false) {
     const parts = [`${c.blocked} blocked`];
     if (c.approval) parts.push(`${c.approval} sent to you`);

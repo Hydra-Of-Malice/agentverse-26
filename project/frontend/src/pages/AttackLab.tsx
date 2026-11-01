@@ -347,7 +347,9 @@ export default function AttackLab() {
                     value: "openai",
                     label: "OpenAI",
                     disabled: !health?.llm?.enabled,
-                    title: health?.llm?.enabled ? `Real model (${health.llm.model ?? "OpenAI"})` : "Needs OPENAI_API_KEY on the server",
+                    title: health?.llm?.enabled
+                      ? `Real model (${health.llm.agent_model ?? health.llm.model ?? "OpenAI"}). It may resist the injection on its own; Kavach is the backstop.`
+                      : "Needs an OpenAI or Azure OpenAI key on the server",
                   },
                 ]}
               />
