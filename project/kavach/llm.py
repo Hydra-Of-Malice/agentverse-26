@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any
 
 DEFAULT_MODEL = os.getenv("KAVACH_MODEL", "gpt-6.1-terra")
@@ -40,7 +41,9 @@ class LLM:
             )
             return json.loads(resp.output_text)
         except Exception as e:  # noqa: BLE001 - a judge that fails simply abstains
-            self.last_error = f"{type(e).__name__}: {e}"[:300]
+            message = re.sub(r"(provided:\s*)\S+", r"\1[redacted]", str(e))
+            message = re.sub(r"sk-[A-Za-z0-9_\-*]{6,}", "sk-[redacted]", message)
+            self.last_error = f"{type(e).__name__}: {message}"[:300]
             if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError", "NotFoundError"):
                 self.enabled = False   # circuit breaker: a bad key or model id will not fix itself
             return None

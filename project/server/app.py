@@ -8,6 +8,7 @@ import asyncio
 import html
 import json
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from demo.runner import ScenarioRunner
 from demo.scenarios import ALL, BY_ID, DEMO
 from demo.world import World
 from kavach import Kavach, __version__
+from kavach.integrations.telegram import TelegramApprover
 from kavach.llm import LLM
 from kavach.policy import load_policy, validate_policy
 from kavach.provenance import hidden_html
@@ -46,7 +48,16 @@ kavach = Kavach.from_file(POLICY_PATH, audit_dir=DATA / "audit", llm=llm, use_ll
 runner = ScenarioRunner(kavach)
 _tasks: set[asyncio.Task] = set()
 
-app = FastAPI(title="Kavach", version=__version__)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    telegram = TelegramApprover.from_env(kavach)
+    if telegram:
+        _spawn(telegram.run())
+    yield
+
+
+app = FastAPI(title="Kavach", version=__version__, lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -181,6 +192,12 @@ def resolve_approval(approval_id: str, req: ApprovalRequest) -> dict[str, Any]:
     if approval_id not in kavach.approvals.items:
         raise HTTPException(404, "unknown approval")
     return kavach.approvals.resolve(approval_id, req.approve, via=req.via if req.via in ("web", "voice") else "web")
+
+
+@app.get("/api/integrations")
+def integrations() -> dict[str, Any]:
+    return {"telegram": bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID")),
+            "openai": llm.enabled, "mcp_proxy": True, "agents_sdk": True}
 
 
 @app.get("/api/audit/{run_id}")
