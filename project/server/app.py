@@ -270,18 +270,29 @@ EVAL_VARIANTS = {"scripted": "Worst-case scripted agent", "openai": "Live model 
                  "scripted-judge": "Worst-case agent + model judge"}
 
 
+#: The public demo can't write into the repo (read-only on serverless hosts), so its eval runs land in DATA.
+EVAL_RUNS = DATA / "evals"
+
+
+def _eval_path(variant: str) -> Path | None:
+    for base in ((EVAL_RUNS, EVAL_RESULTS) if PUBLIC else (EVAL_RESULTS,)):
+        path = base / f"latest-{variant}.json"
+        if path.exists():
+            return path
+    return None
+
+
 @app.get("/api/evals/variants")
 def evals_variants() -> list[dict[str, Any]]:
-    return [{"id": v, "label": label} for v, label in EVAL_VARIANTS.items()
-            if (EVAL_RESULTS / f"latest-{v}.json").exists()]
+    return [{"id": v, "label": label} for v, label in EVAL_VARIANTS.items() if _eval_path(v)]
 
 
 @app.get("/api/evals/latest")
 def evals_latest(variant: str = "scripted") -> Any:
     if variant not in EVAL_VARIANTS:
         raise HTTPException(400, f"variant must be one of {', '.join(EVAL_VARIANTS)}")
-    path = EVAL_RESULTS / f"latest-{variant}.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    path = _eval_path(variant)
+    return json.loads(path.read_text(encoding="utf-8")) if path else None
 
 
 @app.post("/api/evals/run")
@@ -289,7 +300,12 @@ async def evals_run(req: EvalRequest) -> dict[str, Any]:
     from evals.run_eval import run_eval
     if req.agent_mode != "scripted":
         _mode(req.agent_mode)
-    return await run_eval(req.agent_mode, write=True)
+    if not PUBLIC:
+        return await run_eval(req.agent_mode, write=True)
+    report = await run_eval(req.agent_mode, write=False)
+    EVAL_RUNS.mkdir(parents=True, exist_ok=True)
+    (EVAL_RUNS / f"latest-{req.agent_mode}.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+    return report
 
 
 @app.get("/api/stats")
