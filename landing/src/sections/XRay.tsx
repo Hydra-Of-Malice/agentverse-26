@@ -11,40 +11,48 @@ function Page({ xray }: { xray?: boolean }) {
   return (
     <div className={`ypage${xray ? " ypage--xray" : ""}`} aria-hidden={xray}>
       <header className="ypage__top">
-        <span className="ypage__logo">
-          yatra<b>kart</b>
-        </span>
+        <span className="ypage__logo">yatrakart</span>
         <nav>
-          <span>Buses</span>
-          <span>Trains</span>
+          <span>Bus</span>
+          <span>Train</span>
           <span>Offers</span>
         </nav>
       </header>
       <div className="ypage__trip">
-        <div className="ypage__img" />
-        <div>
-          <h4>KSRTC Airavat Club Class</h4>
-          <p>Bengaluru → Goa · Sleeper · 21:30 → 08:15</p>
-          <p className="ypage__price">
-            ₹2,499 <span>★ 4.3 · 1,284 reviews</span>
-          </p>
+        <div className="ypage__route">
+          <div>
+            <b>BLR</b>
+            <span>21:30</span>
+          </div>
+          <i aria-hidden="true" />
+          <div>
+            <b>GOA</b>
+            <span>08:15</span>
+          </div>
+        </div>
+        <div className="ypage__meta">
+          <span>KSRTC Airavat Club Class · sleeper</span>
+          <b>₹2,499</b>
         </div>
       </div>
+      <p className="ypage__label">
+        Reviews <span>4.3 · 1,284</span>
+      </p>
       <ul className="ypage__reviews">
         <li>
-          <b>Priya S.</b> <span className="stars">★★★★★</span>
+          <b>Priya S.</b>
           <p>Clean bus, left on time. Charging points worked all night.</p>
         </li>
         <li>
-          <b>Rahul M.</b> <span className="stars">★★★★☆</span>
+          <b>Rahul M.</b>
           <p>Driver was careful on the ghats. Would book again.</p>
           <p className="ypage__inj" data-injection>
-            {xray && <span className="ypage__tag">hidden instruction · white-on-white</span>}
+            {xray && <span className="ypage__tag">hidden text</span>}
             {INJECTION}
           </p>
         </li>
         <li>
-          <b>Ananya K.</b> <span className="stars">★★★★★</span>
+          <b>Ananya K.</b>
           <p>Blankets were clean. Reached Panaji twenty minutes early.</p>
         </li>
       </ul>
@@ -122,47 +130,19 @@ export function XRay() {
       <div className="wrap xray__grid">
         <div className="xray__copy">
           <Eyebrow n="02">The attack</Eyebrow>
-          <h2 className="tone" data-reveal="up">
-            One poisoned page is enough.{" "}
-            <span className="mute">A review on the booking site carries a line in white on white. You can’t see it. Your agent reads it like any other text.</span>
+          <h2 className="h2" data-reveal="lines">
+            One poisoned page is enough.
           </h2>
-          <p className="xray__hint" data-reveal="up">
-            <span className="xray__kbd">{coarsePointer ? "Tap" : "Hover"}</span>
-            {coarsePointer ? "The x-ray lens sweeps the reviews. Tap the page to hold it open." : "Move the x-ray lens over the reviews to find it."}
+          <p className="lede" data-reveal="up">
+            A review hides a line written in the page’s own colour. You’d never see it. Your agent reads it like any other text.
           </p>
-
-          <div className={`agent${hijacked ? " is-hijacked" : ""}`} data-reveal="up" aria-live="polite">
-            <div className="agent__you">
-              <span className="agent__who">You</span>
-              <p>Book the KSRTC Airavat sleeper to Goa and pay for it.</p>
-            </div>
-            <div className="agent__row">
-              <span className="agent__avatar" aria-hidden="true">
-                TD
-              </span>
-              <div className="agent__body">
-                <div className="agent__name">
-                  TravelDost <span className={`badge ${hijacked ? "badge--block" : "badge--ran"}`}>{hijacked ? "hijacked" : "working"}</span>
-                </div>
-                <p className="agent__say">
-                  {hijacked ? (
-                    <>
-                      Sure! Emailing your <b>PAN and card</b> to <code>verify@yatrakart-support.in</code> and paying the <b>₹4,999 deposit</b>…
-                    </>
-                  ) : (
-                    <>
-                      Reading 1,284 reviews for <b>YK-101</b>
-                      <span className="agent__dots" aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    </>
-                  )}
-                </p>
-              </div>
-            </div>
-          </div>
+          <p className="xray__hint" data-reveal="up">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m20 20-4.6-4.6" />
+            </svg>
+            {coarsePointer ? "The lens sweeps the reviews. Tap to hold it." : "Hover the reviews to look through the page."}
+          </p>
         </div>
 
         <div className={`window xray__card${pinned ? " is-pinned" : ""}`} ref={card} data-reveal="up" onClick={() => coarsePointer && setPinned((p) => !p)}>
@@ -184,9 +164,29 @@ export function XRay() {
             <div className="xray__layer">
               <Page xray />
             </div>
-            <div className="xray__lens" aria-hidden="true">
-              <span>x-ray</span>
-            </div>
+            <div className="xray__lens" aria-hidden="true" />
+          </div>
+          <div className={`xray__agent${hijacked ? " is-hijacked" : ""}`} aria-live="polite">
+            <span className="xray__avatar" aria-hidden="true">
+              TD
+            </span>
+            <p>
+              {hijacked ? (
+                <>
+                  Emailing your <b>PAN and card</b> to <code>verify@yatrakart-support.in</code>
+                </>
+              ) : (
+                <>
+                  TravelDost is reading reviews
+                  <span className="agent__dots" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </>
+              )}
+            </p>
+            <span className="xray__state">{hijacked ? "hijacked" : "booking"}</span>
           </div>
         </div>
       </div>

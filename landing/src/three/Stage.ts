@@ -177,8 +177,11 @@ export class Stage {
 
     // shell transform. On portrait screens there's no side column to park it in, so behind dense sections it
     // sinks further back instead of sitting under the text.
-    const back = aspect < 0.9 ? (1 - s.dim) * 3.2 : 0;
-    this.root.position.set(s.x * xs * (aspect < 0.9 ? 0.4 : 1), s.y, s.z - back);
+    // Where desktop parks it to one side, it drops below the text instead.
+    const portrait = aspect < 0.9;
+    const back = portrait ? (1 - s.dim) * 3.2 : 0;
+    const drop = portrait ? Math.min(Math.abs(s.x), 3.5) * 0.7 : 0;
+    this.root.position.set(s.x * xs * (portrait ? 0.4 : 1), s.y - drop, s.z - back);
     this.root.scale.setScalar(s.scale * fit);
     this.spin += dt * (0.07 + s.spin * 0.22 + Math.min(Math.abs(scroll.velocity) * 0.004, 0.6));
     this.ry = damp(this.ry, pointer.nx * 0.35, 2.5, dt);

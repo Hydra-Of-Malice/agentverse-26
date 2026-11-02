@@ -31,12 +31,13 @@ const BASE: SceneState = {
 export const KEYFRAMES: Record<string, Partial<SceneState>> = {
   // a titanium horizon under the hero type, pole tilted toward the camera so the spiral shows
   hero: { y: -4.1, scale: 1.55, open: 0.04, tilt: 0.55, attack: 0.32, benign: 0.45, core: 1.1 },
-  myth: { x: 3.5, scale: 0.88, open: 1, core: 1.4, danger: 0.12, attack: 0.15, benign: 0, tilt: 0.12 },
-  // behind the feed window: a glow around the table rather than a shape through it
-  problem: { z: -3.2, y: -0.4, open: 0.6, benign: 0.9, attack: 0.35, shield: 0, danger: 0.35, dim: 0.3, tilt: -0.1 },
+  myth: { x: 3.5, scale: 0.88, open: 1, core: 1.4, attack: 0, benign: 0, tilt: 0.12 },
+  // far back and faint: the activity stack carries this section
+  problem: { x: 0.6, y: 0.2, z: -6, open: 0.6, benign: 0.9, attack: 0.3, shield: 0, danger: 0.35, dim: 0.18 },
   xray: { x: 2.3, z: -2.2, open: 0.95, danger: 0.55, attack: 0.55, shield: 0, benign: 0.2, dim: 0.42 },
-  "heist-open": { z: -3, y: -0.2, open: 0.95, danger: 0.7, attack: 1, shield: 0, benign: 0, dim: 0.3 },
-  "heist-shut": { z: -3, y: -0.2, open: 0.05, danger: 0, attack: 1, shield: 1, benign: 0.35, dim: 0.3 },
+  // far back and faint: the two run logs carry this section
+  "heist-open": { z: -5.5, y: 0.6, open: 0.95, danger: 0.7, attack: 0.6, shield: 0, benign: 0, dim: 0.16 },
+  "heist-shut": { z: -5.5, y: 0.6, open: 0.05, danger: 0, attack: 0.6, shield: 1, benign: 0.3, dim: 0.16 },
   // behind the Kavach node in the diagram: the armour literally sits where the checks run
   how: { z: -2.6, y: -0.55, scale: 0.72, open: 0.35, attack: 0.25, shield: 1, benign: 0.5, dim: 0.42 },
   plates: { z: -3.4, scale: 1.1, open: 0.5, spin: 1.2, attack: 0.25, benign: 0.4, dim: 0.26, tilt: 0.25 },

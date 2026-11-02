@@ -21,7 +21,8 @@ const OUTCOMES: { id: Verdict; title: string; sub: string }[] = [
   { id: "block", title: "Stopped", sub: "refused, and the agent is told why" },
 ];
 
-const VERDICT_LABEL: Record<Verdict, string> = { allow: "allow", ask: "ask", block: "block" };
+const VERDICT_LABEL: Record<Verdict, string> = { allow: "allowed", ask: "ask you", block: "blocked" };
+const VERDICT_TONE: Record<Verdict, string> = { allow: "plain", ask: "ask", block: "kavach" };
 
 type Wires = { w: number; h: number; in: string; allow: string; ask: string; block: string };
 
@@ -170,7 +171,7 @@ function Flow() {
         <div className="flow__verdict" aria-live="polite">
           {verdict ? (
             <>
-              <span className={`badge badge--${s.verdict}`}>{VERDICT_LABEL[s.verdict]}</span>
+              <span className={`verdict verdict--${VERDICT_TONE[s.verdict]}`}>{VERDICT_LABEL[s.verdict]}</span>
               <span>{s.reason}</span>
             </>
           ) : (
@@ -182,7 +183,7 @@ function Flow() {
       <div className="flow__outs">
         {OUTCOMES.map((o) => (
           <div key={o.id} className={`flow__node flow__out flow__out--${o.id}${hit === o.id ? " is-hit" : ""}`}>
-            <span className={`badge badge--${o.id}`}>{o.id}</span>
+            <span className={`verdict verdict--${VERDICT_TONE[o.id]}`}>{VERDICT_LABEL[o.id]}</span>
             <b>{o.title}</b>
             <span>{o.sub}</span>
           </div>

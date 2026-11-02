@@ -116,7 +116,7 @@ export function Results() {
               <b>OWASP Top 10 for agentic applications</b>
               <span>every category stopped</span>
             </div>
-            <span className="badge badge--allow">31 / 31 blocked</span>
+            <span className="owasp__total">31 / 31 blocked</span>
           </div>
           <div className="owasp__table" role="table">
             <div className="owasp__row owasp__row--head" role="row">

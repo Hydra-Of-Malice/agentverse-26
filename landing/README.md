@@ -9,8 +9,8 @@ golden-angle spiral around a glowing agent core. It rises like a horizon under t
 the core, snaps shut to deflect them, and in the finale opens like a flower in anodised saffron as the Kavach badge rises
 out of it.
 
-**Design.** Minimal and product-like, with the motion doing the explaining: a dark titanium-and-saffron palette with
-hairline rails and crosshair dividers, Cal Sans for display type, Inter for text and Geist Mono for labels. The story
+**Design.** Minimal and product-like, with the motion doing the explaining: a dark titanium palette with one accent.
+Saffron means "Kavach stepped in"; everything else is a shade of grey, with no traffic-light colours. Hairline rails and crosshair dividers, Cal Sans for display type, Inter for text and Geist Mono for labels. The story
 sections are dark and cinematic. The playground and results sit on a light sheet that slides over the scene. Every
 animation either reveals content, shows a state change, or runs a live demo.
 
@@ -38,9 +38,9 @@ static host (Vercel, Netlify, Render static site, GitHub Pages).
 |---|---|---|
 | — | Loader | A shield outline traces itself while the models load, the saffron strap snaps across, and the hero fades in as the plates assemble |
 | — | Hero | "A seatbelt for AI agents." over a titanium horizon. Attack packets bounce off the shell, and a live ticker counts the calls it checks and deflects |
-| — | Myth | One sentence about Karna, lit word by word as it scrolls past, while the shell flares open beside it |
-| 01 | Problem | A live feed of an unprotected agent's tool calls, with the ones that came from untrusted text flagged as they stream in |
-| 02 | Attack | A fake YatraKart review page. An x-ray lens reveals the white-on-white injection, and the agent card flips to "hijacked" the moment you find it |
+| — | Myth | “Karna was born with armour. Your agent wasn’t.”, lit word by word as it scrolls past, while the shell flares open beside it |
+| 01 | Problem | A stack of an unprotected agent's actions, landing one by one, with the ones it was told to do by something it read marked in saffron |
+| 02 | Attack | A dark YatraKart booking page. An x-ray lens reveals the line hidden in the page's own colour, and the agent's status bar flips to "hijacked" the moment you find it |
 | 03 | Heist | Pinned and scroll-scrubbed: the README's Goa bus heist as two run logs side by side, without and with Kavach |
 | 04 | How it works | An animated diagram: tool calls travel from the agent into Kavach, the five checks tick, and each call is routed to runs, asks you, or stopped |
 | 05 | Armour | Nine plates as cards, each with a chrome icon rendered in Blender and a real example of what it catches |

@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { SplitText, gsap, reducedMotion } from "../lib/motion";
 
-/** One sentence, lit word by word as it scrolls past, while the shell flares open beside it. */
+/** Two lines, lit word by word as they scroll past, while the shell flares open beside them. */
 export function Myth() {
   const root = useRef<HTMLElement>(null);
 
@@ -32,8 +32,7 @@ export function Myth() {
           </span>
         </p>
         <p className="myth__line">
-          In the Mahabharata, Karna was born wearing armour no weapon could pierce. Your agent was born with nothing between a poisoned web page and your bank
-          account.
+          Karna was born with armour. <span className="myth__turn">Your agent wasn’t.</span>
         </p>
       </div>
     </section>
