@@ -3,6 +3,8 @@ name = "kavach"
 version = "0.1.0"
 description = "A seatbelt for AI agents: a deterministic gateway for every tool call an agent makes."
 readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Aditya Arnav" }, { name = "Pallab Das" }]
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.6",

@@ -12,6 +12,7 @@ import type {
   EvalReport,
   EvalVariant,
   Health,
+  Integrations,
   JudgeInfo,
   KavachEvent,
   PolicyDoc,
@@ -183,6 +184,11 @@ export const api = {
   stats: () => call(() => fetchJson<Stats>("GET", "/api/stats"), (m) => m.stats()),
   /** Extra beyond docs/API.md. */
   judges: () => call(() => fetchJson<JudgeInfo[]>("GET", "/api/judges"), (m) => m.judges()),
+  integrations: () =>
+    call(
+      () => fetchJson<Integrations>("GET", "/api/integrations"),
+      async () => ({ telegram: { enabled: false }, openai: false }) as Integrations,
+    ),
 };
 
 function saveBlob(blob: Blob, filename: string) {

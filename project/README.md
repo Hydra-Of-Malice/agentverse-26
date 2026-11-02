@@ -130,7 +130,7 @@ http://localhost:5173.
 .venv/Scripts/python.exe -m evals.run_eval      # the 51-scenario evaluation, ~10 s, no key needed
 .venv/Scripts/python.exe -m evals.run_eval --judge --concurrency 3            # same, with the model judge voting
 .venv/Scripts/python.exe -m evals.run_eval --agent openai --concurrency 8     # a real model drives the agent
-.venv/Scripts/python.exe -m pytest              # 32 tests, including a real MCP stdio round-trip
+.venv/Scripts/python.exe -m pytest              # 34 tests, including a real MCP stdio round-trip
 ```
 
 ### Put Kavach in front of your own agent
@@ -152,6 +152,22 @@ MCP, from any client:
 ```json
 {"command": "kavach-mcp", "args": ["--policy", "policy.yaml", "--task", "Book my Goa bus", "--", "python", "my_mcp_server.py"]}
 ```
+
+### Deploy the public demo
+
+`render.yaml` (repo root) is a Render blueprint: one Docker service with `KAVACH_PUBLIC=1`, meaning the scripted
+agent only, no model calls or keys, no phone approvals, and a read-only policy. In Render: New → Blueprint → this repo.
+Any Docker host works the same way:
+`docker build -t kavach project && docker run -p 8765:8765 -e KAVACH_PUBLIC=1 kavach`.
+
+### Approvals on your phone (Telegram)
+
+1. In Telegram, message **@BotFather**, send `/newbot`, and copy the token it gives you.
+2. Put it in `project/.env` as `TELEGRAM_BOT_TOKEN=...` and restart the server.
+3. The dashboard's **Integrate** page (and the server log) shows a 6-digit code. Send `/start <code>` to your bot.
+
+From then on every approval arrives on your phone with the same read-back and ✅ Approve / ❌ Deny buttons. Only the
+paired chat can approve, the pairing survives restarts, and resolving on the dashboard updates the phone message too.
 
 ## Layout
 
@@ -176,3 +192,12 @@ tests/             unit, gateway, integration and MCP end-to-end tests
 - PII detectors are pattern + checksum based (Indian formats). The model judge is a second opinion, never the only one.
 - Regex-based injection markers are only one signal among several. Kavach doesn't depend on catching the injection
   text; it depends on where values *came from* and where they're *going*.
+
+## Team
+
+Built for HackIndia AgentVerse '26 (supported by OpenAI) by
+[Aditya Arnav](https://github.com/Hydra-Of-Malice) and [Pallab Das](https://github.com/PDGamerSG).
+
+## Licence
+
+[MIT](LICENSE).

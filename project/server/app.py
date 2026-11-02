@@ -34,16 +34,20 @@ EVAL_RESULTS = ROOT / "evals" / "results"
 
 
 load_env(ROOT / ".env")
+#: Public demo (a hosted link anyone can open): no model calls, no phone approvals, read-only policy.
+PUBLIC = os.getenv("KAVACH_PUBLIC", "0") == "1"
+if PUBLIC:
+    os.environ["KAVACH_OFFLINE"] = "1"
 llm = LLM()
 kavach = Kavach.from_file(POLICY_PATH, audit_dir=DATA / "audit", llm=llm, use_llm_judge=llm.enabled)
 runner = ScenarioRunner(kavach)
+telegram = None if PUBLIC else TelegramApprover.from_env(kavach, DATA)
 _tasks: set[asyncio.Task] = set()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await llm.probe()
-    telegram = TelegramApprover.from_env(kavach)
     if telegram:
         _spawn(telegram.run())
     yield
@@ -119,7 +123,7 @@ def _mode(agent_mode: str) -> str:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"ok": True, "version": __version__,
+    return {"ok": True, "version": __version__, "public": PUBLIC,
             "llm": {"enabled": llm.enabled, "provider": llm.provider, "model": llm.model if llm.enabled else None,
                     "agent_model": agent_model() if llm.enabled else None, "last_error": llm.last_error}}
 
@@ -198,8 +202,8 @@ def resolve_approval(approval_id: str, req: ApprovalRequest) -> dict[str, Any]:
 
 @app.get("/api/integrations")
 def integrations() -> dict[str, Any]:
-    return {"telegram": bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID")),
-            "openai": llm.enabled, "mcp_proxy": True, "agents_sdk": True}
+    return {"telegram": telegram.status() if telegram else {"enabled": False},
+            "openai": llm.enabled, "mcp_proxy": True, "agents_sdk": True, "public": PUBLIC}
 
 
 @app.get("/api/audit/{run_id}")
@@ -242,6 +246,8 @@ def get_policy() -> dict[str, Any]:
 
 @app.put("/api/policy")
 def put_policy(req: PolicyRequest) -> dict[str, Any]:
+    if PUBLIC:
+        raise HTTPException(403, "The policy is read-only in the public demo. Run Kavach locally to edit it.")
     errors = validate_policy(req.yaml)
     if errors:
         return {"ok": False, "errors": errors}

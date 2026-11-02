@@ -1,21 +1,26 @@
-import { Bot, Cable, Repeat2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { Bot, Cable, Repeat2, Smartphone } from "lucide-react";
 import type { Owasp } from "../types";
 import { api } from "../api";
 import { useAsync } from "../lib/hooks";
 import { OWASP_IDS, OWASP_NAMES, num } from "../lib/format";
 import { CodeBlock, OwaspChip, PageHeader } from "../components/ui";
 
-const AGENTS_SDK = `from agents import Agent
+const AGENTS_SDK = `from agents import Agent, Runner
+from kavach import Kavach
 from kavach.integrations.agents_sdk import guard_tools
 
-# kavach: your configured Kavach instance (policy.yaml + vault)
-agent = Agent(..., tools=guard_tools([book_trip, pay, send_email], kavach))`;
+kavach = Kavach.from_file("policy.yaml")
+session = kavach.start_run("run_1", task)          # one session per user request
+agent = Agent(..., tools=guard_tools([book_trip, pay, send_email], session))
+await Runner.run(agent, session.task_for_model)`;
 
 const MCP = `{
   "mcpServers": {
     "travel": {
       "command": "kavach-mcp",
-      "args": ["--upstream", "python", "my_mcp_server.py", "--policy", "policy.yaml"]
+      "args": ["--policy", "policy.yaml", "--task", "Book my Goa bus",
+               "--", "python", "my_mcp_server.py"]
     }
   }
 }`;
@@ -38,6 +43,66 @@ const COVERAGE: Record<Owasp, string> = {
   ASI09: "Deterministic read-back from the canonical action, approval bound to the digest: the 'approve ₹499, send ₹4,999' switch is refused.",
   ASI10: "Confusable folding (pаytm.com, paypa1.in), policy-tamper protection and a tamper-evident flight recorder.",
 };
+
+/** Phone approvals: shows whether the Telegram bot is configured, working and paired, and how to pair it. */
+function TelegramCard() {
+  const i = useAsync(() => api.integrations(), []);
+  const t = i.data?.telegram;
+  let state: { tone: string; label: string; body: ReactNode };
+  if (i.data?.public) {
+    state = { tone: "border-line bg-surface-2 text-muted", label: "off", body: "Phone approvals are off in the public demo." };
+  } else if (!t?.enabled) {
+    state = {
+      tone: "border-line bg-surface-2 text-muted",
+      label: "not set up",
+      body: (
+        <>
+          Create a bot with <b>@BotFather</b> on Telegram, put its token in <code className="font-mono text-ink">project/.env</code> as{" "}
+          <code className="font-mono text-ink">TELEGRAM_BOT_TOKEN</code>, and restart Kavach. A pairing code then appears here.
+        </>
+      ),
+    };
+  } else if (!t.running) {
+    state = { tone: "border-block/30 bg-block/10 text-block", label: "error", body: t.last_error ?? "The bot is not running. Check the token." };
+  } else if (!t.paired) {
+    state = {
+      tone: "border-approve/40 bg-approve/10 text-approve",
+      label: "waiting to pair",
+      body: (
+        <>
+          Open <b>@{t.bot}</b> in Telegram and send{" "}
+          <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-base font-semibold text-ink">/start {t.pairing_code}</code>. Only that chat
+          will be able to approve.
+        </>
+      ),
+    };
+  } else {
+    state = {
+      tone: "border-allow/30 bg-allow/10 text-allow",
+      label: "paired",
+      body: (
+        <>
+          Approval requests go to <b>@{t.bot}</b> with Approve and Deny buttons. Resolving them here or on the phone updates both.
+        </>
+      ),
+    };
+  }
+  return (
+    <section className="card card-pad grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand">
+            <Smartphone className="h-4 w-4" />
+          </span>
+          <h2 className="font-semibold">Approvals on your phone</h2>
+          <span className={`chip ${state.tone}`}>{state.label}</span>
+        </div>
+        <p className="text-sm text-muted">A Telegram bot sends each approval with the same read-back as the dashboard card.</p>
+      </div>
+      <p className="text-sm leading-relaxed text-muted">{state.body}</p>
+    </section>
+  );
+}
 
 export default function Integrate() {
   const stats = useAsync(() => api.stats(), []);
@@ -86,6 +151,7 @@ export default function Integrate() {
           </div>
           <CodeBlock code={RESPONSES} lang="python" />
         </section>
+        <TelegramCard />
       </div>
 
       <section>

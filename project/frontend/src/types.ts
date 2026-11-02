@@ -154,6 +154,20 @@ export interface Health {
   llm: { enabled: boolean; model: string | null; provider?: "azure" | "openai" | null; agent_model?: string | null; last_error?: string | null };
 }
 
+/** Extra beyond docs/API.md: GET /api/integrations. */
+export interface Integrations {
+  telegram: {
+    enabled: boolean; // a bot token is configured
+    running?: boolean; // the token works and the bot is polling
+    paired?: boolean;
+    bot?: string | null;
+    pairing_code?: string | null; // only while unpaired
+    last_error?: string | null;
+  };
+  openai: boolean;
+  public?: boolean;
+}
+
 export interface EvalVariant {
   id: "scripted" | "openai" | "scripted-judge";
   label: string;
