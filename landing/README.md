@@ -23,14 +23,14 @@ npm run dev          # http://localhost:5180
 npm run build        # static site in dist/
 ```
 
-Point the CTAs at the deployed dashboard (the Render blueprint in `../render.yaml`) before you build:
+Live at **https://agentverse26.vercel.app**. "Launch the agent" opens the hosted dashboard at
+https://agentverse26-app.vercel.app and starts the Goa bus heist. To point the buttons at a local server instead:
 
 ```bash
-VITE_DEMO_URL=https://your-kavach.onrender.com npm run build
+VITE_DEMO_URL=http://localhost:8765 npm run build
 ```
 
-Without it, the buttons open `http://localhost:8765`, the local server from `project/README.md`. `dist/` deploys to any
-static host (Vercel, Netlify, Render static site, GitHub Pages).
+`dist/` deploys to any static host (Vercel, Netlify, Render static site, GitHub Pages).
 
 ## The page, top to bottom
 

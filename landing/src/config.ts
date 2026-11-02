@@ -1,9 +1,11 @@
-/** Where "Launch the agent" goes: the Kavach dashboard (Attack Lab is its index page). Set VITE_DEMO_URL on deploy. */
-export const DEMO_URL = (import.meta.env.VITE_DEMO_URL as string | undefined)?.replace(/\/$/, "") || "http://localhost:8765";
+/** The Kavach dashboard ("Launch the agent"). Override with VITE_DEMO_URL, e.g. http://localhost:8765 for a local server. */
+export const DEMO_URL = (import.meta.env.VITE_DEMO_URL as string | undefined)?.replace(/\/$/, "") || "https://agentverse26-app.vercel.app";
 
 export const LINKS = {
-  demo: DEMO_URL,
-  attackLab: `${DEMO_URL}/`,
+  /** Opens the Attack Lab and starts the Goa bus heist side by side. */
+  demo: `${DEMO_URL}/lab?run=demo-heist`,
+  dashboard: `${DEMO_URL}/`,
+  attackLab: `${DEMO_URL}/lab`,
   evals: `${DEMO_URL}/evals`,
   integrate: `${DEMO_URL}/integrate`,
   repo: "https://github.com/Hydra-Of-Malice/agentverse-26",

@@ -77,6 +77,9 @@ export function Finale() {
               <a href={LINKS.demo} target="_blank" rel="noreferrer">
                 Live agent
               </a>
+              <a href={LINKS.dashboard} target="_blank" rel="noreferrer">
+                Dashboard
+              </a>
               <a href={LINKS.attackLab} target="_blank" rel="noreferrer">
                 Attack Lab
               </a>
