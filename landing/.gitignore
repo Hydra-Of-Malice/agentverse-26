@@ -3,3 +3,6 @@ dist
 *.local
 .env
 *.tsbuildinfo
+.vercel
+.env*
+!.env.example
