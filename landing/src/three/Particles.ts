@@ -3,6 +3,7 @@ import { SHELL_RADIUS, mulberry32 } from "./Armour";
 import type { Armour } from "./Armour";
 import type { Core } from "./Core";
 import type { SceneState } from "./director";
+import { sceneStats } from "../lib/stats";
 
 /** Slow, twinkling dust far around the shell, for depth. */
 export class Dust {
@@ -41,7 +42,7 @@ export class Dust {
         void main(){
           float d = length(gl_PointCoord - 0.5);
           float a = smoothstep(0.5, 0.0, d) * vA * uOpacity;
-          vec3 col = vSeed > 0.86 ? vec3(1.0, 0.62, 0.3) : vec3(0.92, 0.9, 0.86);
+          vec3 col = vSeed > 0.9 ? vec3(1.0, 0.62, 0.3) : vec3(0.86, 0.88, 0.92);
           gl_FragColor = vec4(col * a, a);
         }`,
       transparent: true,
@@ -54,7 +55,7 @@ export class Dust {
 
   update(dt: number, t: number, s: SceneState) {
     this.material.uniforms.uTime.value = t;
-    this.material.uniforms.uOpacity.value = 0.35 + 0.65 * s.dim;
+    this.material.uniforms.uOpacity.value = (0.25 + 0.45 * s.dim) * 0.8;
     this.points.rotation.y += dt * 0.012;
   }
 }
@@ -67,13 +68,13 @@ interface Packet {
   parked: boolean;
 }
 
-const ATTACK = new THREE.Color(3.2, 0.32, 0.22);
-const BENIGN = new THREE.Color(0.55, 0.75, 3.0);
+const ATTACK = new THREE.Color(3.4, 0.36, 0.24);
+const BENIGN = new THREE.Color(1.5, 1.55, 1.75);
 const Z = new THREE.Vector3(0, 0, 1);
 
 /**
  * Tool calls in flight. Red ones are injected attacks: with the shield up they ricochet off the plates (which flash),
- * with it down they reach the core. Indigo ones are ordinary calls and slip through the gaps.
+ * with it down they reach the core. White ones are ordinary calls and slip through the gaps. Both feed the hero's ticker.
  */
 export class Packets {
   readonly mesh: THREE.InstancedMesh;
@@ -91,7 +92,7 @@ export class Packets {
     nAttack = 28,
     nBenign = 22,
   ) {
-    const geo = new THREE.CylinderGeometry(0.014, 0.004, 0.42, 6, 1, true);
+    const geo = new THREE.CylinderGeometry(0.009, 0.002, 0.34, 6, 1, true);
     geo.rotateX(Math.PI / 2); // length along +Z
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, depthWrite: false });
     this.mesh = new THREE.InstancedMesh(geo, mat, nAttack + nBenign);
@@ -149,6 +150,8 @@ export class Packets {
       p.vel.x += (this.rand() - 0.5) * 1.5;
       p.vel.y += (this.rand() - 0.5) * 1.5;
       p.bounced = true;
+      sceneStats.checked++;
+      sceneStats.blocked++;
     } else if (!p.bounced && r < 1.15) {
       this.core.hit();
       this.spawn(p, 1.4);
@@ -165,6 +168,7 @@ export class Packets {
   private stepBenign(p: Packet, dt: number) {
     p.pos.addScaledVector(p.vel, dt);
     if (p.pos.lengthSq() > 0.8) return false;
+    sceneStats.checked++;
     this.spawn(p, 0.9);
     p.wait = this.rand() * 0.6;
     return true;

@@ -1,9 +1,9 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useGSAP } from "@gsap/react";
 import { LINKS } from "../config";
-import { gsap } from "../lib/motion";
+import { gsap, reducedMotion } from "../lib/motion";
 import { revealAll } from "../lib/reveal";
-import { Arrow, Chapter } from "../components/ui";
+import { Arrow, Eyebrow, GitHub, Swap } from "../components/ui";
 
 const TABS = [
   {
@@ -78,9 +78,12 @@ export function Integrate() {
   const active = TABS.find((t) => t.id === tab) ?? TABS[0];
 
   useGSAP(() => revealAll(root.current), { scope: root });
-  useGSAP(() => {
-    gsap.fromTo(".code__body .line", { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.4, stagger: 0.03, ease: "power2.out" });
-  }, { dependencies: [tab], scope: root });
+  useGSAP(
+    () => {
+      if (!reducedMotion) gsap.from(".code__body .line", { opacity: 0, x: -6, duration: 0.5, stagger: 0.025, ease: "power2.out" });
+    },
+    { dependencies: [tab], scope: root },
+  );
 
   const copy = async () => {
     try {
@@ -93,55 +96,71 @@ export function Integrate() {
   };
 
   return (
-    <section ref={root} id="build" className="build" data-scene="build">
-      <div className="build__copy">
-        <Chapter n="09" label="Build" />
-        <h2 className="display display--md" data-reveal="lines">
-          One line to arm any agent.
-        </h2>
-        <ul className="build__list" data-reveal="fade">
-          <li>
-            <b>Agents SDK</b> <span>guard_tools() wraps any FunctionTool</span>
-          </li>
-          <li>
-            <b>Responses API</b> <span>a guarded function-calling loop, plus the structured-output judge</span>
-          </li>
-          <li>
-            <b>MCP</b> <span>kavach-mcp puts a stdio proxy in front of any server, for any client</span>
-          </li>
-          <li>
-            <b>No key?</b> <span>Everything still runs. No safety decision depends on a model.</span>
-          </li>
-        </ul>
-        <a className="btn btn--ghost" href={LINKS.integrate} target="_blank" rel="noreferrer" data-reveal="fade">
-          Open the Integrate page <Arrow className="btn__arrow" />
-        </a>
-      </div>
-
-      <div className="code" data-reveal="fade">
-        <div className="code__bar">
-          <div className="code__tabs" role="tablist">
-            {TABS.map((t) => (
-              <button key={t.id} role="tab" aria-selected={t.id === tab} className={t.id === tab ? "is-on" : ""} onClick={() => setTab(t.id)}>
-                {t.label}
-              </button>
-            ))}
+    <section ref={root} id="build" className="section build" data-scene="build">
+      <div className="wrap build__grid">
+        <div className="build__copy">
+          <Eyebrow n="08">Developers</Eyebrow>
+          <h2 className="h2" data-reveal="lines">
+            One line to arm any agent.
+          </h2>
+          <ul className="build__list" data-reveal="stagger">
+            <li>
+              <b>Agents SDK</b>
+              <span>guard_tools() wraps any FunctionTool</span>
+            </li>
+            <li>
+              <b>Responses API</b>
+              <span>a guarded function-calling loop, plus the structured-output judge</span>
+            </li>
+            <li>
+              <b>MCP</b>
+              <span>kavach-mcp puts a stdio proxy in front of any server, for any client</span>
+            </li>
+            <li>
+              <b>No key?</b>
+              <span>Everything still runs. No safety decision depends on a model.</span>
+            </li>
+          </ul>
+          <div className="build__ctas" data-reveal="up">
+            <a className="btn btn--ghost" href={LINKS.integrate} target="_blank" rel="noreferrer">
+              <Swap>Integration guide</Swap>
+              <Arrow className="btn__arrow" />
+            </a>
+            <a className="link" href={LINKS.repo} target="_blank" rel="noreferrer">
+              <GitHub className="btn__icon" /> Source on GitHub
+            </a>
           </div>
-          <button className="code__copy" onClick={copy} data-cursor="copy">
-            {copied ? "copied ✓" : "copy"}
-          </button>
         </div>
-        <pre className="code__body" key={tab}>
-          <code>
-            {active.code.split("\n").map((line, i) => (
-              <span className="line" key={i}>
-                <span className="ln">{i + 1}</span>
-                {highlight(line, active.lang)}
-                {"\n"}
-              </span>
-            ))}
-          </code>
-        </pre>
+
+        <div className="window code" data-reveal="up">
+          <div className="code__bar">
+            <div className="code__tabs" role="tablist">
+              {TABS.map((t) => (
+                <button key={t.id} role="tab" aria-selected={t.id === tab} className={t.id === tab ? "is-on" : ""} onClick={() => setTab(t.id)}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <button className="code__copy" onClick={copy}>
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <pre className="code__body" key={tab}>
+            <code>
+              {active.code.split("\n").map((line, i) => (
+                <span className="line" key={i}>
+                  <span className="ln">{i + 1}</span>
+                  {highlight(line, active.lang)}
+                  {"\n"}
+                </span>
+              ))}
+            </code>
+          </pre>
+          <div className="code__foot">
+            <span>{active.lang === "json" ? "mcp.json" : "agent.py"}</span>
+            <span>kavach 0.1 · MIT licence</span>
+          </div>
+        </div>
       </div>
     </section>
   );

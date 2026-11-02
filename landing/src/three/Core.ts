@@ -62,9 +62,9 @@ export class Core {
           float f = pow(1.0 - max(dot(vNormal, vView), 0.0), 2.2);
           vec3 hot = vec3(1.0, 0.42, 0.08);
           vec3 white = vec3(1.0, 0.86, 0.62);
-          vec3 cool = vec3(0.36, 0.42, 1.0);
+          vec3 rim = vec3(1.0, 0.93, 0.84);
           vec3 col = mix(hot, white, smoothstep(-0.2, 0.9, vNoise));
-          col = mix(col, cool, f * 0.55);
+          col = mix(col, rim, f * 0.6);
           col = mix(col, vec3(1.0, 0.07, 0.05), clamp(uDanger + uPulse, 0.0, 1.0));
           gl_FragColor = vec4(col * uIntensity * (0.9 + f * 2.4 + uPulse * 2.0), 1.0);
         }`,

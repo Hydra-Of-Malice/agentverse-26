@@ -19,33 +19,36 @@ export interface SceneState {
   attack: number; // share of attack packets in flight
   benign: number; // share of normal tool calls in flight
   shield: number; // 0 = attacks reach the core, 1 = they bounce off
-  word: number; // the giant "KAVACH" behind the shell
   emblem: number; // the shield badge (finale)
-  dim: number; // overall light, lowered behind dense sections
+  dim: number; // overall light, lowered behind dense sections; 0 means the light sheet covers the canvas
 }
 
 const BASE: SceneState = {
   x: 0, y: 0, z: 0, scale: 1, open: 0.18, spin: 0, tilt: 0, core: 1, danger: 0, gold: 0,
-  attack: 0, benign: 0.25, shield: 1, word: 0, emblem: 0, dim: 1,
+  attack: 0, benign: 0.25, shield: 1, emblem: 0, dim: 1,
 };
 
 export const KEYFRAMES: Record<string, Partial<SceneState>> = {
-  hero: { word: 1, open: 0.16, benign: 0.3 },
-  myth: { x: 1.75, scale: 0.92, open: 1, core: 1.35, danger: 0.15, benign: 0, tilt: 0.12 },
-  agents: { x: -1.7, open: 0.75, benign: 1, core: 1.1, tilt: -0.1 },
-  xray: { x: 0.2, z: -2.4, open: 0.95, danger: 0.55, attack: 0.55, shield: 0, benign: 0.2, dim: 0.42 },
-  "heist-open": { z: -1.8, open: 0.95, danger: 0.7, attack: 1, shield: 0, benign: 0, dim: 0.42 },
-  "heist-shut": { z: -1.8, open: 0.05, danger: 0, attack: 1, shield: 1, benign: 0.35, dim: 0.42 },
-  how: { x: 2.55, z: -2.4, scale: 0.8, open: 0.25, attack: 0.6, shield: 1, benign: 0.5, dim: 0.5 },
-  layers: { scale: 1.12, open: 0.55, spin: 1.4, attack: 0.2, benign: 0.4, dim: 0.5, tilt: 0.25 },
-  play: { z: -2.5, open: 0.3, dim: 0.32, attack: 0.3, benign: 0.3 },
-  proof: { x: -2.45, z: -0.8, open: 0, gold: 0.55, attack: 0.9, shield: 1, benign: 0.6, dim: 0.7 },
-  build: { x: 1.6, z: -1, open: 0.2, gold: 0.35, dim: 0.45, benign: 0.7 },
-  hack: { x: -1.6, open: 0.35, gold: 0.4, dim: 0.75, benign: 0.5 },
-  "finale-pre": { y: -0.4, scale: 1, open: 0.6, gold: 0.9, core: 1.4, emblem: 0, attack: 0.3, benign: 0.3, dim: 0.85 },
-  finale: { y: 0.15, scale: 1.08, open: 1.15, gold: 1, core: 1.7, emblem: 1, attack: 0, benign: 0.2, dim: 1 },
-  "finale-cta": { y: 1.35, scale: 0.9, open: 1.1, gold: 1, core: 1.6, emblem: 1, attack: 0, benign: 0.2, dim: 0.95 },
-  footer: { y: 3.4, scale: 0.85, open: 0.4, gold: 1, core: 1.2, emblem: 0, attack: 0, benign: 0.1, dim: 0.45 },
+  // a titanium horizon under the hero type, pole tilted toward the camera so the spiral shows
+  hero: { y: -4.1, scale: 1.55, open: 0.04, tilt: 0.55, attack: 0.32, benign: 0.45, core: 1.1 },
+  myth: { x: 3.5, scale: 0.88, open: 1, core: 1.4, danger: 0.12, attack: 0.15, benign: 0, tilt: 0.12 },
+  // behind the feed window: a glow around the table rather than a shape through it
+  problem: { z: -3.2, y: -0.4, open: 0.6, benign: 0.9, attack: 0.35, shield: 0, danger: 0.35, dim: 0.3, tilt: -0.1 },
+  xray: { x: 2.3, z: -2.2, open: 0.95, danger: 0.55, attack: 0.55, shield: 0, benign: 0.2, dim: 0.42 },
+  "heist-open": { z: -3, y: -0.2, open: 0.95, danger: 0.7, attack: 1, shield: 0, benign: 0, dim: 0.3 },
+  "heist-shut": { z: -3, y: -0.2, open: 0.05, danger: 0, attack: 1, shield: 1, benign: 0.35, dim: 0.3 },
+  // behind the Kavach node in the diagram: the armour literally sits where the checks run
+  how: { z: -2.6, y: -0.55, scale: 0.72, open: 0.35, attack: 0.25, shield: 1, benign: 0.5, dim: 0.42 },
+  plates: { z: -3.4, scale: 1.1, open: 0.5, spin: 1.2, attack: 0.25, benign: 0.4, dim: 0.26, tilt: 0.25 },
+  play: { z: -3, dim: 0 },
+  results: { z: -3, dim: 0 },
+  build: { x: 2.4, z: -2.2, open: 0.2, gold: 0.25, dim: 0.4, benign: 0.7, attack: 0.3 },
+  hack: { z: -3.4, y: -0.6, open: 0.35, gold: 0.35, dim: 0.3, benign: 0.5 },
+  "finale-pre": { y: -0.6, scale: 1, open: 0.6, gold: 0.8, core: 1.4, attack: 0.3, benign: 0.3, dim: 0.85 },
+  finale: { y: 0.72, scale: 0.84, open: 1.15, gold: 1, core: 1.7, emblem: 1, benign: 0.2 },
+  // then it lifts away so the call to action has a clean stage
+  "finale-cta": { y: 4.4, scale: 0.7, open: 0.8, gold: 1, core: 1.4, emblem: 0.4, benign: 0.1, dim: 0.75 },
+  footer: { y: 5.5, scale: 0.7, open: 0.4, gold: 1, core: 1.2, benign: 0.1, dim: 0.45 },
 };
 
 const KEYS = Object.keys(BASE) as (keyof SceneState)[];

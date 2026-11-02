@@ -1,9 +1,9 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { LINKS } from "../config";
 import { SplitText, gsap, reducedMotion, scrollToTarget } from "../lib/motion";
-import { Arrow, Magnetic, RollText, ShieldMark } from "../components/ui";
-import { Dost } from "../components/Dost";
+import { trackSpots } from "../lib/reveal";
+import { Arrow, ArrowUpRight, GitHub, ShieldMark, Swap } from "../components/ui";
 
 export function Finale() {
   const root = useRef<HTMLElement>(null);
@@ -11,92 +11,107 @@ export function Finale() {
   useGSAP(
     () => {
       if (reducedMotion) return;
-      const split = SplitText.create(".finale__title", { type: "chars", mask: "chars" });
-      gsap.from(split.chars, {
-        yPercent: 120,
-        rotate: 8,
-        duration: 1.2,
-        stagger: 0.035,
-        ease: "expo.out",
-        scrollTrigger: { trigger: ".finale__title", start: "top 80%" },
+      SplitText.create(".finale__title", {
+        type: "chars",
+        mask: "chars",
+        autoSplit: true,
+        onSplit: (self) => gsap.from(self.chars, { yPercent: 110, duration: 1.3, stagger: 0.03, scrollTrigger: { trigger: ".finale__title", start: "top 82%" } }),
       });
-      gsap.from(".finale__cta, .finale__links > *", { opacity: 0, y: 30, duration: 1, stagger: 0.08, ease: "power3.out", scrollTrigger: { trigger: ".finale__cta", start: "top 90%" } });
-      gsap.fromTo(".footer__deva", { yPercent: 40, opacity: 0 }, { yPercent: 0, opacity: 1, ease: "none", scrollTrigger: { trigger: ".footer", start: "top bottom", end: "bottom bottom", scrub: true } });
+      gsap.from(".finale__sub, .finale__ctas > *, .finale__links > *", { opacity: 0, y: 20, duration: 1.1, stagger: 0.06, scrollTrigger: { trigger: ".finale__sub", start: "top 90%" } });
+      gsap.fromTo(".footer__word", { yPercent: 30, opacity: 0 }, { yPercent: 0, opacity: 1, ease: "none", scrollTrigger: { trigger: ".footer", start: "top bottom", end: "bottom bottom", scrub: true } });
     },
     { scope: root },
   );
+
+  useEffect(() => trackSpots(root.current), []);
 
   return (
     <section ref={root} className="finale">
       <i className="marker" data-scene="finale-pre" style={{ top: 0 }} />
       <div className="finale__stage" data-scene="finale">
-        <p className="finale__kicker">Karna was born with it. Your agent can have it in one line.</p>
-        <h2 className="finale__title">Arm your agent.</h2>
-        <div className="finale__cta" data-scene="finale-cta">
-          <Magnetic strength={0.4}>
-            <a className="orb" href={LINKS.demo} target="_blank" rel="noreferrer" data-cursor="launch">
-              <span className="orb__ring" />
-              <span className="orb__label">
-                <RollText>Launch the agent</RollText>
-                <Arrow className="orb__arrow" />
-              </span>
-            </a>
-          </Magnetic>
-          <Dost mood="armoured" say="Armoured. Book away." className="finale__dost" />
+        <h2 className="h1 finale__title">Arm your agent.</h2>
+      </div>
+      <div className="wrap finale__inner" data-scene="finale-cta">
+        <p className="lede finale__sub">Karna was born with it. Your agent can have it in one line. Open the live agent, run the heist yourself, and watch every call land in the flight recorder.</p>
+        <div className="finale__ctas">
+          <a className="btn btn--primary" href={LINKS.demo} target="_blank" rel="noreferrer">
+            <Swap>Launch the agent</Swap>
+            <Arrow className="btn__arrow" />
+          </a>
+          <a className="btn btn--ghost" href={LINKS.repo} target="_blank" rel="noreferrer">
+            <GitHub className="btn__icon" />
+            <Swap>Star on GitHub</Swap>
+          </a>
         </div>
         <div className="finale__links">
-          <a href={LINKS.attackLab} target="_blank" rel="noreferrer">
-            <RollText>Attack Lab</RollText> <Arrow className="btn__arrow" />
+          <a className="spot" href={LINKS.attackLab} target="_blank" rel="noreferrer">
+            <b>Attack Lab</b>
+            <span>fire the 31 attacks yourself</span>
+            <ArrowUpRight className="finale__arrow" />
           </a>
-          <a href={LINKS.evals} target="_blank" rel="noreferrer">
-            <RollText>Evals</RollText> <Arrow className="btn__arrow" />
+          <a className="spot" href={LINKS.evals} target="_blank" rel="noreferrer">
+            <b>Evals</b>
+            <span>every scenario, every verdict</span>
+            <ArrowUpRight className="finale__arrow" />
           </a>
-          <a href={LINKS.repo} target="_blank" rel="noreferrer">
-            <RollText>Source code</RollText> <Arrow className="btn__arrow" />
+          <a className="spot" href={LINKS.integrate} target="_blank" rel="noreferrer">
+            <b>Integrate</b>
+            <span>Agents SDK, Responses, MCP</span>
+            <ArrowUpRight className="finale__arrow" />
           </a>
         </div>
       </div>
 
       <footer className="footer" data-scene="footer">
-        <div className="footer__cols">
-          <div className="footer__brand">
-            <ShieldMark className="footer__mark" />
+        <div className="wrap">
+          <div className="footer__cols">
+            <div className="footer__brand">
+              <ShieldMark className="footer__mark" />
+              <div>
+                <b>Kavach</b>
+                <span>A seatbelt for AI agents.</span>
+              </div>
+            </div>
             <div>
-              <b>Kavach</b>
-              <span>A seatbelt for AI agents.</span>
+              <h4>Product</h4>
+              <a href={LINKS.demo} target="_blank" rel="noreferrer">
+                Live agent
+              </a>
+              <a href={LINKS.attackLab} target="_blank" rel="noreferrer">
+                Attack Lab
+              </a>
+              <a href={LINKS.evals} target="_blank" rel="noreferrer">
+                Evals
+              </a>
+            </div>
+            <div>
+              <h4>Built with</h4>
+              <span>OpenAI Agents SDK</span>
+              <span>Responses API</span>
+              <span>Model Context Protocol</span>
+            </div>
+            <div>
+              <h4>Team</h4>
+              <a href={LINKS.aditya} target="_blank" rel="noreferrer">
+                Aditya Arnav
+              </a>
+              <a href={LINKS.pallab} target="_blank" rel="noreferrer">
+                Pallab Das
+              </a>
+              <a href={LINKS.event} target="_blank" rel="noreferrer">
+                HackIndia AgentVerse ’26
+              </a>
             </div>
           </div>
-          <div>
-            <h4>Built with</h4>
-            <span>OpenAI Agents SDK</span>
-            <span>Responses API</span>
-            <span>Model Context Protocol</span>
+          <div className="footer__word" aria-hidden="true">
+            kavach<span lang="hi">कवच</span>
           </div>
-          <div>
-            <h4>Team</h4>
-            <a href={LINKS.aditya} target="_blank" rel="noreferrer">
-              Aditya Arnav
-            </a>
-            <a href={LINKS.pallab} target="_blank" rel="noreferrer">
-              Pallab Das
-            </a>
+          <div className="footer__fine">
+            <span>MIT licence · The demo world is synthetic: no real site, payment or email is touched.</span>
+            <button className="link" onClick={() => scrollToTarget(0)}>
+              Back to top ↑
+            </button>
           </div>
-          <div>
-            <h4>For</h4>
-            <a href={LINKS.event} target="_blank" rel="noreferrer">
-              HackIndia AgentVerse ’26
-            </a>
-            <span>supported by OpenAI</span>
-          </div>
-        </div>
-        <div className="footer__deva" aria-hidden="true">
-          कवच
-        </div>
-        <div className="footer__fine">
-          <span>MIT licence · The demo world is synthetic: no real site, payment or email is touched.</span>
-          <button className="linkish" onClick={() => scrollToTarget(0)}>
-            Back to top ↑
-          </button>
         </div>
       </footer>
     </section>

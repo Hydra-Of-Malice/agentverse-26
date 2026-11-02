@@ -1,10 +1,12 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
-import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
 import Lenis from "lenis";
 
-gsap.registerPlugin(ScrollTrigger, SplitText, ScrambleTextPlugin);
+gsap.registerPlugin(ScrollTrigger, SplitText);
+
+/** The house curve: fast out of the gate, long soft landing (cubic-bezier(0.16, 1, 0.3, 1)). */
+gsap.defaults({ ease: "expo.out" });
 
 export const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
@@ -16,7 +18,7 @@ export let lenis: Lenis | null = null;
 
 export function startSmoothScroll() {
   if (lenis) return lenis;
-  lenis = new Lenis({ lerp: reducedMotion ? 1 : 0.085, wheelMultiplier: 0.95, smoothWheel: !reducedMotion, autoRaf: false });
+  lenis = new Lenis({ lerp: reducedMotion ? 1 : 0.1, wheelMultiplier: 1, smoothWheel: !reducedMotion, autoRaf: false });
   lenis.on("scroll", (l: Lenis) => {
     scroll.y = l.scroll;
     scroll.velocity = l.velocity;
@@ -28,15 +30,9 @@ export function startSmoothScroll() {
   return lenis;
 }
 
-export function scrollToTarget(target: string | number | HTMLElement) {
-  if (lenis) lenis.scrollTo(target, { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) });
+export function scrollToTarget(target: string | number | HTMLElement, offset = 0) {
+  if (lenis) lenis.scrollTo(target, { offset, duration: 1.5, easing: (t) => 1 - Math.pow(1 - t, 4) });
   else if (typeof target === "string") document.querySelector(target)?.scrollIntoView({ behavior: "smooth" });
-}
-
-export function lockScroll(locked: boolean) {
-  if (!lenis) return;
-  if (locked) lenis.stop();
-  else lenis.start();
 }
 
 export { gsap, ScrollTrigger, SplitText };

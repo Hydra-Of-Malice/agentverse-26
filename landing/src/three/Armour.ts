@@ -5,10 +5,10 @@ export const SHELL_RADIUS = 1.6;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 
-const BRONZE = new THREE.Color("#6e4a2a");
-const GOLD = new THREE.Color("#c99a4b");
+const TITANIUM = new THREE.Color("#8e939b");
+const ANODISED = new THREE.Color("#c9773a");
 const SAFFRON = new THREE.Color("#ff8a2a");
-const RED = new THREE.Color("#ff2a1f");
+const RED = new THREE.Color("#ff4a14");
 
 /**
  * The kavach: one Blender-modelled plate, instanced on golden-angle points of a sphere. Each plate hangs toward the
@@ -42,12 +42,12 @@ export class Armour {
     this.heat = new Float32Array(count);
 
     this.material = new THREE.MeshPhysicalMaterial({
-      color: BRONZE.clone(),
+      color: TITANIUM.clone(),
       metalness: 1,
       roughness: 0.3,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.25,
-      envMapIntensity: 1.25,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.2,
+      envMapIntensity: 1.35,
     });
     // Per-plate glow (cursor warmth, impact flashes) goes straight into emissive light so bloom picks it up.
     this.material.onBeforeCompile = (shader) => {
@@ -106,8 +106,8 @@ export class Armour {
 
   update(dt: number, t: number, s: SceneState, assemble: number, cursor: THREE.Vector3 | null, hover: number) {
     const cool = Math.exp(-dt * 3);
-    this.material.color.copy(BRONZE).lerp(GOLD, s.gold);
-    this.material.roughness = 0.3 - s.gold * 0.08;
+    this.material.color.copy(TITANIUM).lerp(ANODISED, s.gold * 0.85);
+    this.material.roughness = 0.3 - s.gold * 0.06;
     const glowArr = this.glow.array as Float32Array;
 
     for (let i = 0; i < this.count; i++) {
@@ -145,7 +145,7 @@ export class Armour {
       this.mesh.setMatrixAt(i, this.m);
 
       const w = ripple > 0.01 ? ripple * 1.6 : 0;
-      const h = heat > 0.01 ? heat * 2.6 : 0;
+      const h = heat > 0.01 ? heat * 1.5 : 0;
       glowArr[i * 3] = SAFFRON.r * w + RED.r * h;
       glowArr[i * 3 + 1] = SAFFRON.g * w + RED.g * h;
       glowArr[i * 3 + 2] = SAFFRON.b * w + RED.b * h;

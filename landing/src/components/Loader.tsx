@@ -1,31 +1,31 @@
 import { useEffect, useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap, reducedMotion } from "../lib/motion";
+import { SHIELD_PATH } from "./ui";
 
-/** Counts up while the models load, draws कवच, then splits open onto the scene (calling onReveal as it opens). */
+/** A shield outline traces itself while the scene loads, the strap snaps across, then the screen fades onto the hero. */
 export function Loader({ progress, ready, onReveal }: { progress: number; ready: boolean; onReveal: () => void }) {
   const root = useRef<HTMLDivElement>(null);
-  const count = useRef<HTMLSpanElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  const pct = useRef<HTMLSpanElement>(null);
   const shown = useRef({ v: 0 });
   const exited = useRef(false);
 
-  // the counter eases toward real progress, never jumping backwards
+  const paint = () => {
+    const v = shown.current.v;
+    if (bar.current) bar.current.style.transform = `scaleX(${v / 100})`;
+    if (pct.current) pct.current.textContent = `${String(Math.round(v)).padStart(2, "0")}%`;
+  };
+
+  // the bar eases toward real progress and never runs backwards
   useEffect(() => {
-    gsap.to(shown.current, {
-      v: Math.max(shown.current.v, progress * 92),
-      duration: 0.6,
-      ease: "power2.out",
-      onUpdate: () => {
-        if (count.current) count.current.textContent = String(Math.round(shown.current.v)).padStart(3, "0");
-      },
-    });
+    gsap.to(shown.current, { v: Math.max(shown.current.v, progress * 90), duration: 0.8, ease: "power2.out", onUpdate: paint });
   }, [progress]);
 
   useGSAP(
     () => {
-      const text = root.current?.querySelector<SVGTextElement>(".loader__deva");
-      if (!text) return;
-      gsap.fromTo(text, { strokeDashoffset: 900 }, { strokeDashoffset: 0, duration: reducedMotion ? 0 : 2.4, ease: "power1.inOut" });
+      gsap.fromTo(".loader__shield", { strokeDasharray: 120, strokeDashoffset: 120 }, { strokeDashoffset: 0, duration: reducedMotion ? 0 : 1.6, ease: "power2.inOut" });
+      gsap.fromTo(".loader__strap", { strokeDasharray: 40, strokeDashoffset: 40 }, { strokeDashoffset: 0, duration: reducedMotion ? 0 : 0.7, ease: "expo.inOut", delay: reducedMotion ? 0 : 1.1 });
     },
     { scope: root },
   );
@@ -34,47 +34,32 @@ export function Loader({ progress, ready, onReveal }: { progress: number; ready:
     () => {
       if (!ready || exited.current) return;
       exited.current = true;
-      const tl = gsap.timeline();
-      tl.to(shown.current, {
-        v: 100,
-        duration: reducedMotion ? 0 : 0.7,
-        ease: "power2.inOut",
-        onUpdate: () => {
-          if (count.current) count.current.textContent = String(Math.round(shown.current.v)).padStart(3, "0");
-        },
-      })
-        .to(".loader__deva", { fill: "rgba(255,153,51,1)", duration: 0.5 }, "<0.2")
-        .to(".loader__center, .loader__corner, .loader__bar", { opacity: 0, y: -12, duration: 0.5, ease: "power2.in", stagger: 0.03 }, "+=0.25")
-        .call(onReveal, [], "-=0.1")
-        .to(".loader__panel--top", { yPercent: -100, duration: 1.1, ease: "expo.inOut" }, "<")
-        .to(".loader__panel--bottom", { yPercent: 100, duration: 1.1, ease: "expo.inOut" }, "<")
+      const d = reducedMotion ? 0 : 1;
+      gsap
+        .timeline()
+        .to(shown.current, { v: 100, duration: 0.5 * d, ease: "power2.inOut", onUpdate: paint })
+        .to(".loader__inner", { opacity: 0, y: -10, scale: 0.98, duration: 0.45 * d, ease: "power2.in" }, "+=0.1")
+        .call(onReveal)
+        .to(root.current, { opacity: 0, duration: 0.8 * d, ease: "power2.out" })
         .set(root.current, { display: "none" });
     },
     { dependencies: [ready], scope: root },
   );
 
   return (
-    <div ref={root} className="loader" role="status" aria-live="polite">
-      <div className="loader__panel loader__panel--top" />
-      <div className="loader__panel loader__panel--bottom" />
-      <div className="loader__corner loader__corner--tl">KAVACH / कवच</div>
-      <div className="loader__corner loader__corner--tr">AGENTVERSE ’26</div>
-      <div className="loader__corner loader__corner--bl">A seatbelt for AI agents</div>
-      <div className="loader__center">
-        <svg viewBox="0 0 600 220" className="loader__svg" aria-hidden="true">
-          <text x="300" y="150" textAnchor="middle" className="loader__deva">
-            कवच
-          </text>
+    <div ref={root} className="loader" role="status" aria-label="Loading Kavach">
+      <div className="loader__inner">
+        <svg viewBox="0 0 32 32" className="loader__mark" aria-hidden="true">
+          <path className="loader__shield" d={SHIELD_PATH} pathLength={120} />
+          <path className="loader__strap" d="M7.2 13.3 24.8 20.8" pathLength={40} />
         </svg>
-        <div className="loader__status">
-          <span>Arming the agent</span>
-          <span ref={count} className="loader__count">
-            000
-          </span>
+        <div className="loader__track">
+          <i ref={bar} />
         </div>
-      </div>
-      <div className="loader__bar">
-        <i style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
+        <div className="loader__meta">
+          <span>Kavach</span>
+          <span ref={pct}>00%</span>
+        </div>
       </div>
     </div>
   );

@@ -2,15 +2,15 @@ import { useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import { LINKS } from "../config";
 import { ScrollTrigger, gsap, scrollToTarget } from "../lib/motion";
-import { Arrow, Magnetic, RollText, ShieldMark } from "./ui";
+import { Arrow, GitHub, ShieldMark, Swap } from "./ui";
 
 const SECTIONS = [
-  { id: "threat", n: "01", label: "Threat" },
-  { id: "heist", n: "04", label: "Heist" },
-  { id: "armour", n: "06", label: "Armour" },
-  { id: "play", n: "07", label: "Try it" },
-  { id: "proof", n: "08", label: "Proof" },
-  { id: "build", n: "09", label: "Build" },
+  { id: "problem", label: "Problem" },
+  { id: "how", label: "How it works" },
+  { id: "plates", label: "Armour" },
+  { id: "play", label: "Try it" },
+  { id: "results", label: "Results" },
+  { id: "build", label: "Developers" },
 ];
 
 export function Nav({ visible }: { visible: boolean }) {
@@ -26,7 +26,6 @@ export function Nav({ visible }: { visible: boolean }) {
         end: "max",
         onUpdate: (self) => {
           if (bar.current) bar.current.style.transform = `scaleX(${self.progress})`;
-          root.current?.classList.toggle("nav--scrolled", self.scroll() > 40);
         },
       });
       for (const s of SECTIONS) {
@@ -35,19 +34,23 @@ export function Nav({ visible }: { visible: boolean }) {
         ScrollTrigger.create({
           trigger: el,
           refreshPriority: -1,
-          start: "top 55%",
-          end: "bottom 45%",
-          onToggle: (self) => self.isActive && setActive(s.id),
+          start: "top 50%",
+          end: "bottom 50%",
+          onToggle: (self) => setActive((a) => (self.isActive ? s.id : a === s.id ? "" : a)),
         });
       }
       const top = document.getElementById("top");
-      if (top) ScrollTrigger.create({ trigger: top, refreshPriority: -1, start: "top top", end: "bottom 45%", onToggle: (self) => self.isActive && setActive("") });
+      if (top) ScrollTrigger.create({ trigger: top, refreshPriority: -1, start: "top top", end: "bottom 50%", onToggle: (self) => self.isActive && setActive("") });
+      // the bar turns light while it floats over a light section
+      for (const el of document.querySelectorAll<HTMLElement>("[data-theme='light']")) {
+        ScrollTrigger.create({ trigger: el, refreshPriority: -1, start: "top 40px", end: "bottom 40px", toggleClass: { targets: root.current!, className: "nav--light" } });
+      }
     },
     { scope: root },
   );
 
   useGSAP(() => {
-    if (visible) gsap.fromTo(root.current, { yPercent: -120, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1.1, ease: "expo.out", delay: 0.4 });
+    if (visible) gsap.fromTo(root.current, { y: -24, opacity: 0 }, { y: 0, opacity: 1, duration: 1.2, delay: 0.35 });
   }, [visible]);
 
   const go = (e: React.MouseEvent, id: string) => {
@@ -60,30 +63,33 @@ export function Nav({ visible }: { visible: boolean }) {
     <header ref={root} className={`nav${open ? " nav--open" : ""}`} style={{ opacity: visible ? undefined : 0 }}>
       <a href="#top" className="nav__brand" onClick={(e) => go(e, "top")} aria-label="Kavach, back to top">
         <ShieldMark className="nav__mark" />
-        <span className="nav__word">Kavach</span>
-        <span className="nav__deva">कवच</span>
+        <span>Kavach</span>
+        <span className="nav__deva" aria-hidden="true">
+          कवच
+        </span>
       </a>
       <nav className="nav__links" aria-label="Sections">
         {SECTIONS.map((s) => (
           <a key={s.id} href={`#${s.id}`} onClick={(e) => go(e, s.id)} className={active === s.id ? "is-active" : undefined}>
-            <span className="nav__num">{s.n}</span>
-            <RollText>{s.label}</RollText>
+            {s.label}
           </a>
         ))}
       </nav>
       <div className="nav__cta">
-        <Magnetic strength={0.25}>
-          <a className="btn btn--primary btn--small" href={LINKS.demo} target="_blank" rel="noreferrer">
-            <RollText>Launch agent</RollText>
-            <Arrow className="btn__arrow" />
-          </a>
-        </Magnetic>
+        <a className="nav__gh" href={LINKS.repo} target="_blank" rel="noreferrer">
+          <GitHub className="btn__icon" />
+          GitHub
+        </a>
+        <a className="btn btn--primary btn--small" href={LINKS.demo} target="_blank" rel="noreferrer">
+          <Swap>Launch agent</Swap>
+          <Arrow className="btn__arrow" />
+        </a>
         <button className="nav__burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <i />
           <i />
         </button>
       </div>
-      <div className="nav__progress">
+      <div className="nav__progress" aria-hidden="true">
         <i ref={bar} />
       </div>
     </header>
