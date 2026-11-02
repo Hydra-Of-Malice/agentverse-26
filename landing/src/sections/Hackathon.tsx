@@ -3,7 +3,7 @@ import { useGSAP } from "@gsap/react";
 import { HACK_END, HACK_START, LINKS } from "../config";
 import { gsap, reducedMotion } from "../lib/motion";
 import { revealAll } from "../lib/reveal";
-import { ArrowUpRight, Eyebrow } from "../components/ui";
+import { ArrowUpRight } from "../components/ui";
 
 const DAY = 86_400_000;
 
@@ -45,7 +45,6 @@ export function Hackathon() {
     <section ref={root} id="agentverse" className="section hack" data-scene="hack">
       <div className="wrap">
         <div className="section-head section-head--split">
-          <Eyebrow n="09">AgentVerse ’26</Eyebrow>
           <h2 className="h2" data-reveal="lines">
             Built for HackIndia AgentVerse ’26.
           </h2>

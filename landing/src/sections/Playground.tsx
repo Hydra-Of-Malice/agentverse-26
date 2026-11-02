@@ -4,7 +4,7 @@ import { gsap, reducedMotion } from "../lib/motion";
 import { revealAll } from "../lib/reveal";
 import { canonical, sha256 } from "../lib/crypto";
 import { detect, segments } from "../lib/pii";
-import { Eyebrow, ShieldMark } from "../components/ui";
+import { ShieldMark } from "../components/ui";
 
 const short = (h: string) => (h ? `${h.slice(0, 6)}…${h.slice(-4)}` : "…");
 
@@ -244,7 +244,6 @@ export function Playground() {
     <section ref={root} id="play" className="section play" data-scene="play">
       <div className="wrap">
         <div className="section-head section-head--center">
-          <Eyebrow n="06">Try it</Eyebrow>
           <h2 className="h2" data-reveal="lines">
             Try the armour.
           </h2>

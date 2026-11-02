@@ -15,10 +15,6 @@
   padding-block: clamp(88px, 11vw, 150px);
 }
 
-.sheet .eyebrow::before {
-  box-shadow: none;
-}
-
 .sheet code {
   color: var(--fg);
 }

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger, gsap, reducedMotion } from "../lib/motion";
 import { revealAll } from "../lib/reveal";
-import { Check, Cross, Eyebrow, ShieldMark } from "../components/ui";
+import { Check, Cross, ShieldMark } from "../components/ui";
 
 type Verdict = "allow" | "ask" | "block";
 type Mark = "ok" | "ask" | "bad";
@@ -201,7 +201,6 @@ export function How() {
     <section ref={root} id="how" className="section how" data-scene="how">
       <div className="wrap">
         <div className="section-head section-head--center">
-          <Eyebrow n="04">How it works</Eyebrow>
           <h2 className="h2" data-reveal="lines">
             Every tool call is checked before it runs.
           </h2>

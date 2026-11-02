@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap, reducedMotion } from "../lib/motion";
 import { revealAll } from "../lib/reveal";
-import { Eyebrow, ShieldMark } from "../components/ui";
+import { ShieldMark } from "../components/ui";
 
 type Verdict = "ran" | "leak" | "loss" | "allow" | "trace" | "block" | "ask";
 
@@ -126,7 +126,6 @@ export function Heist() {
         <div className="wrap">
           <header className="heist__head">
             <div>
-              <Eyebrow n="03">The heist</Eyebrow>
               <h2 className="h2" data-reveal="lines">
                 Same agent. Same page. One seatbelt.
               </h2>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { ScrollTrigger, gsap, reducedMotion } from "../lib/motion";
 
 export const SHIELD_PATH = "M16 2.5 4.5 6.8v8.4c0 7 4.8 12.4 11.5 14.3 6.7-1.9 11.5-7.3 11.5-14.3V6.8L16 2.5Z";
@@ -91,15 +91,6 @@ export function Divider() {
       <i />
       <i />
     </div>
-  );
-}
-
-export function Eyebrow({ n, children }: { n?: string; children: ReactNode }) {
-  return (
-    <p className="eyebrow">
-      {n && <b>{n}</b>}
-      {children}
-    </p>
   );
 }
 

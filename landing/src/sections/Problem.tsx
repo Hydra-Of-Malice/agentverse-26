@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger, reducedMotion } from "../lib/motion";
 import { revealAll } from "../lib/reveal";
-import { Eyebrow } from "../components/ui";
 
 type Icon = "search" | "page" | "mail" | "pay" | "memory" | "terminal" | "agent";
 
@@ -110,7 +109,6 @@ export function Problem() {
     <section ref={root} id="problem" className="section problem" data-scene="problem">
       <div className="wrap problem__grid">
         <div className="problem__copy">
-          <Eyebrow n="01">The problem</Eyebrow>
           <h2 className="h2" data-reveal="lines">
             Agents act for you now.
           </h2>

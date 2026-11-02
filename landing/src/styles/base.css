@@ -273,31 +273,6 @@ main {
 
 /* ── type ─────────────────────────────────────────────────────────────────── */
 
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-3);
-}
-
-.eyebrow::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 1.5px;
-  background: var(--saffron);
-  box-shadow: 0 0 12px rgba(255, 138, 31, 0.6);
-}
-
-.eyebrow b {
-  font-weight: 500;
-  color: var(--fg-2);
-}
-
 .h1,
 .h2,
 .h3 {
@@ -390,10 +365,6 @@ main {
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: end;
   column-gap: 72px;
-}
-
-.section-head--split .eyebrow {
-  grid-column: 1 / -1;
 }
 
 /* ── buttons ──────────────────────────────────────────────────────────────── */

@@ -3,7 +3,7 @@ import { useGSAP } from "@gsap/react";
 import { LINKS } from "../config";
 import { gsap, reducedMotion } from "../lib/motion";
 import { revealAll } from "../lib/reveal";
-import { Arrow, Check, Counter, Eyebrow } from "../components/ui";
+import { Arrow, Check, Counter } from "../components/ui";
 
 /** project/evals/results/REPORT-scripted.md, generated 2026-11-02. */
 const OWASP = [
@@ -40,7 +40,6 @@ export function Results() {
     <section ref={root} id="results" className="section results" data-scene="results">
       <div className="wrap">
         <div className="section-head section-head--split">
-          <Eyebrow n="07">Results</Eyebrow>
           <h2 className="h2" data-reveal="lines">
             51 scenarios. Worst-case agent.
           </h2>

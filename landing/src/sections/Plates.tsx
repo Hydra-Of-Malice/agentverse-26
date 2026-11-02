@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap, reducedMotion } from "../lib/motion";
 import { revealAll, trackSpots } from "../lib/reveal";
-import { Eyebrow } from "../components/ui";
 
 interface Plate {
   icon: string;
@@ -94,7 +93,6 @@ export function Plates() {
     <section ref={root} id="plates" className="section plates" data-scene="plates">
       <div className="wrap">
         <div className="section-head section-head--split">
-          <Eyebrow n="05">The armour</Eyebrow>
           <h2 className="h2" data-reveal="lines">
             Nine plates. One seatbelt.
           </h2>

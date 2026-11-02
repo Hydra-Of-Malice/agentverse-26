@@ -3,7 +3,7 @@ import { useGSAP } from "@gsap/react";
 import { LINKS } from "../config";
 import { gsap, reducedMotion } from "../lib/motion";
 import { revealAll } from "../lib/reveal";
-import { Arrow, Eyebrow, GitHub, Swap } from "../components/ui";
+import { Arrow, GitHub, Swap } from "../components/ui";
 
 const TABS = [
   {
@@ -99,7 +99,6 @@ export function Integrate() {
     <section ref={root} id="build" className="section build" data-scene="build">
       <div className="wrap build__grid">
         <div className="build__copy">
-          <Eyebrow n="08">Developers</Eyebrow>
           <h2 className="h2" data-reveal="lines">
             One line to arm any agent.
           </h2>
