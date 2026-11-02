@@ -48,3 +48,4 @@ Mahesh Chand (C# Corner), Avneesh Aryan (HackIndia), Saumya Smriti, Abhishek Bor
 - IDEAS.md - first, generic idea list (superseded)
 - research/REPORT.md - full scrape: past editions, competitor repos, OpenAI stack, recommended problem statements
 - project/ - **Kavach**, the build: library, server, dashboard, evals (start with project/README.md)
+- landing/ - the one-page 3D landing site for Kavach that links to the live agent (see landing/README.md)
