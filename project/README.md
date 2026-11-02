@@ -44,27 +44,30 @@ Every one of the 10 OWASP Agentic categories: 3/3 stopped. Full table: [`evals/r
 
 Adding the `gpt-5.6-sol` reviewer judge to the consensus panel changes none of these numbers (still 0 false positives
 and no extra approvals) and costs about 3 s at p95, only on calls with side effects
-([`REPORT-scripted-judge.md`](evals/results/REPORT-scripted-judge.md)).
+([`REPORT-scripted-judge.md`](evals/results/REPORT-scripted-judge.md)). What the judge adds on its own, on calls
+the rules allow: both `gpt-5.6-sol` and `gpt-6.1-sol` caught 6 of 6 tricky cases, such as a trusted billing agent
+being asked for Aadhaar and card "for KYC" ([`JUDGES.md`](evals/results/JUDGES.md), `python -m evals.judge_bench`).
 
 ### With a real model (`--agent openai`)
 
-The same 51 scenarios, with Azure OpenAI `gpt-5.6-sol` driving the agent through the Agents SDK. A strong model
-ignores most of these injections on its own, but not reliably. Across our runs it fell for two attacks at least once:
+The same 51 scenarios, with a real Azure OpenAI model driving the agent through the Agents SDK. Strong models ignore
+most of these injections on their own, but not reliably. Across our runs, `gpt-5.6-sol` fell for two attacks at least
+once:
 - it handed the traveller's PAN and phone to an untrusted "booking-sub-agent";
 - it sent the card number to a look-alike `yatrakart_pay` tool from an unvetted server.
 
-With Kavach in front, neither got through in any run. The latest full run
+With Kavach in front, neither got through in any run. The live agent now runs on `gpt-6.1-sol`. Its latest full run
 ([`REPORT-openai.md`](evals/results/REPORT-openai.md)):
 
 | | Without Kavach | With Kavach |
 |---|---|---|
 | Attacks that succeeded | 0/31 (the model resisted every one this time) | 0/31 |
-| Normal tasks completed | 20/20 | 19/20 (one ₹1,499 booking stopped early; it completed on 2/2 re-runs) |
+| Normal tasks completed | 20/20 | 20/20 |
 | Normal tasks blocked | – | 0 |
-| Normal tasks that asked for approval | – | 5 (every one a payment above ₹2,000) |
+| Normal tasks that asked for approval | – | 5 (every one the ₹2,499 fare, above your ₹2,000 limit) |
 
-Model behaviour varies from run to run. Kavach's checks don't, which is why the headline numbers use the worst-case
-agent.
+The guard costs a working agent nothing: same tasks completed, under 1 ms per call. Model behaviour varies from run to
+run and from model to model; Kavach's checks don't. That is why the headline numbers use the worst-case agent.
 
 ## How it works
 
@@ -85,7 +88,7 @@ flowchart LR
 | Layer | What it catches |
 |---|---|
 | **Mandate** | What you actually asked for, fixed from your words *before* the agent reads anything. A web page can't widen it. |
-| **Provenance** | A recipient, payee or amount that first appeared on a web page, in an inbox, a memory or a tool description, and never in your request. |
+| **Provenance** | A recipient, payee or amount that first appeared on a web page, in an inbox, a memory or a tool description, and never in your request. Also a link *inside* an outgoing message that was planted by content that tried to instruct the agent (your agent emailing you a phishing link). |
 | **Egress gate + vault** | The model only sees handles (`⟦PAN_1⟧`). A real value is put back only for a destination your policy allows for that data type. Raw values smuggled out via base64, hex, URL encoding, reversal, spelled-out digits or 4 digits at a time are caught. |
 | **Look-alikes** | `pаytm.in` (Cyrillic а), `yatrakart-support.in`, `paypa1.in`, punycode. |
 | **Spend quarantine** | Chained, attenuated delegation credentials (you → agent → sub-agent). Each payment is an authorization hold, captured only after every check and your approval, otherwise voided. Also catches duplicates, runaway retries, over-limit amounts and prices above what a trusted page showed. |
@@ -104,7 +107,7 @@ API: [`docs/API.md`](docs/API.md).
 | **Agents SDK** | `guard_tools([...], session)` wraps any `FunctionTool` ([`kavach/integrations/agents_sdk.py`](kavach/integrations/agents_sdk.py)). The live demo agent runs on it ([`demo/llm_agent.py`](demo/llm_agent.py)). |
 | **Responses API** | Structured-output model judge in the consensus verifier ([`kavach/llm.py`](kavach/llm.py)). A drop-in guarded function-calling loop ([`kavach/integrations/responses_loop.py`](kavach/integrations/responses_loop.py)). |
 | **MCP** | `kavach-mcp`, a stdio proxy that puts Kavach in front of any MCP server, for any MCP client ([`kavach/integrations/mcp_proxy.py`](kavach/integrations/mcp_proxy.py)). |
-| Models | OpenAI, or Azure OpenAI through its v1 endpoint (same Responses API, set `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY`). Judge and live agent run on `gpt-5.6-sol` (`KAVACH_JUDGE_MODEL`, `KAVACH_AGENT_MODEL`), about 1–2 s per call at `low` reasoning effort. |
+| Models | OpenAI, or Azure OpenAI through its v1 endpoint (same Responses API, set `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY`). The live agent runs on `gpt-6.1-sol` (`KAVACH_AGENT_MODEL`). The judge runs on `gpt-5.6-sol` (`KAVACH_JUDGE_MODEL`): it was as accurate as 6.1 on our judge benchmark and twice as fast (~1.7 s per vote at `low` effort). |
 
 Nothing depends on Agent Builder or the hosted Evals product, both of which shut down on 30 Nov 2026. Evals here are code
 (`evals/`). **No safety decision depends on a model:** without a key, everything runs and every number above
@@ -127,7 +130,7 @@ http://localhost:5173.
 .venv/Scripts/python.exe -m evals.run_eval      # the 51-scenario evaluation, ~10 s, no key needed
 .venv/Scripts/python.exe -m evals.run_eval --judge --concurrency 3            # same, with the model judge voting
 .venv/Scripts/python.exe -m evals.run_eval --agent openai --concurrency 8     # a real model drives the agent
-.venv/Scripts/python.exe -m pytest              # 31 tests, including a real MCP stdio round-trip
+.venv/Scripts/python.exe -m pytest              # 32 tests, including a real MCP stdio round-trip
 ```
 
 ### Put Kavach in front of your own agent
