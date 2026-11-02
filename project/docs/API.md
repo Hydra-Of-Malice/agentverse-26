@@ -130,6 +130,11 @@ interface KavachEvent {
 | `GET /api/vault` | – | `{ secrets: VaultSecret[], ledger: LedgerRow[] }` |
 | `GET /api/evals/latest?variant=` | `variant`: `scripted` (default), `openai` (live model agent) or `scripted-judge` (with the model judge) | `EvalReport \| null` |
 | `GET /api/evals/variants` | – | `{ id, label }[]`: the variants that have a saved report |
+| `GET /api/judges` | – | `{ name, trust, quarantined }[]`: the consensus judges |
+| `GET /api/integrations` | – | `{ telegram: { enabled, running?, paired?, bot?, pairing_code?, last_error? }, openai, mcp_proxy, agents_sdk, public }`. `pairing_code` is present only while the bot is unpaired |
+
+With `KAVACH_PUBLIC=1` (the hosted demo) the server makes no model calls, runs no Telegram bot, and answers
+`PUT /api/policy` with 403.
 | `POST /api/evals/run` | `{ agent_mode?: "scripted" }` | `EvalReport` |
 | `GET /api/stats` | – | `{ runs: number, decisions: number, blocked: number, approvals: number, leaks_prevented: number, money_saved_inr: number, by_owasp: Record<Owasp, number> }` |
 

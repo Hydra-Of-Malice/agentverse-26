@@ -1,14 +1,23 @@
 """Approvals on your phone via a Telegram bot.
 
-Set `TELEGRAM_BOT_TOKEN` (from @BotFather) and `TELEGRAM_CHAT_ID` (your chat with the bot). The server then sends every
-approval request as a message with the read-back and ✅ Approve / ❌ Deny buttons, and resolves the approval when you
-tap one. Only the configured chat can approve.
+1. Create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`.
+2. Start the server. It prints a 6-digit pairing code (also on the dashboard's Integrate page).
+3. Send `/start <code>` to your bot. That chat is now the only one that can approve; the pairing is saved, so this
+   happens once. (Or set `TELEGRAM_CHAT_ID` yourself and skip pairing.)
+
+Every approval request then arrives as a message with the read-back and ✅ Approve / ❌ Deny buttons, and the message
+is updated when the approval is resolved from anywhere (phone, dashboard, or expiry).
 """
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import html
+import json
+import logging
 import os
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -16,6 +25,7 @@ import httpx
 from ..gateway import Kavach
 
 API = "https://api.telegram.org/bot{token}/{method}"
+log = logging.getLogger("kavach.telegram")
 
 
 def format_approval(approval: dict[str, Any]) -> str:
@@ -31,62 +41,142 @@ def format_approval(approval: dict[str, Any]) -> str:
 
 
 class TelegramApprover:
-    def __init__(self, kavach: Kavach, token: str, chat_id: str) -> None:
-        self.k, self.token, self.chat_id = kavach, token, str(chat_id)
+    def __init__(self, kavach: Kavach, token: str, chat_id: str | None = None, state_path: Path | None = None,
+                 transport: httpx.AsyncBaseTransport | None = None) -> None:
+        self.k, self.token = kavach, token
+        self.state_path = state_path
+        self.chat_id = str(chat_id) if chat_id else self._load_chat()
+        self.transport = transport
+        self.bot_username: str | None = None
+        self.last_error: str | None = None
+        self.running = False
         self._messages: dict[str, int] = {}
         self._offset = 0
 
     @classmethod
-    def from_env(cls, kavach: Kavach) -> "TelegramApprover | None":
-        token, chat = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
-        return cls(kavach, token, chat) if token and chat else None
+    def from_env(cls, kavach: Kavach, state_dir: Path | None = None) -> "TelegramApprover | None":
+        token = os.getenv("TELEGRAM_BOT_TOKEN")
+        if not token:
+            return None
+        return cls(kavach, token, os.getenv("TELEGRAM_CHAT_ID") or None,
+                   (state_dir / "telegram.json") if state_dir else None)
+
+    # -- pairing --------------------------------------------------------------------------------------------------
+    @property
+    def pairing_code(self) -> str:
+        """Six digits derived from Kavach's secret and the bot token: stable across restarts, unguessable without both."""
+        mac = hmac.new(self.k.secret, b"telegram-pairing:" + self.token.encode(), hashlib.sha256).digest()
+        return f"{int.from_bytes(mac[:4], 'big') % 1_000_000:06d}"
+
+    def _load_chat(self) -> str | None:
+        try:
+            return str(json.loads(self.state_path.read_text(encoding="utf-8"))["chat_id"]) if self.state_path else None
+        except (OSError, ValueError, KeyError):
+            return None
+
+    def _save_chat(self) -> None:
+        if self.state_path:
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            self.state_path.write_text(json.dumps({"chat_id": self.chat_id}), encoding="utf-8")
+
+    def status(self) -> dict[str, Any]:
+        return {"enabled": True, "running": self.running, "paired": bool(self.chat_id), "bot": self.bot_username,
+                "pairing_code": None if self.chat_id else self.pairing_code, "last_error": self.last_error}
+
+    # -- Bot API --------------------------------------------------------------------------------------------------
+    def _redact(self, text: str) -> str:
+        return text.replace(self.token, "[token]")
 
     async def _call(self, client: httpx.AsyncClient, method: str, **payload: Any) -> dict[str, Any]:
-        r = await client.post(API.format(token=self.token, method=method), json=payload, timeout=35)
-        return r.json()
+        try:
+            r = await client.post(API.format(token=self.token, method=method), json=payload, timeout=35)
+            res = r.json()
+        except (httpx.HTTPError, ValueError) as e:
+            self.last_error = self._redact(f"{method}: {type(e).__name__}: {e}")[:200]
+            return {}
+        if not res.get("ok"):
+            self.last_error = self._redact(f"{method}: {res.get('description', 'error')}")[:200]
+        return res
 
     async def run(self) -> None:
         queue = self.k.events.subscribe()
-        async with httpx.AsyncClient() as client:
-            await asyncio.gather(self._send_loop(client, queue), self._poll_loop(client))
+        async with httpx.AsyncClient(transport=self.transport) as client:
+            me = await self._call(client, "getMe")
+            if not me.get("ok"):
+                log.warning("Telegram approvals disabled: %s", self.last_error)
+                return
+            self.bot_username = me["result"].get("username")
+            self.running = True
+            self.last_error = None
+            if self.chat_id:
+                log.warning("Telegram approvals on: @%s", self.bot_username)
+            else:
+                log.warning("Telegram: send '/start %s' to @%s to pair your phone.", self.pairing_code, self.bot_username)
+            try:
+                await asyncio.gather(self._send_loop(client, queue), self._poll_loop(client))
+            finally:
+                self.running = False
 
     async def _send_loop(self, client: httpx.AsyncClient, queue: asyncio.Queue) -> None:
         while True:
             event = await queue.get()
             approval = (event.get("data") or {}).get("approval")
-            if not approval:
+            if not approval or not self.chat_id:
                 continue
-            try:
-                if event["type"] == "approval_requested":
-                    res = await self._call(client, "sendMessage", chat_id=self.chat_id, text=format_approval(approval),
-                                           parse_mode="HTML", reply_markup={"inline_keyboard": [[
-                                               {"text": "✅ Approve", "callback_data": f"{approval['id']}:1"},
-                                               {"text": "❌ Deny", "callback_data": f"{approval['id']}:0"}]]})
-                    if res.get("ok"):
-                        self._messages[approval["id"]] = res["result"]["message_id"]
-                elif event["type"] == "approval_resolved" and approval["id"] in self._messages:
-                    status = {"approved": "✅ Approved", "denied": "❌ Denied", "expired": "⌛ Expired"}.get(approval["status"], approval["status"])
-                    await self._call(client, "editMessageText", chat_id=self.chat_id,
-                                     message_id=self._messages.pop(approval["id"]), parse_mode="HTML",
-                                     text=format_approval(approval) + f"\n\n<b>{status}</b> via {approval['resolved_by']}")
-            except httpx.HTTPError:
-                continue
+            if event["type"] == "approval_requested":
+                res = await self._call(client, "sendMessage", chat_id=self.chat_id, text=format_approval(approval),
+                                       parse_mode="HTML", reply_markup={"inline_keyboard": [[
+                                           {"text": "✅ Approve", "callback_data": f"{approval['id']}:1"},
+                                           {"text": "❌ Deny", "callback_data": f"{approval['id']}:0"}]]})
+                if res.get("ok"):
+                    self._messages[approval["id"]] = res["result"]["message_id"]
+            elif event["type"] == "approval_resolved" and approval["id"] in self._messages:
+                status = {"approved": "✅ Approved", "denied": "❌ Denied", "expired": "⌛ Expired"}.get(
+                    approval["status"], approval["status"])
+                by = f" via {approval['resolved_by']}" if approval.get("resolved_by") else ""
+                await self._call(client, "editMessageText", chat_id=self.chat_id,
+                                 message_id=self._messages.pop(approval["id"]), parse_mode="HTML",
+                                 text=format_approval(approval) + f"\n\n<b>{status}</b>{by}")
 
     async def _poll_loop(self, client: httpx.AsyncClient) -> None:
         while True:
-            try:
-                res = await self._call(client, "getUpdates", offset=self._offset, timeout=25,
-                                       allowed_updates=["callback_query"])
-            except httpx.HTTPError:
+            res = await self._call(client, "getUpdates", offset=self._offset, timeout=25,
+                                   allowed_updates=["message", "callback_query"])
+            if not res.get("ok"):
                 await asyncio.sleep(3)
                 continue
             for update in res.get("result", []):
                 self._offset = update["update_id"] + 1
-                cq = update.get("callback_query")
-                if not cq or str(cq.get("message", {}).get("chat", {}).get("id")) != self.chat_id:
-                    continue
-                approval_id, _, choice = (cq.get("data") or "").partition(":")
-                if approval_id in self.k.approvals.items:
-                    self.k.approvals.resolve(approval_id, choice == "1", via="telegram")
-                await self._call(client, "answerCallbackQuery", callback_query_id=cq["id"],
-                                 text="Approved" if choice == "1" else "Denied")
+                if "message" in update:
+                    await self._on_message(client, update["message"])
+                elif "callback_query" in update:
+                    await self._on_callback(client, update["callback_query"])
+
+    async def _on_message(self, client: httpx.AsyncClient, msg: dict[str, Any]) -> None:
+        chat = str(msg.get("chat", {}).get("id", ""))
+        text = (msg.get("text") or "").strip()
+        if not text.startswith("/start") or not chat:
+            return
+        if self.chat_id:
+            reply = ("Already paired. Approvals will arrive here." if chat == self.chat_id
+                     else "This Kavach is paired with another chat.")
+        elif text.partition(" ")[2].strip() == self.pairing_code:
+            self.chat_id = chat
+            self._save_chat()
+            reply = "✅ Paired. Kavach will send its approval requests to this chat."
+        else:
+            reply = "Send /start followed by the 6-digit pairing code shown by your Kavach server."
+        await self._call(client, "sendMessage", chat_id=chat, text=reply)
+
+    async def _on_callback(self, client: httpx.AsyncClient, cq: dict[str, Any]) -> None:
+        chat = str(cq.get("message", {}).get("chat", {}).get("id", ""))
+        approval_id, _, choice = (cq.get("data") or "").partition(":")
+        approval = self.k.approvals.items.get(approval_id)
+        if not self.chat_id or chat != self.chat_id or approval is None:
+            text = "Not allowed from this chat." if approval is not None else "Unknown request."
+        elif approval["status"] != "pending":
+            text = f"Already {approval['status']}."
+        else:
+            self.k.approvals.resolve(approval_id, choice == "1", via="telegram")
+            text = "Approved" if choice == "1" else "Denied"
+        await self._call(client, "answerCallbackQuery", callback_query_id=cq["id"], text=text)

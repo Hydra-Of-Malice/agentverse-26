@@ -1,0 +1,16 @@
+# Render blueprint for the public Kavach demo: one Docker web service (API + dashboard + demo site).
+# Public mode: scripted agent only, no model calls, no phone approvals, read-only policy. No API keys are needed.
+services:
+  - type: web
+    name: kavach
+    runtime: docker
+    plan: free
+    dockerfilePath: ./project/Dockerfile
+    dockerContext: ./project
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: KAVACH_PUBLIC
+        value: "1"
+      - key: KAVACH_SECRET
+        generateValue: true
