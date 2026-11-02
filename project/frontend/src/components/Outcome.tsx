@@ -15,11 +15,11 @@ export function OutcomeBanner({ run, view, guarded, size = "lg" }: { run: Run | 
   if (!done) {
     if (pending)
       return (
-        <div className="flex animate-fade-in flex-wrap items-center justify-between gap-2 rounded-xl border border-approve/50 bg-approve/10 px-4 py-3">
-          <div className="flex items-center gap-2 font-semibold text-approve">
-            <ShieldQuestion className="h-5 w-5" /> Paused · waiting for your approval
+        <div className="flex animate-fade-in flex-wrap items-center justify-between gap-2 rounded-xl border border-saffron/50 bg-saffron/10 px-4 py-3">
+          <div className="flex items-center gap-2 font-medium text-ink">
+            <ShieldQuestion className="h-5 w-5 text-saffron" /> Paused · waiting for your approval
           </div>
-          <button className="btn rounded-md bg-saffron px-3 py-1.5 text-sm font-semibold text-navy hover:bg-saffron/90" onClick={() => openDock(pending.id)}>
+          <button className="btn-accent px-3 py-1.5" onClick={() => openDock(pending.id)}>
             Review
           </button>
         </div>
@@ -38,21 +38,31 @@ export function OutcomeBanner({ run, view, guarded, size = "lg" }: { run: Run | 
 
   const h = outcomeHeadline({ ...r, counts: view?.counts ?? r.counts });
   const Icon = h.tone === "danger" ? ShieldOff : h.tone === "safe" ? ShieldCheck : TriangleAlert;
+  // harm is the loudest neutral (striped, like the landing page's unguarded agent); saffron means Kavach stepped in
   return (
     <div
       className={cx(
-        "animate-pop-in rounded-xl px-4 py-3.5 text-white shadow-lift",
-        h.tone === "danger" && "bg-gradient-to-br from-[#c81e1e] to-[#8f1111]",
-        h.tone === "safe" && "bg-gradient-to-br from-[#16803c] to-[#0d5a29]",
-        h.tone === "warn" && "bg-gradient-to-br from-[#c26a00] to-[#8a4b00]",
-        h.tone === "neutral" && "bg-gradient-to-br from-slate-600 to-slate-800",
+        "relative animate-pop-in overflow-hidden rounded-xl border px-4 py-3.5",
+        h.tone === "danger" && "border-harm/40 bg-harm/[0.06]",
+        h.tone === "safe" && "border-safe/45 bg-safe/[0.09]",
+        h.tone === "warn" && "border-approve/45 bg-approve/[0.08]",
+        h.tone === "neutral" && "border-line bg-surface-2",
       )}
     >
-      <div className="flex items-start gap-3">
-        <Icon className={cx("mt-0.5 shrink-0", size === "lg" ? "h-7 w-7" : "h-5 w-5")} />
+      {h.tone === "danger" && <div className="stripes pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />}
+      <div className="relative flex items-start gap-3">
+        <span
+          className={cx(
+            "flex shrink-0 items-center justify-center rounded-lg",
+            size === "lg" ? "h-9 w-9" : "h-7 w-7",
+            h.tone === "danger" ? "bg-harm text-bg" : h.tone === "safe" ? "bg-safe text-bg" : h.tone === "warn" ? "bg-approve/20 text-approve" : "bg-surface text-muted",
+          )}
+        >
+          <Icon className={size === "lg" ? "h-5 w-5" : "h-4 w-4"} />
+        </span>
         <div className="min-w-0">
-          <div className={cx("font-semibold leading-tight tracking-tight", size === "lg" ? "text-lg sm:text-xl" : "text-base")}>{h.title}</div>
-          {h.detail && <div className="mt-1 text-[13px] leading-snug text-white/80">{h.detail}</div>}
+          <div className={cx("font-medium leading-snug text-ink", size === "lg" ? "text-[16px] sm:text-[17px]" : "text-[14.5px]")}>{h.title}</div>
+          {h.detail && <div className="mt-1 text-[13px] leading-snug text-muted">{h.detail}</div>}
         </div>
       </div>
     </div>

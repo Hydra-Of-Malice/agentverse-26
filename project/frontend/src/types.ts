@@ -151,6 +151,7 @@ export interface RunCompletedData { run: Run }
 export interface Health {
   ok: true;
   version: string;
+  public?: boolean; // hosted public demo: scripted agent only, read-only policy
   llm: { enabled: boolean; model: string | null; provider?: "azure" | "openai" | null; agent_model?: string | null; last_error?: string | null };
 }
 

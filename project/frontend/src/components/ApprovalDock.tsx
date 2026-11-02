@@ -11,9 +11,9 @@ function Pill({ a, count, onOpen }: { a: Approval; count: number; onOpen: () => 
     <button
       type="button"
       onClick={onOpen}
-      className="fixed inset-x-3 bottom-3 z-40 flex animate-pop-in items-center gap-3 rounded-2xl border border-approve/50 bg-surface px-4 py-3 text-left shadow-glow sm:inset-x-auto sm:bottom-6 sm:right-6 sm:max-w-sm"
+      className="fixed inset-x-3 bottom-3 z-40 flex animate-pop-in items-center gap-3 rounded-2xl border border-saffron/50 bg-surface px-4 py-3 text-left shadow-glow sm:inset-x-auto sm:bottom-6 sm:right-6 sm:max-w-sm"
     >
-      <span className="animate-ring-pulse flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-saffron text-navy">
+      <span className="animate-ring-pulse flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-saffron text-[#0b0b0d]">
         <BellRing className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
@@ -56,7 +56,7 @@ export function ApprovalDock() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Approval needed">
-      <div className="absolute inset-0 animate-fade-in bg-navy/60 backdrop-blur-[3px]" onClick={closeDock} />
+      <div className="absolute inset-0 animate-fade-in bg-black/70 backdrop-blur-[3px]" onClick={closeDock} />
       <div className="relative flex h-[100dvh] w-full animate-sheet-up flex-col sm:h-auto sm:max-h-[92vh] sm:max-w-[680px] sm:animate-pop-in">
         <div className="flex shrink-0 items-center justify-between px-3 pb-2 pt-3 text-xs text-slate-200 sm:px-1">
           <span className="font-medium">

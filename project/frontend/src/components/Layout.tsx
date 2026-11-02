@@ -1,151 +1,198 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
+  ArrowUpRight,
   BarChart3,
   BellRing,
-  Cpu,
   FileCode2,
   FlaskConical,
+  Github,
   KeyRound,
+  LayoutGrid,
   ListTree,
   Menu,
   Moon,
+  Play,
   Plug,
   ScrollText,
   Sun,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { ShieldMark, Wordmark } from "./Logo";
 import { useApp } from "../store";
 import { useTheme } from "../lib/theme";
 import { cx } from "../lib/format";
+import { DEMO_SCENARIO, REPO_URL, SITE_URL } from "../lib/links";
 import { ApprovalDock } from "./ApprovalDock";
 import { Toasts } from "./Toasts";
 import { ErrorBoundary } from "./ErrorBoundary";
 
-const NAV = [
-  { to: "/", label: "Attack Lab", icon: FlaskConical, end: true },
-  { to: "/approvals", label: "Approvals", icon: BellRing, badge: true },
-  { to: "/runs", label: "Runs", icon: ListTree },
-  { to: "/audit", label: "Flight recorder", icon: ScrollText },
-  { to: "/evals", label: "Evals", icon: BarChart3 },
-  { to: "/policy", label: "Policy", icon: FileCode2 },
-  { to: "/vault", label: "Vault", icon: KeyRound },
-  { to: "/integrate", label: "Integrate", icon: Plug },
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  end?: boolean;
+  badge?: boolean;
+}
+
+const NAV: { group: string | null; items: NavItem[] }[] = [
+  { group: null, items: [{ to: "/", label: "Overview", icon: LayoutGrid, end: true }] },
+  {
+    group: "Agent",
+    items: [
+      { to: "/lab", label: "Attack Lab", icon: FlaskConical },
+      { to: "/runs", label: "Runs", icon: ListTree },
+      { to: "/approvals", label: "Approvals", icon: BellRing, badge: true },
+    ],
+  },
+  {
+    group: "Protection",
+    items: [
+      { to: "/audit", label: "Flight recorder", icon: ScrollText },
+      { to: "/vault", label: "Vault", icon: KeyRound },
+      { to: "/policy", label: "Policy", icon: FileCode2 },
+    ],
+  },
+  {
+    group: "Insights",
+    items: [
+      { to: "/evals", label: "Evals", icon: BarChart3 },
+      { to: "/integrate", label: "Integrate", icon: Plug },
+    ],
+  },
 ];
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { pending, mode } = useApp();
-  return (
-    <div className="jaali flex h-full flex-col bg-navy text-slate-300">
-      <div className="px-5 pb-5 pt-5">
-        <Wordmark />
-      </div>
-      <nav className="flex-1 space-y-0.5 px-3" aria-label="Main">
-        {NAV.map((n) => (
-          <NavLink
-            key={n.to}
-            to={n.to}
-            end={n.end}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              cx(
-                "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                isActive ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-slate-100",
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                {isActive && <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r bg-saffron" />}
-                <n.icon className={cx("h-[18px] w-[18px]", isActive ? "text-saffron" : "text-slate-500 group-hover:text-slate-300")} />
-                <span className="flex-1">{n.label}</span>
-                {n.badge && pending.length > 0 && (
-                  <span className="animate-ring-pulse rounded-full bg-saffron px-1.5 py-0.5 text-[11px] font-bold leading-none text-navy">{pending.length}</span>
-                )}
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
-      <div className="space-y-2 px-5 pb-5 pt-4 text-[11px] leading-relaxed text-slate-500">
-        <div className="h-px bg-gradient-to-r from-saffron/40 via-white/10 to-transparent" />
-        <p>Every tool call your agent makes passes through Kavach first: read-back, egress gate, spend quarantine, flight recorder.</p>
-        {mode === "mock" && <p className="text-saffron/80">Showing simulated data.</p>}
-      </div>
-    </div>
-  );
+const TITLES: [string, string][] = [
+  ["/lab", "Attack Lab"],
+  ["/runs", "Runs"],
+  ["/approvals", "Approvals"],
+  ["/audit", "Flight recorder"],
+  ["/vault", "Vault"],
+  ["/policy", "Policy"],
+  ["/evals", "Evals"],
+  ["/integrate", "Integrate"],
+];
+
+function pageTitle(path: string): string {
+  return TITLES.find(([p]) => path === p || path.startsWith(`${p}/`))?.[1] ?? (path === "/" ? "Overview" : "Not found");
 }
 
-function BackendPill() {
-  const { mode, reason, health, backendUp, stream, liveAvailable } = useApp();
-  let dot = "bg-allow";
-  let text: ReactNode = `Live${health?.version ? ` · v${health.version}` : ""}`;
-  let title = "Connected to the Kavach server";
-  if (mode === "mock") {
-    dot = "bg-saffron";
-    text = reason === "auto" ? "Backend offline · mock data" : "Mock data";
-    title = reason === "auto" ? "GET /api/health failed, so the dashboard is running on simulated data." : "Mock mode (?mock=1 or VITE_MOCK=1).";
-  } else if (!backendUp) {
-    dot = "bg-block";
-    text = "Backend unreachable";
-    title = "GET /api/health is failing";
-  } else if (stream !== "open") {
-    dot = "bg-saffron animate-pulse";
-    text = stream === "connecting" ? "Connecting…" : "Reconnecting…";
-    title = "Event stream (SSE) is reconnecting";
-  }
+function StatusDot({ tone }: { tone: "live" | "warn" | "down" }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="chip border-line bg-surface px-2 py-1 text-xs text-ink" title={title}>
-        <span className={cx("h-2 w-2 rounded-full", dot)} />
-        <span className="hidden sm:inline">{text}</span>
-        <span className="sm:hidden">{mode === "mock" ? "Mock" : backendUp ? "Live" : "Down"}</span>
-      </span>
-      {mode === "mock" && liveAvailable && (
-        <a href="/?mock=0" className="chip border-allow/40 bg-allow/10 px-2 py-1 text-xs text-allow hover:bg-allow/20">
-          Backend is up · switch to live
-        </a>
-      )}
-    </div>
-  );
-}
-
-function LlmPill() {
-  const { health } = useApp();
-  const on = !!health?.llm?.enabled;
-  return (
-    <span
-      className={cx("chip hidden px-2 py-1 text-xs sm:inline-flex", on ? "border-brand/30 bg-brand-soft text-brand" : "border-line bg-surface text-muted")}
-      title={
-        on
-          ? `Model judge ${health?.llm?.model ?? ""} and live agent ${health?.llm?.agent_model ?? ""} via ${health?.llm?.provider === "azure" ? "Azure OpenAI" : "OpenAI"}`
-          : health?.llm?.last_error ?? "No OpenAI key: deterministic offline mode"
-      }
-    >
-      <Cpu className="h-3.5 w-3.5" />
-      LLM: {on ? `on${health?.llm?.model ? ` · ${health.llm.model}` : ""}${health?.llm?.provider === "azure" ? " (Azure)" : ""}` : "off"}
+    <span className="relative flex h-2 w-2 shrink-0">
+      {tone === "live" && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-saffron opacity-50" />}
+      <span className={cx("relative inline-flex h-2 w-2 rounded-full", tone === "live" ? "bg-saffron" : tone === "warn" ? "bg-faint" : "bg-harm")} />
     </span>
   );
 }
 
-function ApprovalsBadge() {
+function useConnection() {
+  const { mode, reason, health, backendUp, stream } = useApp();
+  if (mode === "mock")
+    return { tone: "warn" as const, label: reason === "auto" ? "Server offline" : "Simulated data", detail: "Running on in-browser mock data" };
+  if (!backendUp) return { tone: "down" as const, label: "Server unreachable", detail: "GET /api/health is failing" };
+  if (stream !== "open") return { tone: "warn" as const, label: stream === "connecting" ? "Connecting…" : "Reconnecting…", detail: "Live event stream" };
+  return { tone: "live" as const, label: "Connected", detail: `Kavach v${health?.version ?? "0.1"}${health?.public ? " · public demo" : ""}` };
+}
+
+function AgentCard() {
+  const { health } = useApp();
+  const model = health?.llm?.enabled ? health.llm.agent_model ?? health.llm.model : null;
+  return (
+    <div className="flex items-center gap-2.5 rounded-lg border border-line bg-surface px-2.5 py-2">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-2 font-mono text-[11px] font-semibold text-muted">TD</span>
+      <div className="min-w-0 flex-1 leading-tight">
+        <div className="truncate text-[13px] font-medium">TravelDost</div>
+        <div className="truncate text-[11.5px] text-faint">{model ? `${model} · guarded` : "Booking agent · guarded"}</div>
+      </div>
+      <ShieldMark className="h-4 w-4 shrink-0 opacity-90" />
+    </div>
+  );
+}
+
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { pending } = useApp();
+  const conn = useConnection();
+  return (
+    <div className="flex h-full flex-col border-r border-line bg-bg">
+      <div className="flex h-14 shrink-0 items-center px-4">
+        <Link to="/" onClick={onNavigate} aria-label="Kavach overview">
+          <Wordmark />
+        </Link>
+      </div>
+      <div className="px-3 pb-2 pt-1">
+        <AgentCard />
+      </div>
+      <nav className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-3 py-3" aria-label="Main">
+        {NAV.map((g) => (
+          <div key={g.group ?? "top"}>
+            {g.group && <div className="px-2.5 pb-1.5 text-[11.5px] font-medium text-faint">{g.group}</div>}
+            <div className="space-y-px">
+              {g.items.map((n) => (
+                <NavLink
+                  key={n.to}
+                  to={n.to}
+                  end={n.end}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    cx(
+                      "group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors",
+                      isActive ? "bg-surface-2 font-medium text-ink" : "text-muted hover:bg-surface-2/60 hover:text-ink",
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && <span className="absolute -left-3 top-1.5 h-5 w-[2px] rounded-r bg-saffron" />}
+                      <n.icon className={cx("h-4 w-4 shrink-0", isActive ? "text-ink" : "text-faint group-hover:text-muted")} strokeWidth={1.75} />
+                      <span className="flex-1 truncate">{n.label}</span>
+                      {n.badge && pending.length > 0 && (
+                        <span className="tabular min-w-[20px] rounded-full bg-saffron px-1.5 py-px text-center text-[11px] font-semibold text-[#0b0b0d]">{pending.length}</span>
+                      )}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+      <div className="shrink-0 space-y-3 border-t border-line p-3">
+        <div className="flex items-center gap-2.5 px-1.5" title={conn.detail}>
+          <StatusDot tone={conn.tone} />
+          <div className="min-w-0 leading-tight">
+            <div className="text-[12.5px] font-medium">{conn.label}</div>
+            <div className="truncate text-[11.5px] text-faint">{conn.detail}</div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <a href={SITE_URL} target="_blank" rel="noreferrer" className="btn-ghost h-8 justify-start gap-1.5 px-2 text-[12.5px] text-muted">
+            <ArrowUpRight className="h-3.5 w-3.5" /> Website
+          </a>
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="btn-ghost h-8 justify-start gap-1.5 px-2 text-[12.5px] text-muted">
+            <Github className="h-3.5 w-3.5" /> GitHub
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ApprovalsButton() {
   const { pending, openDock } = useApp();
   const n = pending.length;
+  if (!n) return null;
   return (
     <button
       type="button"
-      onClick={() => (n ? openDock(pending[0].id) : undefined)}
-      className={cx(
-        "relative inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors",
-        n ? "animate-ring-pulse border-approve/50 bg-approve/15 text-approve" : "border-line bg-surface text-muted",
-      )}
-      title={n ? `${n} approval${n > 1 ? "s" : ""} waiting` : "No approvals waiting"}
-      aria-label={`${n} pending approvals`}
+      onClick={() => openDock(pending[0].id)}
+      className="animate-ring-pulse inline-flex h-8 items-center gap-1.5 rounded-lg border border-saffron/50 bg-saffron/10 px-2.5 text-[12.5px] font-medium text-saffron"
+      title={`${n} approval${n > 1 ? "s" : ""} waiting`}
     >
       <BellRing className="h-3.5 w-3.5" />
       <span className="tabular">{n}</span>
-      <span className="hidden md:inline">{n === 1 ? "approval waiting" : "approvals waiting"}</span>
+      <span className="hidden md:inline">waiting for you</span>
     </button>
   );
 }
@@ -153,9 +200,26 @@ function ApprovalsBadge() {
 function ThemeToggle() {
   const [theme, toggle] = useTheme();
   return (
-    <button type="button" onClick={toggle} className="rounded-lg border border-line bg-surface p-1.5 text-muted hover:text-ink" aria-label="Toggle dark mode" title="Toggle light / dark">
+    <button type="button" onClick={toggle} className="btn-ghost h-8 w-8 p-0 text-muted" aria-label="Toggle light and dark" title="Toggle light / dark">
       {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </button>
+  );
+}
+
+function MockBanner() {
+  const { mode, reason, liveAvailable } = useApp();
+  if (mode !== "mock") return null;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-surface-2/70 px-4 py-2 text-center text-[12.5px] text-muted">
+      <span>
+        {reason === "auto" ? "The Kavach server can't be reached, so this is simulated data running in your browser." : "Showing simulated data (mock mode)."}
+      </span>
+      {liveAvailable && (
+        <a href="?mock=0" className="font-medium text-saffron hover:underline">
+          Server is back · switch to live
+        </a>
+      )}
+    </div>
   );
 }
 
@@ -163,57 +227,69 @@ export function Layout() {
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   const { ready } = useApp();
+  const title = pageTitle(loc.pathname);
 
   useEffect(() => setOpen(false), [loc.pathname]);
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [loc.pathname]);
+  useEffect(() => {
+    document.title = `${title} · Kavach`;
+  }, [title]);
 
   return (
-    <div className="min-h-screen">
-      {/* desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] lg:block">
+    <div className="min-h-screen bg-bg">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[256px] lg:block">
         <Sidebar />
       </aside>
 
-      {/* mobile drawer */}
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/50 animate-fade-in" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-[264px] animate-drawer-left shadow-lift">
+          <div className="absolute inset-0 animate-fade-in bg-black/60 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-[280px] animate-drawer-left shadow-lift">
             <Sidebar onNavigate={() => setOpen(false)} />
-            <button className="absolute right-3 top-5 rounded-md p-1 text-slate-400 hover:text-white" onClick={() => setOpen(false)} aria-label="Close menu">
-              <X className="h-5 w-5" />
+            <button className="absolute right-3 top-3.5 rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-ink" onClick={() => setOpen(false)} aria-label="Close menu">
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
       )}
 
-      <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-20 border-b border-line bg-bg/85 backdrop-blur supports-[backdrop-filter]:bg-bg/70">
-          <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
-            <button className="-ml-1 rounded-md p-1.5 text-muted hover:text-ink lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
-              <Menu className="h-5 w-5" />
+      <div className="lg:pl-[256px]">
+        <header className="sticky top-0 z-20 border-b border-line bg-bg/80 backdrop-blur-md">
+          <div className="flex h-14 items-center gap-2 px-3 sm:px-6">
+            <button className="btn-ghost -ml-1 h-8 w-8 p-0 text-muted lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+              <Menu className="h-[18px] w-[18px]" />
             </button>
-            <NavLink to="/" className="flex items-center gap-1.5 lg:hidden" aria-label="Kavach home">
-              <ShieldMark className="h-7 w-7" />
-              <span className="text-[17px] font-bold tracking-tight">Kavach</span>
-            </NavLink>
+            <Link to="/" className="lg:hidden" aria-label="Kavach overview">
+              <ShieldMark className="h-6 w-6" />
+            </Link>
+            <nav className="flex min-w-0 items-center gap-2 text-[13.5px]" aria-label="Breadcrumb">
+              <span className="hidden text-faint sm:inline">Kavach</span>
+              <span className="hidden text-line sm:inline">/</span>
+              <span className="truncate font-medium">{title}</span>
+            </nav>
             <div className="flex-1" />
-            <BackendPill />
-            <LlmPill />
-            <ApprovalsBadge />
+            <ApprovalsButton />
+            {loc.pathname !== "/" && !loc.pathname.startsWith("/lab") && (
+              <Link to={`/lab?run=${DEMO_SCENARIO}`} className="btn-primary h-8 gap-1.5 px-3 text-[12.5px]">
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span className="hidden sm:inline">Run the demo</span>
+                <span className="sm:hidden">Demo</span>
+              </Link>
+            )}
             <ThemeToggle />
           </div>
         </header>
-        <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-5 sm:px-6 sm:pt-7">
+        <MockBanner />
+        <main className="mx-auto max-w-[1360px] px-4 pb-24 pt-6 sm:px-6 sm:pt-8 lg:px-8">
           {ready ? (
             <ErrorBoundary resetKey={loc.pathname}>
               <Outlet />
             </ErrorBoundary>
           ) : (
             <div className="flex h-[60vh] items-center justify-center text-sm text-muted">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <span className="h-2 w-2 animate-ping rounded-full bg-saffron" />
                 Connecting to Kavach…
               </div>

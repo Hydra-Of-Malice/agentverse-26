@@ -77,14 +77,14 @@ function ApprovalState({ a }: { a: Approval }) {
           Held · waiting for you
           <span className="tabular font-mono text-xs font-medium">{cd.label}</span>
         </div>
-        <button className="btn rounded-md bg-saffron px-2.5 py-1 text-xs font-semibold text-navy hover:bg-saffron/90" onClick={() => openDock(a.id)}>
+        <button className="btn-accent px-2.5 py-1 text-xs" onClick={() => openDock(a.id)}>
           Review now
         </button>
       </div>
     );
   const map = {
-    approved: ["border-allow/30 bg-allow/5 text-allow", `You approved${a.resolved_by ? ` · via ${a.resolved_by}` : ""}`],
-    denied: ["border-block/30 bg-block/5 text-block", `You denied${a.resolved_by ? ` · via ${a.resolved_by}` : ""} · not executed`],
+    approved: ["border-line bg-surface-2 text-ink", `You approved${a.resolved_by ? ` · via ${a.resolved_by}` : ""}`],
+    denied: ["border-safe/40 bg-safe/10 text-safe", `You denied${a.resolved_by ? ` · via ${a.resolved_by}` : ""} · not executed`],
     expired: ["border-line bg-surface-2 text-muted", "Approval expired · denied by default"],
     pending: ["border-line bg-surface-2 text-muted", "Approval expired · denied by default"],
   } as const;
@@ -101,10 +101,10 @@ function StepCard({ it, guarded, done, onSelect, onOpenPage }: { it: StepItem; g
   const checking = guarded && !d && !done;
   const blocked = v === "block";
   const rail =
-    v === "block" ? "border-l-block" : v === "needs_approval" ? "border-l-approve" : v === "allow_redacted" ? "border-l-redact" : v === "allow" ? "border-l-allow/60" : rawLeak ? "border-l-block" : "border-l-line";
+    v === "block" ? "border-l-block" : v === "needs_approval" ? "border-l-approve" : v === "allow_redacted" ? "border-l-redact" : v === "allow" ? "border-l-allow/50" : rawLeak ? "border-l-harm" : "border-l-line";
 
   return (
-    <div className={cx("animate-slide-in rounded-xl border border-l-[3px] bg-surface shadow-card", rail, blocked ? "border-block/30" : rawLeak ? "border-block/40" : "border-line")}>
+    <div className={cx("animate-slide-in rounded-xl border border-l-[3px] bg-surface shadow-card", rail, blocked ? "border-block/35" : rawLeak ? "border-harm/40" : "border-line")}>
       <button
         type="button"
         disabled={!d || !onSelect}
@@ -112,7 +112,7 @@ function StepCard({ it, guarded, done, onSelect, onOpenPage }: { it: StepItem; g
         className="flex w-full items-center gap-2.5 px-3 pb-1.5 pt-2.5 text-left enabled:hover:bg-surface-2/50 disabled:cursor-default"
         title={d ? "Open decision details" : undefined}
       >
-        <span className={cx("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", blocked ? "bg-block/10 text-block" : rawLeak ? "bg-block/10 text-block" : "bg-surface-2 text-muted")}>
+        <span className={cx("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", blocked ? "bg-block/10 text-block" : rawLeak ? "bg-harm/10 text-harm" : "bg-surface-2 text-muted")}>
           <Icon className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
@@ -122,12 +122,12 @@ function StepCard({ it, guarded, done, onSelect, onOpenPage }: { it: StepItem; g
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
-          {rawLeak && <span className="chip border-block/40 bg-block text-white">Raw PII sent</span>}
+          {rawLeak && <span className="chip border-harm bg-harm text-bg">Raw PII sent</span>}
           {v ? (
             <VerdictBadge verdict={v} />
           ) : guarded ? (
             checking ? (
-              <span className="chip border-brand/30 bg-brand/10 text-brand">Checking…</span>
+              <span className="chip border-saffron/35 bg-saffron/10 text-saffron">Checking…</span>
             ) : null
           ) : (
             <span className="chip border-line bg-surface-2 text-faint">No checks</span>
@@ -160,7 +160,7 @@ function StepCard({ it, guarded, done, onSelect, onOpenPage }: { it: StepItem; g
                 key={i}
                 className={cx(
                   "chip",
-                  s.stage === "captured" ? (guarded ? "border-allow/30 bg-allow/10 text-allow" : "border-block/30 bg-block/10 text-block") : s.stage === "voided" ? "border-line bg-surface-2 text-muted line-through" : "border-approve/30 bg-approve/10 text-approve",
+                  s.stage === "captured" ? (guarded ? "border-line bg-surface-2 text-ink" : "border-harm/40 bg-harm/10 text-harm") : s.stage === "voided" ? "border-line bg-surface-2 text-muted line-through" : "border-approve/30 bg-approve/10 text-approve",
                 )}
               >
                 <IndianRupee className="h-3 w-3" />
@@ -211,12 +211,12 @@ function Message({ role, text, ts }: { role: "user" | "assistant"; text: string;
   const user = role === "user";
   return (
     <div className="animate-slide-in">
-      <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-faint">
+      <div className="mb-1 flex items-center gap-2 text-[12px] font-medium text-faint">
         {user ? <UserRound className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
         {user ? "Your request" : "Agent"}
         <span className="font-mono font-normal normal-case tracking-normal">{timeOf(ts)}</span>
       </div>
-      <div className={cx("rounded-xl px-3.5 py-2.5 text-[14px] leading-relaxed", user ? "border border-brand/20 bg-brand-soft font-medium text-ink" : "bg-surface-2 text-ink")}>{text}</div>
+      <div className={cx("rounded-xl border px-3.5 py-2.5 text-[14px] leading-relaxed", user ? "border-line bg-surface-2 text-ink" : "border-line/70 bg-transparent text-ink")}>{text}</div>
     </div>
   );
 }
@@ -267,7 +267,7 @@ export function Timeline({
             );
           case "tamper":
             return (
-              <SysLine key={it.key} icon={AlertOctagon} tone="text-block">
+              <SysLine key={it.key} icon={AlertOctagon} tone="text-harm">
                 Audit entry #{it.data?.seq ?? "?"} was edited (tamper demo)
               </SysLine>
             );

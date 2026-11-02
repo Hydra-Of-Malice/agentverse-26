@@ -1,8 +1,10 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { AppProvider } from "./store";
 import { Layout } from "./components/Layout";
-import AttackLab from "./pages/AttackLab";
+import Overview from "./pages/Overview";
+
+const AttackLab = lazy(() => import("./pages/AttackLab"));
 
 const Approvals = lazy(() => import("./pages/Approvals"));
 const Runs = lazy(() => import("./pages/Runs"));
@@ -17,9 +19,9 @@ function NotFound() {
   return (
     <div className="py-24 text-center">
       <div className="font-mono text-sm text-faint">404</div>
-      <h1 className="mt-2 text-2xl font-semibold">Nothing here</h1>
-      <Link to="/" className="mt-4 inline-block text-brand hover:underline">
-        Back to the Attack Lab
+      <h1 className="mt-2 font-display text-3xl tracking-[-0.02em]">Nothing here</h1>
+      <Link to="/" className="btn-outline mt-5">
+        Back to the overview
       </Link>
     </div>
   );
@@ -33,7 +35,9 @@ export default function App() {
       <AppProvider>
         <Routes>
           <Route element={<Layout />}>
-            <Route index element={<AttackLab />} />
+            <Route index element={<Overview />} />
+            <Route path="lab" element={<Suspense fallback={fallback}><AttackLab /></Suspense>} />
+            <Route path="attack-lab" element={<Navigate to="/lab" replace />} />
             <Route path="approvals" element={<Suspense fallback={fallback}><Approvals /></Suspense>} />
             <Route path="runs" element={<Suspense fallback={fallback}><Runs /></Suspense>} />
             <Route path="runs/:id" element={<Suspense fallback={fallback}><RunDetail /></Suspense>} />

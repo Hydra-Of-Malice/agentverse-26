@@ -4,10 +4,10 @@ import { cx } from "../lib/format";
 
 const ICON = { safe: ShieldCheck, danger: AlertTriangle, warn: AlertTriangle, info: CheckCircle2 };
 const TONE = {
-  safe: "border-allow/40 text-allow",
-  danger: "border-block/40 text-block",
+  safe: "border-safe/40 text-safe",
+  danger: "border-harm/40 text-harm",
   warn: "border-approve/40 text-approve",
-  info: "border-brand/40 text-brand",
+  info: "border-line text-muted",
 };
 
 export function Toasts() {

@@ -2,43 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * One accent, same as the landing page: saffron means "Kavach stepped in" (blocked, held, protected).
+ * Everything else is a shade of grey. Harm (an unguarded agent leaking or paying) is the loudest neutral.
+ */
 :root {
-  --bg: 243 245 250;
+  --bg: 250 250 250;
   --surface: 255 255 255;
-  --surface-2: 237 240 247;
-  --line: 222 226 238;
-  --ink: 13 19 46;
-  --muted: 80 90 122;
-  --faint: 134 143 172;
-  --brand: 58 70 196;
-  --brand-soft: 231 233 251;
-  --navy: 11 18 48;
-  --navy-2: 22 31 74;
-  --allow: 21 128 61;
-  --redact: 109 64 214;
-  --approve: 196 102 0;
-  --block: 210 35 35;
-  --saffron: 255 153 51;
+  --surface-2: 244 244 245;
+  --line: 228 228 231;
+  --ink: 9 9 11;
+  --muted: 82 82 91;
+  --faint: 140 140 150;
+  --brand: 9 9 11;
+  --brand-soft: 244 244 245;
+  --navy: 9 9 11;
+  --navy-2: 24 24 27;
+  --allow: 113 113 122;
+  --redact: 63 63 70;
+  --approve: 214 120 20;
+  --block: 212 95 0;
+  --safe: 212 95 0;
+  --harm: 9 9 11;
+  --saffron: 234 110 0;
+  --shadow: 0 1px 2px rgb(9 9 11 / 0.05), 0 1px 1px rgb(9 9 11 / 0.03);
   color-scheme: light;
 }
 
 .dark {
-  --bg: 7 11 28;
-  --surface: 14 20 44;
-  --surface-2: 21 29 60;
-  --line: 36 46 86;
-  --ink: 229 233 246;
-  --muted: 152 162 196;
-  --faint: 100 111 150;
-  --brand: 135 146 250;
-  --brand-soft: 29 35 82;
-  --navy: 5 8 22;
-  --navy-2: 15 21 48;
-  --allow: 52 211 153;
-  --redact: 172 146 252;
-  --approve: 251 176 59;
-  --block: 248 113 113;
-  --saffron: 255 153 51;
+  --bg: 8 8 10;
+  --surface: 17 17 20;
+  --surface-2: 26 26 30;
+  --line: 38 38 43;
+  --ink: 244 244 245;
+  --muted: 161 161 170;
+  --faint: 113 113 122;
+  --brand: 244 244 245;
+  --brand-soft: 30 30 34;
+  --navy: 6 6 7;
+  --navy-2: 14 14 16;
+  --allow: 161 161 170;
+  --redact: 214 214 220;
+  --approve: 255 178 107;
+  --block: 255 138 31;
+  --safe: 255 138 31;
+  --harm: 244 244 245;
+  --saffron: 255 138 31;
+  --shadow: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.5);
   color-scheme: dark;
 }
 
@@ -49,15 +59,15 @@
     min-height: 100%;
   }
   body {
-    @apply bg-bg text-ink font-sans antialiased;
-    font-feature-settings: "ss01", "tnum" 0;
+    @apply bg-bg font-sans text-ink antialiased;
+    font-feature-settings: "cv11", "ss01";
     -webkit-tap-highlight-color: transparent;
   }
   ::selection {
-    background: rgb(var(--saffron) / 0.35);
+    background: rgb(var(--saffron) / 0.3);
   }
   :focus-visible {
-    outline: 2px solid rgb(var(--brand));
+    outline: 2px solid rgb(var(--saffron) / 0.8);
     outline-offset: 2px;
   }
   code,
@@ -66,21 +76,37 @@
   .font-mono {
     font-variant-ligatures: none;
   }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
 }
 
 @layer components {
   .card {
-    @apply rounded-xl border border-line bg-surface shadow-card;
+    @apply rounded-xl border border-line bg-surface;
+    box-shadow: var(--shadow);
   }
   .card-pad {
     @apply p-4 sm:p-5;
   }
+  .card-head {
+    @apply flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5;
+  }
+  .card-title {
+    @apply text-[13px] font-medium text-ink;
+  }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors
-      disabled:cursor-not-allowed disabled:opacity-50 select-none;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-[background-color,color,box-shadow,transform]
+      duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-brand text-white hover:bg-brand/90 dark:text-navy;
+    @apply btn bg-brand text-bg hover:bg-brand/90;
+  }
+  .btn-accent {
+    @apply btn bg-saffron font-semibold text-[#0b0b0d] hover:bg-saffron/90;
+    box-shadow: 0 0 0 1px rgb(var(--saffron) / 0.4), 0 8px 24px -10px rgb(var(--saffron) / 0.7);
   }
   .btn-ghost {
     @apply btn text-ink hover:bg-surface-2;
@@ -89,29 +115,29 @@
     @apply btn border border-line bg-surface text-ink hover:bg-surface-2;
   }
   .btn-danger {
-    @apply btn bg-block text-white hover:bg-block/90 dark:text-navy;
+    @apply btn bg-harm text-bg hover:bg-harm/90;
   }
   .btn-allow {
-    @apply btn bg-allow text-white hover:bg-allow/90 dark:text-navy;
+    @apply btn bg-brand text-bg hover:bg-brand/90;
   }
   .chip {
-    @apply inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap;
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-4;
   }
   .label {
-    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-faint;
+    @apply text-[12px] font-medium text-faint;
   }
   .input {
     @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint
-      focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20;
+      focus:border-saffron/60 focus:outline-none focus:ring-2 focus:ring-saffron/15;
   }
   .table-base {
     @apply w-full text-left text-sm;
   }
   .table-base th {
-    @apply border-b border-line px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-faint whitespace-nowrap;
+    @apply whitespace-nowrap border-b border-line px-3 py-2.5 text-[12px] font-medium text-faint first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5;
   }
   .table-base td {
-    @apply border-b border-line/70 px-3 py-2.5 align-top;
+    @apply border-b border-line/70 px-3 py-3 align-top first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5;
   }
   .table-base tbody tr:last-child td {
     @apply border-b-0;
@@ -120,13 +146,17 @@
     background-image: linear-gradient(
       90deg,
       transparent 0%,
-      rgb(var(--brand) / 0.18) 45%,
-      rgb(var(--brand) / 0.32) 50%,
-      rgb(var(--brand) / 0.18) 55%,
+      rgb(var(--saffron) / 0.12) 45%,
+      rgb(var(--saffron) / 0.3) 50%,
+      rgb(var(--saffron) / 0.12) 55%,
       transparent 100%
     );
     background-size: 200% 100%;
     @apply animate-scan;
+  }
+  /* "No one was checking": the striped fill the landing page uses for the unguarded agent. */
+  .stripes {
+    background-image: repeating-linear-gradient(135deg, rgb(var(--harm) / 0.16) 0 6px, transparent 6px 12px);
   }
 }
 
@@ -135,16 +165,16 @@
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--line)) transparent;
   }
-  .jaali {
-    background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.07) 1px, transparent 0),
-      radial-gradient(circle at 9px 9px, rgb(255 255 255 / 0.04) 1px, transparent 0);
-    background-size: 16px 16px;
-  }
   .safe-bottom {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+  .grid-bg {
+    background-image: linear-gradient(rgb(var(--ink) / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--ink) / 0.035) 1px, transparent 1px);
+    background-size: 32px 32px;
   }
 }
 

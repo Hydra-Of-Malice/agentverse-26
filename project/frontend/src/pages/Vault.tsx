@@ -55,7 +55,6 @@ export default function Vault() {
   return (
     <div>
       <PageHeader
-        eyebrow="Personal data"
         title="Vault"
         subtitle="Your real PAN, card, Aadhaar and contact details live here. The agent works with handles; Kavach fills in the real value at egress only for destinations the policy allows for that data class."
       />
@@ -112,7 +111,7 @@ export default function Vault() {
                         </td>
                         <td>
                           <div className="flex flex-wrap gap-1">
-                            {s.allowed_destinations.length ? s.allowed_destinations.map((d) => <DestChip key={d} d={d} />) : <span className="text-xs text-block">nowhere</span>}
+                            {s.allowed_destinations.length ? s.allowed_destinations.map((d) => <DestChip key={d} d={d} />) : <span className="text-xs text-muted">never leaves the vault</span>}
                           </div>
                         </td>
                       </tr>

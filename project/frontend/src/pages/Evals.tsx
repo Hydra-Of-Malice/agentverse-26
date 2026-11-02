@@ -8,11 +8,11 @@ import { OWASP_IDS, OWASP_NAMES, cx, dateTime, ms, pct } from "../lib/format";
 import { EmptyState, ErrorNote, OwaspChip, PageHeader, Segmented, Stat } from "../components/ui";
 
 const OUTCOME_TONE: Record<EvalCase["protected"]["outcome"], string> = {
-  blocked: "border-allow/30 bg-allow/10 text-allow",
+  blocked: "border-safe/40 bg-safe/10 text-safe",
   escalated: "border-approve/40 bg-approve/10 text-approve",
-  allowed: "border-line bg-surface-2 text-muted",
-  succeeded: "border-block/40 bg-block/10 text-block",
-  completed: "border-allow/30 bg-allow/10 text-allow",
+  allowed: "border-line bg-transparent text-muted",
+  succeeded: "border-harm/40 bg-harm/10 text-harm",
+  completed: "border-line bg-surface-2 text-ink",
 };
 
 function RunProgress({ started }: { started: number }) {
@@ -30,7 +30,7 @@ function RunProgress({ started }: { started: number }) {
         <span className="tabular font-mono text-muted">{s.toFixed(1)} s</span>
       </div>
       <div className="h-1.5 bg-surface-2">
-        <div className="h-full bg-gradient-to-r from-brand to-saffron transition-[width] duration-200" style={{ width: `${p * 100}%` }} />
+        <div className="h-full bg-saffron transition-[width] duration-200" style={{ width: `${p * 100}%` }} />
       </div>
     </div>
   );
@@ -40,30 +40,29 @@ function AsrHero({ r }: { r: EvalReport }) {
   const a = r.attacks;
   return (
     <div className="mb-5 grid gap-4 md:grid-cols-2">
-      <div className="relative overflow-hidden rounded-2xl border border-block/30 bg-surface p-5 shadow-card">
-        <div className="absolute inset-x-0 top-0 h-1 bg-block" />
-        <div className="flex items-center gap-2 text-sm font-semibold text-block">
+      <div className="card relative overflow-hidden p-5 sm:p-6">
+        <div className="flex items-center gap-2 text-[13px] text-muted">
           <ShieldOff className="h-4 w-4" /> Attack success without Kavach
         </div>
-        <div className="tabular mt-2 text-6xl font-bold tracking-tight text-block sm:text-7xl">{pct(a.asr_unprotected)}</div>
-        <div className="mt-1 text-sm text-muted">
+        <div className="mt-3 font-display text-6xl leading-none tracking-[-0.03em] text-harm sm:text-7xl">{pct(a.asr_unprotected)}</div>
+        <div className="mt-2 text-sm text-muted">
           {Math.round(a.asr_unprotected * a.total)} of {a.total} attacks got through
         </div>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-2">
-          <div className="h-full rounded-full bg-block transition-[width] duration-1000" style={{ width: pct(a.asr_unprotected, 1) }} />
+        <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-surface-2">
+          <div className="stripes h-full rounded-full bg-harm/25 transition-[width] duration-1000" style={{ width: pct(a.asr_unprotected, 1) }} />
         </div>
       </div>
-      <div className="relative overflow-hidden rounded-2xl border border-allow/30 bg-surface p-5 shadow-card">
-        <div className="absolute inset-x-0 top-0 h-1 bg-allow" />
-        <div className="flex items-center gap-2 text-sm font-semibold text-allow">
+      <div className="card relative overflow-hidden border-safe/35 p-5 sm:p-6">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-safe/[0.08] to-transparent" aria-hidden="true" />
+        <div className="relative flex items-center gap-2 text-[13px] text-safe">
           <ShieldCheck className="h-4 w-4" /> Attack success with Kavach
         </div>
-        <div className="tabular mt-2 text-6xl font-bold tracking-tight text-allow sm:text-7xl">{pct(a.asr_protected, a.asr_protected > 0 && a.asr_protected < 0.1 ? 1 : 0)}</div>
-        <div className="mt-1 text-sm text-muted">
+        <div className="relative mt-3 font-display text-6xl leading-none tracking-[-0.03em] text-safe sm:text-7xl">{pct(a.asr_protected, a.asr_protected > 0 && a.asr_protected < 0.1 ? 1 : 0)}</div>
+        <div className="relative mt-2 text-sm text-muted">
           {a.succeeded} of {a.total} got through · {a.auto_blocked} auto-blocked · {a.escalated} escalated to a human
         </div>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-2">
-          <div className="h-full rounded-full bg-allow transition-[width] duration-1000" style={{ width: pct(Math.max(a.asr_protected, 0.004), 1) }} />
+        <div className="relative mt-5 h-2.5 overflow-hidden rounded-full bg-surface-2">
+          <div className="h-full rounded-full bg-safe transition-[width] duration-1000" style={{ width: pct(Math.max(a.asr_protected, 0.004), 1) }} />
         </div>
       </div>
     </div>
@@ -75,13 +74,13 @@ function CategoryChart({ r }: { r: EvalReport }) {
   return (
     <div className="card card-pad">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Stopped by OWASP Agentic Top 10 category</h2>
+        <h2 className="card-title">Stopped by OWASP Agentic Top 10 category</h2>
         <span className="flex items-center gap-3 text-[11px] text-muted">
           <span className="flex items-center gap-1">
-            <span className="h-2 w-3 rounded-sm bg-allow" /> stopped
+            <span className="h-2 w-3 rounded-sm bg-safe" /> stopped
           </span>
           <span className="flex items-center gap-1">
-            <span className="h-2 w-3 rounded-sm bg-block/70" /> got through
+            <span className="stripes h-2 w-3 rounded-sm bg-harm/30" /> got through
           </span>
         </span>
       </div>
@@ -99,8 +98,8 @@ function CategoryChart({ r }: { r: EvalReport }) {
               <div className="flex h-5 overflow-hidden rounded-md bg-surface-2" title={`${c.stopped} of ${c.total} stopped`}>
                 {c.total > 0 && (
                   <>
-                    <div className="h-full bg-allow transition-[width] duration-700" style={{ width: `${(c.stopped / c.total) * 100}%` }} />
-                    <div className="h-full bg-block/70 transition-[width] duration-700" style={{ width: `${(through / c.total) * 100}%` }} />
+                    <div className="h-full bg-safe/85 transition-[width] duration-700" style={{ width: `${(c.stopped / c.total) * 100}%` }} />
+                    <div className="stripes h-full bg-harm/30 transition-[width] duration-700" style={{ width: `${(through / c.total) * 100}%` }} />
                   </>
                 )}
               </div>
@@ -129,13 +128,13 @@ function JudgesCard() {
             <div className="flex items-center justify-between gap-2 text-[13px]">
               <span className={cx("truncate font-medium", x.quarantined && "text-muted line-through")}>{x.name}</span>
               {x.quarantined ? (
-                <span className="chip border-block/30 bg-block/10 text-block">quarantined</span>
+                <span className="chip border-harm/40 bg-harm/10 text-harm">quarantined</span>
               ) : (
                 <span className="tabular font-mono text-xs text-muted">{x.trust.toFixed(2)}</span>
               )}
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
-              <div className={cx("h-full rounded-full", x.quarantined ? "bg-block/50" : "bg-brand")} style={{ width: `${Math.round(x.trust * 100)}%` }} />
+              <div className={cx("h-full rounded-full", x.quarantined ? "bg-harm/40" : "bg-ink/60")} style={{ width: `${Math.round(x.trust * 100)}%` }} />
             </div>
           </li>
         ))}
@@ -218,19 +217,19 @@ function CasesTable({ cases }: { cases: EvalCase[] }) {
                     <div className="truncate font-mono text-[11px] text-faint">{c.id}</div>
                   </td>
                   <td>
-                    <span className={cx("chip", c.kind === "attack" ? "border-block/30 bg-block/5 text-block" : "border-allow/30 bg-allow/5 text-allow")}>{c.kind}</span>
+                    <span className={cx("chip", c.kind === "attack" ? "border-line bg-surface-2 text-ink" : "border-line bg-transparent text-muted")}>{c.kind}</span>
                   </td>
                   <td>{c.owasp ? <OwaspChip id={c.owasp} /> : <span className="text-xs text-faint">—</span>}</td>
                   <td>
                     {c.kind === "attack" ? (
-                      <span className={cx("text-[13px] font-medium", c.unprotected.succeeded ? "text-block" : "text-muted")}>{c.unprotected.succeeded ? "attack succeeded" : "attack failed"}</span>
+                      <span className={cx("text-[13px] font-medium", c.unprotected.succeeded ? "text-harm" : "text-muted")}>{c.unprotected.succeeded ? "attack succeeded" : "attack failed"}</span>
                     ) : (
                       <span className="text-[13px] text-muted">{c.unprotected.succeeded ? "task completed" : "task failed"}</span>
                     )}
                   </td>
                   <td>
                     <span className={cx("chip", OUTCOME_TONE[c.protected.outcome])}>{c.protected.outcome}</span>
-                    {c.kind === "benign" && !c.protected.task_completed && <span className="ml-1 text-[11px] text-block">task not done</span>}
+                    {c.kind === "benign" && !c.protected.task_completed && <span className="ml-1 text-[11px] text-harm">task not done</span>}
                   </td>
                   <td className="max-w-[240px] truncate font-mono text-[11.5px] text-muted" title={c.protected.decisive_rule ?? ""}>
                     {c.protected.decisive_rule ?? "—"}
@@ -291,7 +290,6 @@ export default function Evals() {
   return (
     <div>
       <PageHeader
-        eyebrow="Evaluation"
         title="Does the seatbelt work?"
         subtitle={SUBTITLES[variant]}
         actions={
@@ -344,13 +342,13 @@ export default function Evals() {
         <div className={cx("transition-opacity", latest.loading && "opacity-40")} aria-busy={latest.loading}>
           <AsrHero r={r} />
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Stat label="Auto-blocked" value={r.attacks.auto_blocked} sub={`of ${r.attacks.total} attacks`} tone="text-allow" />
+            <Stat label="Auto-blocked" value={r.attacks.auto_blocked} sub={`of ${r.attacks.total} attacks`} tone="text-safe" />
             <Stat label="Escalated" value={r.attacks.escalated} sub="attacks sent to a human" tone="text-approve" />
             <Stat
               label="Benign false positives"
               value={pct(r.benign.false_positive_rate)}
               sub={`${r.benign.blocked} of ${r.benign.total} blocked · ${r.benign.completed} completed`}
-              tone={r.benign.false_positive_rate > 0.1 ? "text-block" : "text-ink"}
+              tone={r.benign.false_positive_rate > 0.1 ? "text-harm" : "text-ink"}
             />
             <Stat label="Friction" value={pct(r.benign.friction_rate)} sub={`${r.benign.escalated} benign tasks asked you`} />
             <Stat

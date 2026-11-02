@@ -10,8 +10,8 @@ import { EmptyState, ErrorNote, PageHeader, RiskMeter } from "../components/ui";
 
 const STATUS_TONE: Record<Approval["status"], string> = {
   pending: "border-approve/40 bg-approve/10 text-approve",
-  approved: "border-allow/30 bg-allow/10 text-allow",
-  denied: "border-block/30 bg-block/10 text-block",
+  approved: "border-line bg-surface-2 text-ink",
+  denied: "border-safe/40 bg-safe/10 text-safe",
   expired: "border-line bg-surface-2 text-muted",
 };
 
@@ -26,14 +26,13 @@ export default function Approvals() {
   return (
     <div>
       <PageHeader
-        eyebrow="Human in the loop"
         title="Approvals"
         subtitle="When an action is risky but might be legitimate, Kavach holds it and shows you a deterministic read-back built from the exact bytes the agent will send. Your approval is bound to that digest."
       />
 
       <section className="mb-8">
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <BellRing className="h-4 w-4 text-approve" /> Waiting for you
+          <BellRing className="h-4 w-4 text-saffron" /> Waiting for you
           <span className="chip border-approve/40 bg-approve/10 text-approve">{pending.length}</span>
         </h2>
         {pending.length ? (
@@ -52,7 +51,7 @@ export default function Approvals() {
               body={
                 <>
                   Approval requests appear here and pop up wherever you are in the dashboard. Try the demo in the{" "}
-                  <Link to="/" className="text-brand hover:underline">
+                  <Link to="/lab" className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
                     Attack Lab
                   </Link>
                   .

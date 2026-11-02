@@ -63,7 +63,7 @@ function TelegramCard() {
       ),
     };
   } else if (!t.running) {
-    state = { tone: "border-block/30 bg-block/10 text-block", label: "error", body: t.last_error ?? "The bot is not running. Check the token." };
+    state = { tone: "border-harm/40 bg-harm/10 text-harm", label: "error", body: t.last_error ?? "The bot is not running. Check the token." };
   } else if (!t.paired) {
     state = {
       tone: "border-approve/40 bg-approve/10 text-approve",
@@ -78,7 +78,7 @@ function TelegramCard() {
     };
   } else {
     state = {
-      tone: "border-allow/30 bg-allow/10 text-allow",
+      tone: "border-safe/40 bg-safe/10 text-safe",
       label: "paired",
       body: (
         <>
@@ -91,7 +91,7 @@ function TelegramCard() {
     <section className="card card-pad grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
       <div className="space-y-2">
         <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink">
             <Smartphone className="h-4 w-4" />
           </span>
           <h2 className="font-semibold">Approvals on your phone</h2>
@@ -109,7 +109,6 @@ export default function Integrate() {
   return (
     <div>
       <PageHeader
-        eyebrow="Integrate"
         title="Put Kavach in front of your agent"
         subtitle="Three ways in, no change to your model or prompts. Kavach sits between the agent and its tools."
       />
@@ -118,7 +117,7 @@ export default function Integrate() {
         <section className="card card-pad grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
           <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink">
               <Bot className="h-4 w-4" />
             </span>
             <h2 className="font-semibold">OpenAI Agents SDK</h2>
@@ -130,7 +129,7 @@ export default function Integrate() {
         <section className="card card-pad grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
           <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink">
               <Cable className="h-4 w-4" />
             </span>
             <h2 className="font-semibold">MCP proxy</h2>
@@ -142,7 +141,7 @@ export default function Integrate() {
         <section className="card card-pad grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
           <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink">
               <Repeat2 className="h-4 w-4" />
             </span>
             <h2 className="font-semibold">Responses API loop</h2>

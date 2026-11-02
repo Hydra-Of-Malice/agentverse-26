@@ -29,18 +29,18 @@ export function SeverityChip({ severity }: { severity: Severity }) {
 export function OwaspChip({ id, withName = false }: { id: Owasp | null | undefined; withName?: boolean }) {
   if (!id) return null;
   return (
-    <span className="chip border-brand/30 bg-brand-soft text-brand" title={`OWASP Agentic Top 10 · ${id} ${OWASP_NAMES[id]}`}>
-      {id}
+    <span className="chip border-line bg-surface-2 text-muted" title={`OWASP Agentic Top 10 · ${id} ${OWASP_NAMES[id]}`}>
+      <span className="font-mono">{id}</span>
       {withName && <span className="font-normal opacity-80">· {OWASP_NAMES[id]}</span>}
     </span>
   );
 }
 
 const STATUS_META: Record<RunStatus, { label: string; tone: string; pulse?: boolean }> = {
-  running: { label: "Running", tone: "text-brand bg-brand/10 border-brand/30", pulse: true },
-  waiting_approval: { label: "Waiting for you", tone: "text-approve bg-approve/10 border-approve/35", pulse: true },
-  completed: { label: "Completed", tone: "text-muted bg-surface-2 border-line" },
-  failed: { label: "Failed", tone: "text-block bg-block/10 border-block/30" },
+  running: { label: "Running", tone: "text-ink bg-surface-2 border-line", pulse: true },
+  waiting_approval: { label: "Waiting for you", tone: "text-approve bg-approve/10 border-approve/40", pulse: true },
+  completed: { label: "Completed", tone: "text-muted bg-transparent border-line" },
+  failed: { label: "Failed", tone: "text-harm bg-harm/10 border-harm/30" },
 };
 
 export function RunStatusPill({ status }: { status: RunStatus }) {
@@ -49,8 +49,8 @@ export function RunStatusPill({ status }: { status: RunStatus }) {
     <span className={cx("chip", m.tone)}>
       {m.pulse && (
         <span className="relative flex h-1.5 w-1.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-60" />
-          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-saffron opacity-60" />
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-saffron" />
         </span>
       )}
       {m.label}
@@ -63,10 +63,11 @@ export function ProtectedTag({ on, size = "sm" }: { on: boolean; size?: "sm" | "
     <span
       className={cx(
         "chip",
-        on ? "border-allow/30 bg-allow/10 text-allow" : "border-block/30 bg-block/10 text-block",
+        on ? "border-safe/40 bg-safe/10 text-safe" : "border-line bg-surface-2 text-muted",
         size === "md" && "px-2 py-1 text-xs",
       )}
     >
+      <span className={cx("h-1.5 w-1.5 rounded-full", on ? "bg-safe" : "border border-faint")} />
       {on ? "With Kavach" : "Without Kavach"}
     </span>
   );
@@ -96,7 +97,7 @@ export function CopyButton({ text, label, className }: { text: string; label?: s
       aria-label={label ?? "Copy"}
       title={label ?? "Copy"}
     >
-      {done ? <Check className="h-3.5 w-3.5 text-allow" /> : <Copy className="h-3.5 w-3.5" />}
+      {done ? <Check className="h-3.5 w-3.5 text-safe" /> : <Copy className="h-3.5 w-3.5" />}
       {label && <span>{done ? "Copied" : label}</span>}
     </button>
   );
@@ -104,10 +105,17 @@ export function CopyButton({ text, label, className }: { text: string; label?: s
 
 export function CodeBlock({ code, lang, title }: { code: string; lang?: string; title?: string }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-navy text-[13px] text-slate-100 dark:bg-[#050817]">
+    <div className="overflow-hidden rounded-xl border border-line bg-navy text-[12.5px] text-zinc-100 dark:border-white/10">
       <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
-        <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">{title ?? lang}</span>
-        <CopyButton text={code} label="Copy" className="text-slate-300 hover:bg-white/10 hover:text-white" />
+        <span className="flex items-center gap-2.5">
+          <span className="flex gap-1.5" aria-hidden="true">
+            <i className="h-2.5 w-2.5 rounded-full bg-white/15" />
+            <i className="h-2.5 w-2.5 rounded-full bg-white/15" />
+            <i className="h-2.5 w-2.5 rounded-full bg-white/15" />
+          </span>
+          <span className="font-mono text-[11.5px] text-zinc-400">{title ?? lang}</span>
+        </span>
+        <CopyButton text={code} label="Copy" className="text-zinc-400 hover:bg-white/10 hover:text-white" />
       </div>
       <pre className="scrollbar-thin overflow-x-auto p-4 font-mono leading-relaxed">
         <code>{code}</code>
@@ -130,7 +138,7 @@ export function JsonBlock({ value, className, maxH = "max-h-80" }: { value: unkn
   );
 }
 
-/** Highlights vault handles (violet) and raw PII-looking values (red). */
+/** Highlights vault handles (quiet) and raw PII-looking values (loud: real data in the clear). */
 export function Highlighted({ text }: { text: string }) {
   const parts: ReactNode[] = [];
   let last = 0;
@@ -145,7 +153,7 @@ export function Highlighted({ text }: { text: string }) {
         key={m.index}
         className={cx(
           "rounded px-0.5 font-semibold",
-          isHandle ? "bg-redact/15 text-redact" : "bg-block/15 text-block ring-1 ring-block/30",
+          isHandle ? "bg-redact/10 text-redact" : "bg-harm/10 text-harm underline decoration-harm/60 decoration-wavy underline-offset-2",
         )}
         title={isHandle ? "Vault handle: the model never saw the real value" : "Raw personal data"}
       >
@@ -162,13 +170,12 @@ export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={cx("h-4 w-4 animate-spin", className)} />;
 }
 
-export function PageHeader({ title, subtitle, actions, eyebrow }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && <div className="label mb-1">{eyebrow}</div>}
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-3xl text-sm text-muted">{subtitle}</p>}
+        <h1 className="font-display text-[26px] leading-[1.1] tracking-[-0.02em] sm:text-[32px]">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-2xl text-[14.5px] leading-relaxed text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -188,7 +195,7 @@ export function EmptyState({ icon, title, body, action }: { icon?: ReactNode; ti
 
 export function ErrorNote({ error, onRetry }: { error: string; onRetry?: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-block/30 bg-block/5 px-3 py-2 text-sm text-block">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-ink">
       <span className="min-w-0 break-words">{error}</span>
       {onRetry && (
         <button className="btn-outline px-2 py-1 text-xs" onClick={onRetry}>
@@ -212,7 +219,7 @@ export function RiskMeter({ risk, className }: { risk: number; className?: strin
   );
 }
 
-export function Bar({ value, max = 1, tone = "bg-brand", className }: { value: number; max?: number; tone?: string; className?: string }) {
+export function Bar({ value, max = 1, tone = "bg-ink", className }: { value: number; max?: number; tone?: string; className?: string }) {
   const p = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   return (
     <div className={cx("h-1.5 overflow-hidden rounded-full bg-surface-2", className)}>
@@ -233,7 +240,7 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5" role="tablist">
+    <div className="inline-flex rounded-lg border border-line bg-surface-2/70 p-0.5 dark:bg-bg" role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
@@ -246,7 +253,7 @@ export function Segmented<T extends string>({
           className={cx(
             "rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
             size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-sm",
-            value === o.value ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink",
+            value === o.value ? "bg-surface text-ink shadow-card dark:bg-surface-2" : "text-muted hover:text-ink",
           )}
         >
           {o.label}
@@ -260,11 +267,11 @@ export function Stat({ label, value, sub, tone, icon }: { label: string; value: 
   return (
     <div className="card card-pad">
       <div className="flex items-center justify-between">
-        <div className="label">{label}</div>
+        <div className="text-[13px] text-muted">{label}</div>
         {icon && <div className="text-faint">{icon}</div>}
       </div>
-      <div className={cx("tabular mt-2 text-2xl font-semibold tracking-tight sm:text-3xl", tone)}>{value}</div>
-      {sub && <div className="mt-1 text-xs text-muted">{sub}</div>}
+      <div className={cx("mt-3 font-display text-[28px] leading-none tracking-[-0.02em] sm:text-[32px]", tone)}>{value}</div>
+      {sub && <div className="mt-2 text-xs text-faint">{sub}</div>}
     </div>
   );
 }

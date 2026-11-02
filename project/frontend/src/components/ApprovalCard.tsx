@@ -75,9 +75,9 @@ export function ApprovalCard({ approval, variant = "inline", onDone }: { approva
 
   const statusBanner =
     approval.status === "approved"
-      ? { tone: "border-allow/30 bg-allow/10 text-allow", text: `Approved${approval.resolved_by ? ` via ${approval.resolved_by}` : ""} at ${timeOf(approval.resolved_at)}` }
+      ? { tone: "border-line bg-surface-2 text-ink", text: `Approved${approval.resolved_by ? ` via ${approval.resolved_by}` : ""} at ${timeOf(approval.resolved_at)}` }
       : approval.status === "denied"
-        ? { tone: "border-block/30 bg-block/10 text-block", text: `Denied${approval.resolved_by ? ` via ${approval.resolved_by}` : ""} at ${timeOf(approval.resolved_at)}. Nothing was sent.` }
+        ? { tone: "border-safe/40 bg-safe/10 text-safe", text: `Denied${approval.resolved_by ? ` via ${approval.resolved_by}` : ""} at ${timeOf(approval.resolved_at)}. Nothing was sent.` }
         : approval.status === "expired" || cd.expired
           ? { tone: "border-line bg-surface-2 text-muted", text: "Expired. Kavach denied it by default." }
           : null;
@@ -91,14 +91,14 @@ export function ApprovalCard({ approval, variant = "inline", onDone }: { approva
       )}
     >
       {/* header band */}
-      <div className="relative shrink-0 bg-gradient-to-r from-saffron/25 via-saffron/10 to-transparent px-4 pb-3 pt-4 sm:px-6">
+      <div className="relative shrink-0 bg-gradient-to-b from-saffron/[0.10] to-transparent px-4 pb-3 pt-4 sm:px-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-approve">
+            <div className="flex items-center gap-2 text-[13px] font-medium text-saffron">
               <ShieldAlert className="h-4 w-4" />
               Kavach needs your OK
             </div>
-            <h2 className="mt-1.5 text-xl font-semibold leading-tight tracking-tight sm:text-2xl">
+            <h2 className="mt-1.5 font-display text-[22px] leading-tight tracking-[-0.015em] sm:text-[26px]">
               Your agent wants to {actionTitle(approval.action?.tool ?? "")}
             </h2>
           </div>
@@ -208,7 +208,7 @@ export function ApprovalCard({ approval, variant = "inline", onDone }: { approva
                 type="button"
                 disabled={!!busy}
                 onClick={() => act(true)}
-                className={cx(highRisk ? "btn-outline border-allow/50 text-allow hover:bg-allow/10" : "btn-allow", "py-3 text-base")}
+                className={cx(highRisk ? "btn-outline" : "btn-allow", "py-3 text-base")}
               >
                 <Check className="h-5 w-5" />
                 {busy === "approve" ? "Approving…" : highRisk ? "Approve anyway" : "Approve"}

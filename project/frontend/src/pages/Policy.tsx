@@ -71,7 +71,6 @@ export default function Policy() {
   return (
     <div>
       <PageHeader
-        eyebrow="Rules"
         title="Policy"
         subtitle="Deterministic rules Kavach enforces outside the model: tool allow/deny, destination allowlists, which data classes may go where, spend limits. Every finding carries an OWASP ASI tag."
         actions={
@@ -88,10 +87,10 @@ export default function Policy() {
 
       {summary && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="chip border-brand/30 bg-brand-soft px-2 py-1 text-xs text-brand">
+          <span className="chip border-line bg-surface-2 px-2 py-1 text-xs text-ink">
             <b className="tabular">{summary.tools}</b> tools
           </span>
-          <span className="chip border-brand/30 bg-brand-soft px-2 py-1 text-xs text-brand">
+          <span className="chip border-line bg-surface-2 px-2 py-1 text-xs text-ink">
             <b className="tabular">{summary.rules}</b> rules
           </span>
           <span className="chip border-line bg-surface px-2 py-1 text-xs text-muted">
@@ -108,15 +107,15 @@ export default function Policy() {
       {doc.error && <ErrorNote error={doc.error} onRetry={doc.reload} />}
 
       {errors.length > 0 && (
-        <div className="mb-3 animate-fade-in rounded-xl border border-block/40 bg-block/[0.06] px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-block">
+        <div className="mb-3 animate-fade-in rounded-xl border border-harm/40 bg-harm/[0.05] px-4 py-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-harm">
             <AlertCircle className="h-4 w-4" /> Not saved: {errors.length} error{errors.length > 1 ? "s" : ""}
           </div>
           <ul className="mt-1.5 space-y-0.5">
             {errors.map((e, i) => {
               const m = e.match(/line\s+(\d+)/i);
               return (
-                <li key={i} className="font-mono text-[12.5px] text-block">
+                <li key={i} className="font-mono text-[12.5px] text-harm">
                   {m ? (
                     <button className="text-left underline-offset-2 hover:underline" onClick={() => jumpTo(Number(m[1]))}>
                       {e}
@@ -131,14 +130,14 @@ export default function Policy() {
         </div>
       )}
 
-      <div className={cx("overflow-hidden rounded-xl border bg-surface shadow-card", errors.length ? "border-block/40" : "border-line")}>
+      <div className={cx("overflow-hidden rounded-xl border bg-surface shadow-card", errors.length ? "border-harm/40" : "border-line")}>
         <div className="flex items-center justify-between border-b border-line bg-surface-2/60 px-3 py-1.5 text-xs text-muted">
           <span className="font-mono">policy.yaml</span>
           <span className="flex items-center gap-2">
             {dirty ? (
               <span className="text-approve">● unsaved changes</span>
             ) : savedAt ? (
-              <span className="inline-flex items-center gap-1 text-allow">
+              <span className="inline-flex items-center gap-1 text-safe">
                 <CheckCircle2 className="h-3.5 w-3.5" /> saved
               </span>
             ) : null}
@@ -153,7 +152,7 @@ export default function Policy() {
             style={{ lineHeight: `${LINE_H}px`, minWidth: 44 }}
           >
             {Array.from({ length: lineCount }, (_, i) => (
-              <div key={i} className={cx("pl-2", errorLines.has(i + 1) && "bg-block/15 font-semibold text-block")}>
+              <div key={i} className={cx("pl-2", errorLines.has(i + 1) && "bg-harm/10 font-semibold text-harm")}>
                 {i + 1}
               </div>
             ))}

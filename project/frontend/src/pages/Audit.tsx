@@ -74,7 +74,6 @@ function AuditChooser() {
   return (
     <div>
       <PageHeader
-        eyebrow="Flight recorder"
         title="Pick a run"
         subtitle="Every step of every run is written to an append-only log. Each entry's hash covers the previous entry, so any edit, deletion or reorder breaks the chain."
       />
@@ -189,7 +188,6 @@ function AuditView({ runId }: { runId: string }) {
         <ArrowLeft className="h-4 w-4" /> {run ? "Back to run" : "All runs"}
       </Link>
       <PageHeader
-        eyebrow="Flight recorder"
         title={run?.title ?? runId}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
@@ -229,23 +227,26 @@ function AuditView({ runId }: { runId: string }) {
           <div
             key={shakeKey}
             className={cx(
-              "mb-5 flex flex-col gap-3 rounded-2xl px-5 py-4 text-white shadow-lift sm:flex-row sm:items-center sm:justify-between",
-              data.verified ? "bg-gradient-to-br from-[#16803c] to-[#0d5a29]" : "animate-shake bg-gradient-to-br from-[#c81e1e] to-[#8f1111]",
+              "relative mb-5 flex flex-col gap-3 overflow-hidden rounded-2xl border px-5 py-4 sm:flex-row sm:items-center sm:justify-between",
+              data.verified ? "border-safe/40 bg-gradient-to-br from-safe/[0.12] to-transparent" : "animate-shake border-harm/50 bg-harm/[0.06]",
             )}
           >
-            <div className="flex items-center gap-4">
-              {data.verified ? <ShieldCheck className="h-11 w-11 shrink-0" /> : <ShieldAlert className="h-11 w-11 shrink-0" />}
+            {!data.verified && <div className="stripes pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />}
+            <div className="relative flex items-center gap-4">
+              <span className={cx("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl", data.verified ? "bg-safe text-bg" : "bg-harm text-bg")}>
+                {data.verified ? <ShieldCheck className="h-6 w-6" /> : <ShieldAlert className="h-6 w-6" />}
+              </span>
               <div>
-                <div className="text-2xl font-bold tracking-tight sm:text-3xl">{data.verified ? "Chain verified ✓" : `Tampered at entry #${data.broken_at ?? "?"} ✗`}</div>
-                <div className="mt-0.5 text-sm text-white/80">
+                <div className="font-display text-[24px] leading-tight tracking-[-0.02em] sm:text-[28px]">{data.verified ? "Chain verified" : `Tampered at entry #${data.broken_at ?? "?"}`}</div>
+                <div className="mt-0.5 text-sm text-muted">
                   {data.verified
                     ? `${entries.length} entries. Each hash covers the one before it, so nothing was edited, removed or reordered.`
                     : `Entry #${data.broken_at} no longer matches its hash. Every entry after it is unverifiable.`}
                 </div>
               </div>
             </div>
-            <div className="min-w-0 rounded-lg bg-black/20 px-3 py-2 font-mono text-xs">
-              <div className="text-white/60">head</div>
+            <div className="relative min-w-0 rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs">
+              <div className="text-faint">head</div>
               <div className="truncate" title={data.head}>
                 {shortHash(data.head, 24)}
               </div>
@@ -304,18 +305,18 @@ function AuditView({ runId }: { runId: string }) {
                       setPlaying(false);
                       setCursor(Number(e.target.value));
                     }}
-                    className="w-full accent-[rgb(var(--brand))]"
+                    className="w-full accent-[rgb(var(--saffron))]"
                     aria-label="Replay position"
                   />
                   {cur && (
                     <div className="animate-fade-in space-y-3" key={cur.seq}>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="tabular rounded-md bg-surface-2 px-2 py-0.5 font-mono text-sm font-semibold">#{cur.seq}</span>
-                        <span className="chip border-brand/30 bg-brand-soft font-mono text-brand">{cur.kind}</span>
+                        <span className="chip border-line bg-surface-2 font-mono text-ink">{cur.kind}</span>
                         <span className="font-mono text-xs text-muted">{timeOf(cur.ts)}</span>
-                        {stateOf(cursor) === "broken" && <span className="chip border-block bg-block text-white">hash mismatch</span>}
-                        {stateOf(cursor) === "unverifiable" && <span className="chip border-approve/40 bg-approve/10 text-approve">unverifiable</span>}
-                        {stateOf(cursor) === "ok" && <span className="chip border-allow/30 bg-allow/10 text-allow">verified</span>}
+                        {stateOf(cursor) === "broken" && <span className="chip border-harm bg-harm text-bg">hash mismatch</span>}
+                        {stateOf(cursor) === "unverifiable" && <span className="chip border-dashed border-harm/40 text-muted">unverifiable</span>}
+                        {stateOf(cursor) === "ok" && <span className="chip border-safe/40 bg-safe/10 text-safe">verified</span>}
                       </div>
                       <JsonBlock value={cur.payload} maxH="max-h-[340px]" />
                       <dl className="space-y-1 font-mono text-[11px]">
@@ -353,18 +354,18 @@ function AuditView({ runId }: { runId: string }) {
                           <span
                             className={cx(
                               "absolute left-[15px] top-8 h-[calc(100%-1.5rem)] w-0.5",
-                              st === "ok" && stateOf(i + 1) === "ok" ? "bg-allow/40" : st === "ok" ? "bg-block" : "border-l-2 border-dashed border-block/40",
+                              st === "ok" && stateOf(i + 1) === "ok" ? "bg-safe/40" : st === "ok" ? "bg-harm" : "border-l-2 border-dashed border-harm/40",
                             )}
                           />
                         )}
                         <span
                           className={cx(
                             "absolute left-0 top-1.5 flex h-8 w-8 items-center justify-center rounded-full border-2 text-[11px] font-bold tabular",
-                            st === "ok" && "border-allow/60 bg-surface text-allow",
-                            st === "broken" && "border-block bg-block text-white",
-                            st === "unverifiable" && "border-block/30 bg-surface text-block/60",
+                            st === "ok" && "border-safe/60 bg-surface text-safe",
+                            st === "broken" && "border-harm bg-harm text-bg",
+                            st === "unverifiable" && "border-dashed border-harm/40 bg-surface text-faint",
                           )}
-                          style={st === "broken" ? { boxShadow: "0 0 0 4px rgb(var(--block) / 0.25)" } : undefined}
+                          style={st === "broken" ? { boxShadow: "0 0 0 4px rgb(var(--harm) / 0.2)" } : undefined}
                         >
                           {e.seq}
                         </span>
@@ -376,22 +377,22 @@ function AuditView({ runId }: { runId: string }) {
                           }}
                           className={cx(
                             "w-full rounded-lg border px-3 py-2 text-left transition-colors",
-                            active ? "border-brand ring-2 ring-brand/20" : "border-line hover:bg-surface-2/60",
-                            st === "broken" && "border-block bg-block/[0.07]",
+                            active ? "border-saffron/60 ring-2 ring-saffron/15" : "border-line hover:bg-surface-2/60",
+                            st === "broken" && "border-harm bg-harm/[0.07]",
                             st === "unverifiable" && "opacity-60",
                           )}
                         >
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="font-mono text-[12px] font-semibold">{e.kind}</span>
                             <span className="font-mono text-[11px] text-faint">{timeOf(e.ts)}</span>
-                            {st === "broken" && <span className="chip border-block bg-block text-white">tampered</span>}
+                            {st === "broken" && <span className="chip border-harm bg-harm text-bg">tampered</span>}
                           </div>
                           <div className="mt-0.5 truncate text-[12px] text-muted">{entrySummary(e)}</div>
                           <div className="mt-1 grid grid-cols-1 gap-x-4 font-mono text-[10.5px] text-faint sm:grid-cols-2">
                             <span className="flex items-center gap-1 truncate" title={e.prev_hash}>
                               <Link2 className="h-3 w-3 shrink-0" /> prev {shortHash(e.prev_hash, 8)}
                             </span>
-                            <span className={cx("truncate", st === "broken" && "text-block")} title={e.hash}>
+                            <span className={cx("truncate", st === "broken" && "text-harm")} title={e.hash}>
                               hash {shortHash(e.hash, 8)}
                             </span>
                           </div>

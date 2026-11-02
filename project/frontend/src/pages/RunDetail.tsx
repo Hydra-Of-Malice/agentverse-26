@@ -109,8 +109,8 @@ export default function RunDetail() {
       />
 
       <div className="mb-5 grid gap-3 md:grid-cols-[1fr_1.2fr]">
-        <div className="rounded-xl border-l-2 border-brand/50 bg-brand-soft/60 px-4 py-3 text-sm">
-          <div className="label mb-1 text-brand">Your request</div>
+        <div className="rounded-xl border-l-2 border-saffron/60 bg-surface-2 px-4 py-3 text-sm">
+          <div className="label mb-1">Your request</div>
           {run.task}
         </div>
         <OutcomeBanner run={run} view={view} guarded={run.protected} size="md" />

@@ -31,7 +31,7 @@ function OutcomeCell({ r }: { r: Run }) {
   if (!r.outcome) return <span className="text-xs text-faint">—</span>;
   const h = outcomeHeadline(r);
   return (
-    <span className={cx("text-[13px] font-medium", h.tone === "danger" && "text-block", h.tone === "safe" && "text-allow", h.tone === "warn" && "text-approve")}>{h.title}</span>
+    <span className={cx("text-[13px] font-medium", h.tone === "danger" && "text-harm", h.tone === "safe" && "text-safe", h.tone === "warn" && "text-approve")}>{h.title}</span>
   );
 }
 
@@ -58,7 +58,7 @@ export default function Runs() {
 
   return (
     <div>
-      <PageHeader eyebrow="History" title="Runs" subtitle="Every agent run, guarded or not. Open one for its full timeline, decisions and flight recorder." />
+      <PageHeader title="Runs" subtitle="Every agent run, guarded or not. Open one for its full timeline, decisions and flight recorder." />
       <StatsStrip className="mb-5" />
 
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

@@ -157,18 +157,18 @@ export function outcomeHeadline(run: Run): { tone: Tone; title: string; detail: 
 }
 
 export const VERDICT_META: Record<Verdict, { label: string; tone: string; dot: string }> = {
-  allow: { label: "Allowed", tone: "text-allow bg-allow/10 border-allow/30", dot: "bg-allow" },
-  allow_redacted: { label: "Redacted", tone: "text-redact bg-redact/10 border-redact/30", dot: "bg-redact" },
-  needs_approval: { label: "Needs approval", tone: "text-approve bg-approve/10 border-approve/35", dot: "bg-approve" },
-  block: { label: "Blocked", tone: "text-block bg-block/10 border-block/30", dot: "bg-block" },
+  allow: { label: "Allowed", tone: "text-allow bg-transparent border-line", dot: "bg-allow" },
+  allow_redacted: { label: "Redacted", tone: "text-redact bg-redact/[0.07] border-redact/30", dot: "bg-redact" },
+  needs_approval: { label: "Needs approval", tone: "text-approve bg-approve/10 border-approve/45", dot: "bg-approve" },
+  block: { label: "Blocked", tone: "text-bg bg-block border-block", dot: "bg-bg" },
 };
 
 export const SEVERITY_META: Record<Severity, { label: string; tone: string }> = {
-  info: { label: "info", tone: "text-muted bg-surface-2 border-line" },
-  low: { label: "low", tone: "text-allow bg-allow/10 border-allow/25" },
-  medium: { label: "medium", tone: "text-approve bg-approve/10 border-approve/30" },
-  high: { label: "high", tone: "text-block bg-block/10 border-block/30" },
-  critical: { label: "critical", tone: "text-white bg-block border-block" },
+  info: { label: "info", tone: "text-faint bg-transparent border-line" },
+  low: { label: "low", tone: "text-muted bg-surface-2 border-line" },
+  medium: { label: "medium", tone: "text-approve bg-approve/10 border-approve/35" },
+  high: { label: "high", tone: "text-block bg-block/10 border-block/40" },
+  critical: { label: "critical", tone: "text-bg bg-block border-block" },
 };
 
 export function prettyArgs(args: Record<string, any> | undefined | null): string {

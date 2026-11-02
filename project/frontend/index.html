@@ -4,20 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Kavach: a seatbelt for AI agents. Read-back approvals, exfiltration blocking and a tamper-evident flight recorder for every tool call." />
-    <meta name="theme-color" content="#0b1230" />
+    <meta name="theme-color" content="#08080a" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Devanagari:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
     <title>Kavach · A seatbelt for AI agents</title>
     <script>
       (function () {
         try {
+          // dark by default, like the landing page; a choice made with the toggle wins
           var t = localStorage.getItem("kavach-theme");
-          var dark = t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var dark = t ? t === "dark" : true;
           if (dark) document.documentElement.classList.add("dark");
         } catch (e) {}
       })();

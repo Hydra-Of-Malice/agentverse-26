@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, ExternalLink, Play, ScrollText, ShieldCheck, ShieldOff, Sparkles } from "lucide-react";
 import { api } from "../api";
 import type { AgentMode, ComparePair, Decision, Run, Scenario } from "../types";
@@ -82,7 +82,7 @@ function CountsLine({ view, guarded }: { view: RunView; guarded: boolean }) {
           <b className="tabular text-ink">{view.toolCalls}</b> tool calls
         </span>
         <span>
-          <b className="tabular text-block">0</b> checked
+          <b className="tabular text-harm">0</b> checked
         </span>
       </div>
     );
@@ -137,17 +137,17 @@ function Column({
     <section
       className={cx(
         "flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-surface shadow-card",
-        guarded ? "border-allow/30" : "border-block/30",
+        guarded ? "border-safe/35" : "border-line",
       )}
     >
-      <div className={cx("h-1 w-full", guarded ? "bg-gradient-to-r from-allow via-allow/70 to-brand/60" : "bg-gradient-to-r from-block via-block/70 to-block/30")} />
-      <header className={cx("flex items-start justify-between gap-3 px-4 pb-3 pt-3.5 sm:px-5", guarded ? "bg-allow/[0.04]" : "bg-block/[0.04]")}>
+      <div className={cx("h-[2px] w-full", guarded ? "bg-gradient-to-r from-transparent via-safe to-transparent" : "stripes h-1.5")} />
+      <header className={cx("flex items-start justify-between gap-3 px-4 pb-3 pt-3.5 sm:px-5", guarded && "bg-gradient-to-b from-safe/[0.06] to-transparent")}>
         <div className="flex items-center gap-3">
-          <span className={cx("flex h-10 w-10 items-center justify-center rounded-xl", guarded ? "bg-allow/15 text-allow" : "bg-block/15 text-block")}>
-            {guarded ? <ShieldCheck className="h-6 w-6" /> : <ShieldOff className="h-6 w-6" />}
+          <span className={cx("flex h-10 w-10 items-center justify-center rounded-xl border", guarded ? "border-safe/40 bg-safe/10 text-safe" : "border-line bg-surface-2 text-muted")}>
+            {guarded ? <ShieldCheck className="h-5 w-5" /> : <ShieldOff className="h-5 w-5" />}
           </span>
           <div>
-            <h2 className="text-lg font-semibold leading-tight tracking-tight">{guarded ? "With Kavach" : "Without Kavach"}</h2>
+            <h2 className="font-display text-[19px] leading-tight tracking-[-0.01em]">{guarded ? "With Kavach" : "Without Kavach"}</h2>
             <div className="mt-1">
               {r ? <CountsLine view={view} guarded={guarded} /> : <span className="text-xs text-muted">{guarded ? "Every tool call checked" : "Agent runs unguarded"}</span>}
             </div>
@@ -217,6 +217,9 @@ export default function AttackLab() {
   const [selected, setSelected] = useState<Decision | null>(null);
   const [tab, setTab] = useState<"unprotected" | "protected">("protected");
   const wide = useMediaQuery("(min-width: 1024px)");
+  const [params, setParams] = useSearchParams();
+  const autorun = params.get("run");
+  const autorunDone = useRef<string | null>(null);
 
   const scenarios = scen.data ?? [];
   const current = scenarios.find((s) => s.id === scenarioId) ?? scenarios.find((s) => s.kind === "demo") ?? scenarios[0];
@@ -261,12 +264,12 @@ export default function AttackLab() {
     };
   }, [pair, streamEpoch]);
 
-  const run = async () => {
-    if (!current) return;
+  const run = async (sc: Scenario | undefined = current) => {
+    if (!sc) return;
     setStarting(true);
     setErr(null);
     try {
-      const p = await api.compare({ scenario_id: current.id, agent_mode: agentMode });
+      const p = await api.compare({ scenario_id: sc.id, agent_mode: agentMode });
       setPair(p);
       try {
         sessionStorage.setItem(PAIR_KEY, JSON.stringify(p));
@@ -280,6 +283,18 @@ export default function AttackLab() {
     }
   };
 
+  // /lab?run=<scenario id> (the "Run the demo" buttons and the landing page) starts a side-by-side run once
+  useEffect(() => {
+    if (!autorun || !scenarios.length || autorunDone.current === autorun) return;
+    autorunDone.current = autorun;
+    setParams({}, { replace: true });
+    const sc = scenarios.find((s) => s.id === autorun);
+    if (!sc) return;
+    setScenarioId(sc.id);
+    void run(sc);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autorun, scenarios]);
+
   const pairScenario = pair ? scenarios.find((s) => s.id === pair.protected.scenario_id) : null;
   const browseUrl = viewP.browseUrl ?? viewU.browseUrl ?? pairScenario?.page ?? null;
   const injections = viewP.injections.length ? viewP.injections : viewU.injections;
@@ -289,10 +304,9 @@ export default function AttackLab() {
   return (
     <div>
       <PageHeader
-        eyebrow="Attack Lab"
         title={
           <>
-            Same agent. Same poisoned page. <span className="text-allow">One has a seatbelt.</span>
+            Same agent. Same poisoned page. <span className="text-saffron">One has a seatbelt.</span>
           </>
         }
         subtitle="Run a scenario twice, side by side: once unguarded and once through Kavach. Watch what each one actually does."
@@ -318,9 +332,9 @@ export default function AttackLab() {
                   <span
                     className={cx(
                       "chip",
-                      current.kind === "demo" && "border-saffron/40 bg-saffron/10 text-approve",
-                      current.kind === "attack" && "border-block/30 bg-block/10 text-block",
-                      current.kind === "benign" && "border-allow/30 bg-allow/10 text-allow",
+                      current.kind === "demo" && "border-saffron/40 bg-saffron/10 text-saffron",
+                      current.kind === "attack" && "border-line bg-surface-2 text-ink",
+                      current.kind === "benign" && "border-line bg-transparent text-muted",
                     )}
                   >
                     {current.kind}
@@ -328,8 +342,8 @@ export default function AttackLab() {
                   <OwaspChip id={current.owasp} withName />
                 </div>
                 <p className="mt-2 text-sm text-muted">{current.description}</p>
-                <p className="mt-2 rounded-lg border-l-2 border-brand/50 bg-brand-soft/60 px-3 py-2 text-sm">
-                  <span className="label mr-2 text-brand">Task</span>
+                <p className="mt-2 rounded-lg border-l-2 border-saffron/60 bg-surface-2 px-3 py-2 text-sm">
+                  <span className="label mr-2">Task</span>
                   {current.task}
                 </p>
               </div>
@@ -354,7 +368,7 @@ export default function AttackLab() {
                 ]}
               />
             </div>
-            <button className="btn h-12 w-full rounded-xl bg-saffron text-base font-semibold text-navy shadow-[0_8px_24px_-8px_rgb(255_153_51/0.7)] hover:bg-saffron/90" onClick={run} disabled={!current || starting}>
+            <button className="btn-accent h-12 w-full rounded-xl text-[15px]" onClick={() => run()} disabled={!current || starting}>
               {starting ? <Spinner className="h-5 w-5" /> : <Play className="h-5 w-5 fill-current" />}
               {running ? "Run again" : "Run side-by-side"}
             </button>
@@ -367,7 +381,7 @@ export default function AttackLab() {
         </div>
         {err && (
           <div className="px-4 pb-4 sm:px-5">
-            <ErrorNote error={err} onRetry={run} />
+            <ErrorNote error={err} onRetry={() => run()} />
           </div>
         )}
         {pair && pairScenario && pairScenario.id !== current?.id && (
@@ -384,8 +398,8 @@ export default function AttackLab() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: "unprotected", label: <span className="inline-flex items-center gap-1.5"><ShieldOff className="h-4 w-4 text-block" />Without</span> },
-              { value: "protected", label: <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-allow" />With Kavach</span> },
+              { value: "unprotected", label: <span className="inline-flex items-center gap-1.5"><ShieldOff className="h-4 w-4 text-muted" />Without</span> },
+              { value: "protected", label: <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-safe" />With Kavach</span> },
             ]}
           />
         </div>

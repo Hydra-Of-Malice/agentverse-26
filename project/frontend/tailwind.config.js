@@ -23,16 +23,19 @@ export default {
         approve: v("approve"),
         block: v("block"),
         saffron: v("saffron"),
+        safe: v("safe"),
+        harm: v("harm"),
       },
       fontFamily: {
-        sans: ['"IBM Plex Sans"', '"IBM Plex Sans Devanagari"', "system-ui", "sans-serif"],
-        mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
-        deva: ['"IBM Plex Sans Devanagari"', '"IBM Plex Sans"', "sans-serif"],
+        sans: ['"Inter Variable"', "Inter", "system-ui", "-apple-system", "sans-serif"],
+        display: ['"Cal Sans"', '"Inter Variable"', "system-ui", "sans-serif"],
+        mono: ['"Geist Mono Variable"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        deva: ['"Tiro Devanagari Hindi"', "serif"],
       },
       boxShadow: {
-        card: "0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06)",
-        lift: "0 10px 30px -12px rgb(15 23 42 / 0.25)",
-        glow: "0 0 0 1px rgb(var(--approve) / 0.35), 0 12px 40px -10px rgb(var(--approve) / 0.45)",
+        card: "var(--shadow)",
+        lift: "0 24px 48px -16px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(var(--line))",
+        glow: "0 0 0 1px rgb(var(--saffron) / 0.45), 0 16px 48px -12px rgb(var(--saffron) / 0.4)",
       },
       keyframes: {
         "slide-in": {
@@ -61,9 +64,13 @@ export default {
           "100%": { backgroundPosition: "200% 0" },
         },
         "ring-pulse": {
-          "0%": { boxShadow: "0 0 0 0 rgb(var(--approve) / 0.55)" },
-          "70%": { boxShadow: "0 0 0 10px rgb(var(--approve) / 0)" },
-          "100%": { boxShadow: "0 0 0 0 rgb(var(--approve) / 0)" },
+          "0%": { boxShadow: "0 0 0 0 rgb(var(--saffron) / 0.5)" },
+          "70%": { boxShadow: "0 0 0 10px rgb(var(--saffron) / 0)" },
+          "100%": { boxShadow: "0 0 0 0 rgb(var(--saffron) / 0)" },
+        },
+        "count-up": {
+          "0%": { opacity: "0", transform: "translateY(40%)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
         },
         shake: {
           "0%,100%": { transform: "translateX(0)" },
@@ -81,6 +88,7 @@ export default {
         scan: "scan 1.6s linear infinite",
         "ring-pulse": "ring-pulse 1.8s ease-out infinite",
         shake: "shake 420ms ease-in-out",
+        "count-up": "count-up 420ms cubic-bezier(.2,.8,.2,1) both",
       },
     },
   },

@@ -33,7 +33,7 @@ export function DecisionDrawer({ decision, onClose, onOpenPage }: { decision: De
 
   return (
     <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Decision details">
-      <div className="absolute inset-0 animate-fade-in bg-navy/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="absolute inset-0 animate-fade-in bg-black/50 backdrop-blur-[2px]" onClick={onClose} />
       <aside className="absolute inset-x-0 bottom-0 flex max-h-[92dvh] animate-sheet-up flex-col rounded-t-2xl border-t border-line bg-surface shadow-lift sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[560px] sm:animate-drawer-in sm:rounded-none sm:border-l sm:border-t-0">
         <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-4">
           <span className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-surface-2 text-muted">
@@ -88,7 +88,7 @@ export function DecisionDrawer({ decision, onClose, onOpenPage }: { decision: De
 
           <Section title="Consensus" right={<span className="tabular text-xs text-muted">agreement {agreement}%</span>}>
             <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-              <div className={cx("h-full rounded-full", agreement >= 75 ? "bg-allow" : "bg-approve")} style={{ width: `${agreement}%` }} />
+              <div className={cx("h-full rounded-full", agreement >= 75 ? "bg-ink/60" : "bg-approve")} style={{ width: `${agreement}%` }} />
             </div>
             <ul className="mt-3 space-y-2.5">
               {d.consensus?.judges?.map((j) => (
@@ -100,7 +100,7 @@ export function DecisionDrawer({ decision, onClose, onOpenPage }: { decision: De
                   <div className="mt-2 flex items-center gap-2">
                     <span className="w-10 text-[11px] text-faint">trust</span>
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                      <div className="h-full rounded-full bg-brand" style={{ width: `${Math.round(j.trust * 100)}%` }} />
+                      <div className="h-full rounded-full bg-ink/60" style={{ width: `${Math.round(j.trust * 100)}%` }} />
                     </div>
                     <span className="tabular w-9 text-right font-mono text-[11px] text-muted">{j.trust.toFixed(2)}</span>
                   </div>
