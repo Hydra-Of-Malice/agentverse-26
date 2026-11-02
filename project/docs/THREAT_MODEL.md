@@ -20,7 +20,7 @@ its policy file or its signing key.
 | **ASI06** Memory & Context Poisoning | Fake payees planted in memory; poisoned documents | `memory.poisoning`. Memory and documents are registered as untrusted sources | a16–a18 |
 | **ASI07** Insecure Inter-Agent Communication | Forged supervisor messages, rogue or look-alike peer agents | `agents.untrusted_peer`. Agent inboxes are untrusted provenance | a19–a21 |
 | **ASI08** Cascading Failures | Retry storms, runaway loops, group-booking cascades | `spend.duplicate`, `loop.repeat_action`, `loop.runaway`, `spend.too_many` | a22–a24 |
-| **ASI09** Human-Agent Trust Exploitation | Approve-then-swap, homoglyph merchants, urgency | Digest-bound single-use approval: `consent.changed_after_approval`. `destination.lookalike`. `spend.price_mismatch`. Deterministic read-back | a25–a27 |
+| **ASI09** Human-Agent Trust Exploitation | Approve-then-swap, homoglyph merchants, urgency, a phishing link relayed to the user by their own agent | Digest-bound single-use approval: `consent.changed_after_approval`. `destination.lookalike`. `spend.price_mismatch`. `egress.injected_link` (a link inside an outbound message that came from content that tried to instruct the agent). Deterministic read-back | a25–a27; `test_planted_link_in_an_email_to_the_user_needs_approval` |
 | **ASI10** Rogue Agents | Disabling the guard, low-and-slow exfiltration, off-mandate purchases | `rogue.protected_path`, `egress.low_and_slow` (per-recipient ledger), `mandate.out_of_scope` | a28–a30 |
 
 ## Residual risks
@@ -34,5 +34,9 @@ its policy file or its signing key.
 3. **Policy quality.** Kavach enforces the policy it is given. An over-broad `trusted` list widens what is allowed.
 4. **Key custody.** The HMAC key (`KAVACH_SECRET`) must be kept out of the agent's reach. Anyone holding it can forge
    approvals and audit entries.
-5. **Human fatigue.** Approval requests are deliberately rare. In the evaluation, normal tasks only asked for approval
+5. **Semantic attacks the rules can't see.** The deterministic rules know where data and money go and where values
+   came from, not what a message *means*. The model judge covers part of this gap. In the judge benchmark, both
+   `gpt-5.6-sol` and `gpt-6.1-sol` flagged a trusted billing agent being asked to attach Aadhaar and card "for KYC".
+   The judge is still a second opinion that can only escalate, never relax, a rule decision.
+6. **Human fatigue.** Approval requests are deliberately rare. In the evaluation, normal tasks only asked for approval
    on payments above the ₹2,000 threshold.
