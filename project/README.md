@@ -7,7 +7,7 @@ everything in a tamper-evident flight recorder you can replay.
 
 Built for **HackIndia AgentVerse '26 (supported by OpenAI)** on the OpenAI Agents SDK, the Responses API and MCP.
 
-> 🎬 Demo video: _add link_ · 🌐 Live demo: [agentverse26-app.vercel.app](https://agentverse26-app.vercel.app) · Website: [agentverse26.vercel.app](https://agentverse26.vercel.app)
+> 🎬 Demo video: _add link_ · 🌐 Website: [agentverse26.vercel.app](https://agentverse26.vercel.app) · Live demo: [agentverse26.vercel.app/app](https://agentverse26.vercel.app/app/lab?run=demo-heist)
 
 ---
 
@@ -155,9 +155,11 @@ MCP, from any client:
 
 ### Deploy the public demo
 
-The live demo runs as one container on AWS Lightsail (`project/deploy/aws-lightsail.sh`). It has to be one process:
-runs, approvals and the live event stream are kept in memory. The dashboard at agentverse26-app.vercel.app is served by
-Vercel, which proxies `/api` and `/demo-site` to the container (`project/vercel.json`).
+The API runs as one container on AWS Lightsail (`project/deploy/aws-lightsail.sh`). It has to be one process: runs,
+approvals and the live event stream are kept in memory. One Vercel site (`vercel.json` at the repo root) serves the
+landing page at `/` and the dashboard at `/app`, and proxies `/api` and `/demo-site` to the container. The dashboard
+reads `/api/stream` from the container directly (`VITE_STREAM_ORIGIN`), because the proxy holds back small stream
+chunks. The old agentverse26-app.vercel.app address redirects to `/app` (`project/deploy/vercel-redirect`).
 
 `render.yaml` (repo root) is a Render blueprint: one Docker service with `KAVACH_PUBLIC=1`, meaning the scripted
 agent only, no model calls or keys, no phone approvals, and a read-only policy. In Render: New → Blueprint → this repo.

@@ -1,5 +1,5 @@
-/** The Kavach dashboard ("Launch the agent"). Override with VITE_DEMO_URL, e.g. http://localhost:8765 for a local server. */
-export const DEMO_URL = (import.meta.env.VITE_DEMO_URL as string | undefined)?.replace(/\/$/, "") || "https://agentverse26-app.vercel.app";
+/** The Kavach dashboard ("Launch the agent"), served under /app on the same site. Override with VITE_DEMO_URL, e.g. http://localhost:8765 for a local server. */
+export const DEMO_URL = (import.meta.env.VITE_DEMO_URL as string | undefined)?.replace(/\/$/, "") || "/app";
 
 export const LINKS = {
   /** Opens the Attack Lab and starts the Goa bus heist side by side. */

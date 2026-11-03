@@ -28,3 +28,6 @@ runs/
 # kavach runtime data
 project/data/
 *.egg-info/
+
+# vercel
+.vercel

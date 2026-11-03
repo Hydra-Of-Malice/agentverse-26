@@ -54,7 +54,10 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Kavach", version=__version__, lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+# KAVACH_CORS_ORIGINS: extra comma-separated origins, e.g. the hosted website, which reads /api/stream directly.
+CORS_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173",
+                *filter(None, (o.strip() for o in os.getenv("KAVACH_CORS_ORIGINS", "").split(",")))]
+app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
                    allow_methods=["*"], allow_headers=["*"])
 
 

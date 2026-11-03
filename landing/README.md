@@ -23,14 +23,15 @@ npm run dev          # http://localhost:5180
 npm run build        # static site in dist/
 ```
 
-Live at **https://agentverse26.vercel.app**. "Launch the agent" opens the hosted dashboard at
-https://agentverse26-app.vercel.app and starts the Goa bus heist. To point the buttons at a local server instead:
+Live at **https://agentverse26.vercel.app**. "Launch the agent" opens the dashboard on the same site, at
+https://agentverse26.vercel.app/app, and starts the Goa bus heist. To point the buttons at a local server instead:
 
 ```bash
 VITE_DEMO_URL=http://localhost:8765 npm run build
 ```
 
-`dist/` deploys to any static host (Vercel, Netlify, Render static site, GitHub Pages).
+`dist/` deploys to any static host. The live site is built from the repo root (`vercel.json`), which adds the
+dashboard under `/app` and proxies `/api` to the Kavach server.
 
 ## The page, top to bottom
 

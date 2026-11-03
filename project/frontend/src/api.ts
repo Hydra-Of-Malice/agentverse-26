@@ -217,6 +217,9 @@ export async function downloadAuditExport(runId: string): Promise<void> {
 }
 
 const STREAM_IDLE_MS = 45_000; // server sends ": ping" every 15 s
+// Same origin by default. The hosted site connects straight to the API server: Vercel's proxy holds back
+// small stream chunks, so an approval request could sit unseen until the next ping flushed it.
+const STREAM_URL = `${(import.meta.env.VITE_STREAM_ORIGIN ?? "").replace(/\/$/, "")}/api/stream`;
 
 /**
  * Subscribe to the global event stream (GET /api/stream, `event: kavach`).
@@ -278,7 +281,7 @@ export function subscribe(onEvent: (e: KavachEvent) => void, onStatus?: (s: Stre
       };
       onStatus?.(attempt ? "reconnecting" : "connecting");
       try {
-        const res = await fetch("/api/stream", { signal: c.signal, cache: "no-store", headers: { Accept: "text/event-stream" } });
+        const res = await fetch(STREAM_URL, { signal: c.signal, cache: "no-store", headers: { Accept: "text/event-stream" } });
         if (!res.ok || !res.body) throw new Error(`stream HTTP ${res.status}`);
         attempt = 0;
         onStatus?.("open");

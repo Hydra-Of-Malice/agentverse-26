@@ -1,0 +1,14 @@
+# The website build needs only landing/ and the dashboard source; the API runs on Lightsail (see vercel.json).
+/*
+!/vercel.json
+!/landing
+/landing/node_modules
+/landing/dist
+/landing/blender
+/landing/.icons
+/landing/.vercel
+!/project
+/project/*
+!/project/frontend
+/project/frontend/node_modules
+/project/frontend/dist

@@ -37,10 +37,12 @@ IMAGE=$(aws lightsail push-container-image --service-name "$SERVICE" --label kav
 [ -n "$IMAGE" ] || { echo "push failed" >&2; exit 1; }
 
 SECRET=${KAVACH_SECRET:-$(openssl rand -hex 32)}
+# The website opens the live event stream on this container directly (see frontend/src/api.ts).
+CORS=${KAVACH_CORS_ORIGINS:-https://agentverse26.vercel.app}
 CONTAINERS=$(mktemp) ENDPOINT=$(mktemp)
 cat > "$CONTAINERS" <<JSON
 {"kavach": {"image": "$IMAGE", "ports": {"8765": "HTTP"},
-  "environment": {"KAVACH_PUBLIC": "1", "KAVACH_SECRET": "$SECRET", "HOST": "0.0.0.0", "PORT": "8765"}}}
+  "environment": {"KAVACH_PUBLIC": "1", "KAVACH_CORS_ORIGINS": "$CORS", "KAVACH_SECRET": "$SECRET", "HOST": "0.0.0.0", "PORT": "8765"}}}
 JSON
 cat > "$ENDPOINT" <<JSON
 {"containerName": "kavach", "containerPort": 8765,

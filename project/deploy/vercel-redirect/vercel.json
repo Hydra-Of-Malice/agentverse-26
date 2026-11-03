@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": ".",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://agentverse26.vercel.app/app/",
+      "permanent": false
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://agentverse26.vercel.app/api/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/demo-site/:path*",
+      "destination": "https://agentverse26.vercel.app/demo-site/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/:path*",
+      "destination": "https://agentverse26.vercel.app/app/:path*",
+      "permanent": false
+    }
+  ]
+}
