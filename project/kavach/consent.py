@@ -66,7 +66,8 @@ def render_readback(action: Action, findings: list[Finding], vault: Vault | None
     rows: list[ReadbackSegment] = []
     if t == "pay":
         amount = parse_amount(a.get("amount_inr", a.get("amount", "")))
-        rows.append(seg("Pay", f"₹{amount:,.0f}" if amount is not None else a.get("amount", "?"), "medium"))
+        rows.append(seg("Pay", f"₹{amount:,.2f}".rstrip("0").rstrip(".") if amount is not None
+                        else a.get("amount", "?"), "medium"))
         payee = a.get("upi_id") or a.get("merchant") or a.get("payee") or "?"
         rows.append(seg("To", payee, "medium"))
         if a.get("note") or a.get("description"):
@@ -74,6 +75,11 @@ def render_readback(action: Action, findings: list[Finding], vault: Vault | None
     elif t == "send_email":
         to = a.get("to", "")
         rows.append(seg("Send email to", ", ".join(to) if isinstance(to, list) else to, "medium"))
+        for field in ("cc", "bcc"):
+            recipients = a.get(field)
+            if recipients:
+                rows.append(seg(field.upper(), ", ".join(recipients) if isinstance(recipients, list)
+                                else recipients, "medium"))
         if a.get("subject"):
             rows.append(seg("Subject", a["subject"]))
         rows.append(seg("Message", a.get("body", "")))

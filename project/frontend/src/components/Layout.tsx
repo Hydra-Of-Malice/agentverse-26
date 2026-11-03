@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -22,6 +22,7 @@ import {
 import { ShieldMark, Wordmark } from "./Logo";
 import { useApp } from "../store";
 import { useTheme } from "../lib/theme";
+import { useDialogFocus } from "../lib/hooks";
 import { cx } from "../lib/format";
 import { DEMO_SCENARIO, REPO_URL, SITE_URL } from "../lib/links";
 import { ApprovalDock } from "./ApprovalDock";
@@ -88,11 +89,16 @@ function StatusDot({ tone }: { tone: "live" | "warn" | "down" }) {
 }
 
 function useConnection() {
-  const { mode, reason, health, backendUp, stream } = useApp();
+  const { mode, reason, health, backendUp, stream, polling } = useApp();
   if (mode === "mock")
     return { tone: "warn" as const, label: reason === "auto" ? "Server offline" : "Simulated data", detail: "Running on in-browser mock data" };
   if (!backendUp) return { tone: "down" as const, label: "Server unreachable", detail: "GET /api/health is failing" };
-  if (stream !== "open") return { tone: "warn" as const, label: stream === "connecting" ? "Connecting…" : "Reconnecting…", detail: "Live event stream" };
+  if (stream !== "open")
+    return {
+      tone: "warn" as const,
+      label: stream === "connecting" ? "Connecting…" : "Reconnecting…",
+      detail: polling ? "Live stream down · refreshing every few seconds" : "Live event stream",
+    };
   return { tone: "live" as const, label: "Connected", detail: `Kavach v${health?.version ?? "0.1"}${health?.public ? " · public demo" : ""}` };
 }
 
@@ -223,8 +229,36 @@ function MockBanner() {
   );
 }
 
+/** Live mode only: say so when the event stream has been down for a few seconds (pages keep refreshing). */
+function StreamBanner() {
+  const { mode, backendUp, polling, stream } = useApp();
+  const down = mode === "live" && (polling || !backendUp);
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!down) {
+      setShow(false);
+      return;
+    }
+    const t = setTimeout(() => setShow(true), 4000); // don't flash on a quick reconnect
+    return () => clearTimeout(t);
+  }, [down]);
+  return (
+    <div role="status" aria-live="polite">
+      {show && (
+        <div className="border-b border-line bg-surface-2/70 px-4 py-2 text-center text-[12.5px] text-muted">
+          {backendUp
+            ? `${stream === "open" ? "Live updates may be delayed." : "Live updates are reconnecting."} This page and pending approvals refresh every few seconds.`
+            : "The Kavach server isn't answering right now. Showing the last data loaded; retrying automatically."}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Layout() {
   const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useDialogFocus(menu, open, () => setOpen(false));
   const loc = useLocation();
   const { ready } = useApp();
   const title = pageTitle(loc.pathname);
@@ -244,9 +278,9 @@ export function Layout() {
       </aside>
 
       {open && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="absolute inset-0 animate-fade-in bg-black/60 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-[280px] animate-drawer-left shadow-lift">
+          <div ref={menu} className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] animate-drawer-left shadow-lift">
             <Sidebar onNavigate={() => setOpen(false)} />
             <button className="absolute right-3 top-3.5 rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-ink" onClick={() => setOpen(false)} aria-label="Close menu">
               <X className="h-4 w-4" />
@@ -258,7 +292,7 @@ export function Layout() {
       <div className="lg:pl-[256px]">
         <header className="sticky top-0 z-20 border-b border-line bg-bg/80 backdrop-blur-md">
           <div className="flex h-14 items-center gap-2 px-3 sm:px-6">
-            <button className="btn-ghost -ml-1 h-8 w-8 p-0 text-muted lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+            <button className="btn-ghost -ml-1 h-8 w-8 p-0 text-muted lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} aria-haspopup="dialog">
               <Menu className="h-[18px] w-[18px]" />
             </button>
             <Link to="/" className="lg:hidden" aria-label="Kavach overview">
@@ -282,6 +316,7 @@ export function Layout() {
           </div>
         </header>
         <MockBanner />
+        <StreamBanner />
         <main className="mx-auto max-w-[1360px] px-4 pb-24 pt-6 sm:px-6 sm:pt-8 lg:px-8">
           {ready ? (
             <ErrorBoundary resetKey={loc.pathname}>

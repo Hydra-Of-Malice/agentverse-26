@@ -79,7 +79,7 @@ PATTERNS: dict[str, re.Pattern[str]] = {
     "GSTIN": re.compile(r"(?<![A-Za-z0-9])\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z](?![A-Za-z0-9])"),
     "PHONE": re.compile(r"(?<![\d+])(?:\+91[\s\-]?|0)?[6-9]\d{4}[\s\-]?\d{5}(?![\d])"),
     "EMAIL": re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+"),
-    "PASSPORT": re.compile(r"(?<![A-Za-z0-9])[A-PR-WY][1-9]\d{2}\d{4}[1-9](?![A-Za-z0-9])"),
+    "PASSPORT": re.compile(r"(?<![A-Za-z0-9])[A-PR-WY][1-9]\d{6}(?![A-Za-z0-9])"),
     "VOTER_ID": re.compile(r"(?<![A-Za-z0-9])[A-Z]{3}\d{7}(?![A-Za-z0-9])"),
     "CVV": re.compile(r"(?i)\b(?:cvv|cvc|card\s*verification)\D{0,12}(\d{3,4})\b"),
     "BANK_ACCOUNT": re.compile(r"(?i)\b(?:a/?c|account)\s*(?:no\.?|number|#)?\s*[:\-]?\s*(\d{9,18})\b"),

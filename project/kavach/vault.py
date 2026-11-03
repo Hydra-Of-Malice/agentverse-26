@@ -16,7 +16,7 @@ import urllib.parse
 from dataclasses import dataclass, field
 from typing import Any
 
-from .canonical import registrable
+from .canonical import host_of, primary_destinations
 from .pii import LABELS, SENSITIVE, find_pii, mask, normalize
 
 HANDLE_RE = re.compile(r"⟦([A-Z_]+)_(\d+)⟧")
@@ -55,6 +55,8 @@ def destination_matches(pattern: str, destination: str) -> bool:
     """`domain:yatrakart.in` permits the domain itself, any email/url/sub-domain under it."""
     p_kind, _, p_val = pattern.partition(":")
     d_kind, _, d_val = destination.partition(":")
+    if p_kind == d_kind == "url":
+        return p_val == d_val  # URL paths and queries are case-sensitive.
     p_val, d_val = p_val.lower(), d_val.lower()
     if p_kind == "domain":
         if d_kind == "domain":
@@ -63,8 +65,8 @@ def destination_matches(pattern: str, destination: str) -> bool:
             host = d_val.split("@", 1)[-1]
             return host == p_val or host.endswith("." + p_val)
         if d_kind == "url":
-            host = re.sub(r"^[a-z]+://", "", d_val).split("/")[0].split(":")[0]
-            return registrable(host) == p_val or host.endswith("." + p_val)
+            host = host_of(d_val)
+            return bool(host) and (host == p_val or host.endswith("." + p_val))
         return False
     if p_kind == d_kind:
         if p_val.startswith("*@"):
@@ -74,10 +76,10 @@ def destination_matches(pattern: str, destination: str) -> bool:
 
 
 def allowed(patterns: list[str], destinations: list[str]) -> bool:
-    """True if every *primary* destination (not the derived `domain:` duplicates) is covered by a pattern."""
+    """True if every concrete destination is covered by a pattern."""
     if not destinations:
         return True
-    primary = [d for d in destinations if not d.startswith("domain:")] or destinations
+    primary = primary_destinations(destinations)
     for d in primary:
         if not any(destination_matches(p, d) for p in patterns):
             return False
@@ -135,7 +137,7 @@ def _all_text(obj: Any) -> str:
     if isinstance(obj, str):
         return obj
     if isinstance(obj, dict):
-        return "\n".join(_all_text(v) for v in obj.values())
+        return "\n".join(_all_text(part) for item in obj.items() for part in item)
     if isinstance(obj, (list, tuple)):
         return "\n".join(_all_text(v) for v in obj)
     return "" if obj is None else str(obj)
@@ -232,6 +234,10 @@ class Vault:
         for s in self.secrets.values():
             n = s.normalized.upper()
             if len(n) < 6:
+                # Short secrets cannot use fuzzy numeric fingerprints without matching unrelated order numbers.
+                # Exact, bounded occurrences still must be stopped (in particular a three-digit CVV).
+                if n and re.search(r"(?<![A-Za-z0-9])" + re.escape(s.value) + r"(?![A-Za-z0-9])", text, re.I):
+                    hits.append((s, "raw"))
                 continue
             for how, view in views:
                 hay = view.upper()
@@ -245,7 +251,8 @@ class Vault:
         rehydrated: list[Secret] = []
         withheld: list[Secret] = []
         for s in self.handles_in(obj):
-            (rehydrated if s.allowed_destinations and allowed(s.allowed_destinations, destinations) else withheld).append(s)
+            (rehydrated if destinations and s.allowed_destinations
+             and allowed(s.allowed_destinations, destinations) else withheld).append(s)
 
         def fn(text: str) -> str:
             for s in rehydrated:
@@ -280,7 +287,7 @@ class Vault:
         Coverage is measured with 4-character windows of the secret across all chunks, so labels or padding between
         the pieces ("part 1: ABCDE", "part 2: F1234F") do not hide the leak.
         """
-        chunks = self._streams.get(recipient, []) + [self._chunk(obj)]
+        chunks = self._streams.get(self._stream_recipient(recipient), []) + [self._chunk(obj)]
         hits = []
         for s in self.secrets.values():
             n = s.normalized.upper()
@@ -297,8 +304,14 @@ class Vault:
         return hits
 
     def commit_stream(self, recipient: str, obj: Any) -> None:
+        recipient = self._stream_recipient(recipient)
         self._streams.setdefault(recipient, []).append(self._chunk(obj)[:2048])
         self._streams[recipient] = self._streams[recipient][-50:]
+
+    @staticmethod
+    def _stream_recipient(recipient: str) -> str:
+        # Paths and query strings are controlled by one host; changing them must not reset disclosure history.
+        return f"domain:{host_of(recipient[4:])}" if recipient.startswith("url:") else recipient.lower()
 
     def ledger_rows(self) -> list[dict[str, Any]]:
         return [vars(r).copy() for r in self.ledger.values()]

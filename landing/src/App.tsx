@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
-import { ScrollTrigger, gsap, reducedMotion, startSmoothScroll } from "./lib/motion";
+import { ScrollTrigger, destroySmoothScroll, gsap, reducedMotion, startSmoothScroll } from "./lib/motion";
 import { intro, measureMarkers } from "./three/director";
 import type { Stage } from "./three/Stage";
 import { Loader } from "./components/Loader";
@@ -19,8 +19,6 @@ import { Integrate } from "./sections/Integrate";
 import { Hackathon } from "./sections/Hackathon";
 import { Finale } from "./sections/Finale";
 
-let booted = false;
-
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -30,30 +28,64 @@ export function App() {
   const [webgl, setWebgl] = useState(true);
 
   useEffect(() => {
-    if (booted || !canvas.current) return;
-    booted = true;
+    if (!canvas.current) return;
+    let cancelled = false;
+    let sceneReady = false;
+    let contextLost = false;
+    let stage: Stage | undefined;
+    const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
     ScrollTrigger.config({ ignoreMobileResize: true });
     startSmoothScroll().stop();
     ScrollTrigger.addEventListener("refresh", measureMarkers);
 
-    const minTime = new Promise((r) => setTimeout(r, reducedMotion ? 200 : 1500));
+    let minimumTimer: ReturnType<typeof setTimeout>;
+    const minTime = new Promise<void>((r) => { minimumTimer = setTimeout(r, reducedMotion ? 200 : 1500); });
+    // Bound the entire boot, including the scene's code download and fonts. Late assets can
+    // still fill in after the content is usable; a stalled connection never traps the visitor.
+    const LOAD_BUDGET_MS = 9000;
+    let budgetTimer: ReturnType<typeof setTimeout>;
+    const budget = new Promise<void>((r) => { budgetTimer = setTimeout(r, LOAD_BUDGET_MS); });
     const el = canvas.current;
-    (async () => {
+    const scene = (async () => {
       try {
         const { Stage } = await import("./three/Stage");
-        const stage: Stage = new Stage(el);
-        await Promise.all([stage.load(setProgress), document.fonts.ready, minTime]);
-        stage.start();
+        if (cancelled) return;
+        stage = new Stage(el);
+        stage.onContextLost(() => {
+          contextLost = true;
+          console.warn("[kavach] WebGL context lost, showing the poster instead.");
+          if (!cancelled) setWebgl(false);
+        });
+        await stage.load((value) => { if (!cancelled) setProgress(value); });
+        if (!cancelled && !contextLost) {
+          stage.start();
+          sceneReady = true;
+          setWebgl(true);
+        }
       } catch (err) {
         console.warn("[kavach] WebGL scene unavailable, showing the poster instead.", err);
-        setWebgl(false);
-        await Promise.all([document.fonts.ready, minTime]);
+        stage?.dispose();
+        if (!cancelled) setWebgl(false);
       }
+    })();
+    void Promise.race([Promise.all([scene, document.fonts.ready, minTime]), budget]).then(() => {
+      if (cancelled) return;
+      clearTimeout(budgetTimer);
+      if (!sceneReady) setWebgl(false);
       setProgress(1);
       setReady(true);
-    })();
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(minimumTimer);
+      clearTimeout(budgetTimer);
+      stage?.dispose();
+      ScrollTrigger.removeEventListener("refresh", measureMarkers);
+      destroySmoothScroll();
+      history.scrollRestoration = previousRestoration;
+    };
   }, []);
 
   // the hairlines between sections draw outward from the centre

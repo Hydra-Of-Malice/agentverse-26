@@ -17,9 +17,9 @@ import {
 } from "lucide-react";
 import { api, downloadAuditExport } from "../api";
 import type { AuditEntry } from "../types";
-import { useApp, useKavachEvent } from "../store";
+import { useApp, useKavachEvent, useResync } from "../store";
 import { useAsync, useNow } from "../lib/hooks";
-import { ago, argsSummary, cx, inr, shortHash, timeOf } from "../lib/format";
+import { ago, argsSummary, cx, inr, scrollBehavior, shortHash, timeOf } from "../lib/format";
 import { CopyButton, EmptyState, ErrorNote, JsonBlock, PageHeader, ProtectedTag, Spinner } from "../components/ui";
 
 type EntryState = "ok" | "broken" | "unverifiable";
@@ -70,6 +70,7 @@ function entrySummary(e: AuditEntry): string {
 
 function AuditChooser() {
   const runs = useAsync(() => api.runs(), []);
+  useResync(() => void runs.reload());
   const now = useNow(30_000);
   return (
     <div>
@@ -118,6 +119,7 @@ function AuditView({ runId }: { runId: string }) {
     if (reloadTimer.current) clearTimeout(reloadTimer.current);
     reloadTimer.current = setTimeout(() => void rep.reload(), 300);
   });
+  useResync(() => void rep.reload());
 
   const data = rep.data;
   const entries = data?.entries ?? [];
@@ -141,7 +143,7 @@ function AuditView({ runId }: { runId: string }) {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-idx="${cursor}"]`);
     if (!box || !el || box.scrollHeight <= box.clientHeight + 4) return;
     const top = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2;
-    box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    box.scrollTo({ top: Math.max(0, top), behavior: scrollBehavior() });
   }, [cursor]);
 
   const tamper = async () => {
@@ -150,7 +152,7 @@ function AuditView({ runId }: { runId: string }) {
       const r = await api.tamper(runId);
       await rep.reload();
       setShakeKey((k) => k + 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
       toast({ tone: "danger", title: `Entry #${r.seq} edited`, body: "The stored entry was changed without re-signing. Watch verification fail." });
     } catch (e: any) {
       toast({ tone: "danger", title: "Tamper demo failed", body: e?.message });

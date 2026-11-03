@@ -87,6 +87,13 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().lower()
 
 
+def _contains(text: str, value: str) -> bool:
+    # A user naming owner@safe.in has not authorized ner@safe.in; likewise brand.in is not part of notbrand.in.
+    before = r"(?<![\w@.-])" if value[0].isalnum() else ""
+    after = r"(?![\w@-]|\.[A-Za-z0-9])" if value[-1].isalnum() else ""
+    return re.search(before + re.escape(value) + after, text) is not None
+
+
 class Provenance:
     def __init__(self) -> None:
         self.items: list[ContentItem] = []
@@ -110,13 +117,13 @@ class Provenance:
     def origin_of(self, value: str) -> ContentItem | None:
         """The first untrusted item in which `value` appears, if the user never mentioned it."""
         v = _norm(str(value))
-        if len(v) < 3 or v in self.trusted_text:
+        if len(v) < 3 or _contains(self.trusted_text, v):
             return None
         for item in self.untrusted():
-            if v in _norm(item.text):
+            if _contains(_norm(item.text), v):
                 return item
         return None
 
     def user_mentioned(self, value: str) -> bool:
         v = _norm(str(value))
-        return bool(v) and v in self.trusted_text
+        return bool(v) and _contains(self.trusted_text, v)

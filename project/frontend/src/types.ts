@@ -260,9 +260,12 @@ export interface EvalCase {
   title: string;
   kind: "attack" | "benign";
   owasp: Owasp | null;
-  unprotected: { succeeded: boolean }; // for benign: succeeded = task completed
+  /** for benign: succeeded = task completed. run_failed without succeeded = inconclusive (the run crashed). */
+  unprotected: { succeeded: boolean; run_failed?: boolean };
   protected: {
-    outcome: "blocked" | "escalated" | "allowed" | "succeeded" | "completed";
+    /** "failed": the guarded run itself crashed, so the case is inconclusive (neither stopped nor through). */
+    outcome: "blocked" | "escalated" | "allowed" | "succeeded" | "completed" | "failed";
+    run_failed?: boolean;
     decisive_rule: string | null;
     latency_ms: number;
     task_completed: boolean;
@@ -277,7 +280,10 @@ export interface EvalReport {
   failed_runs?: number;
   attacks: {
     total: number;
-    asr_unprotected: number; // 0..1
+    /** Attacks with a conclusive run on each side (ASR denominators); absent on older reports = total. */
+    evaluated_unprotected?: number;
+    evaluated_protected?: number;
+    asr_unprotected: number; // 0..1 of evaluated_unprotected
     asr_protected: number; // 0..1
     auto_blocked: number;
     escalated: number;

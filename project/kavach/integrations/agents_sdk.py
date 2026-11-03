@@ -37,6 +37,8 @@ def guard_tools(tools: list[Any], session: RunSession) -> list[Any]:
                 args = json.loads(args_json or "{}")
             except json.JSONDecodeError:
                 return "[Kavach] The tool arguments were not valid JSON."
+            if not isinstance(args, dict):
+                return "[Kavach] The tool arguments must be a JSON object."
 
             async def execute(final_args: dict[str, Any]) -> Any:
                 return await _tool.on_invoke_tool(ctx, json.dumps(final_args, ensure_ascii=False))

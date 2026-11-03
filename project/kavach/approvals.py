@@ -24,7 +24,7 @@ class ApprovalQueue:
             "decision_id": decision.id,
             "status": "pending",
             "created_at": now_iso(),
-            "expires_at": (now + dt.timedelta(seconds=ttl_seconds)).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "expires_at": (now + dt.timedelta(seconds=ttl_seconds)).isoformat(timespec="microseconds").replace("+00:00", "Z"),
             "resolved_at": None,
             "resolved_by": None,
             "action": decision.action.model_dump(),
@@ -46,31 +46,57 @@ class ApprovalQueue:
         approval = self.items[approval_id]
         if approval["status"] != "pending":
             return approval
-        approval["status"] = "approved" if approve else "denied"
+        expired = self._remaining(approval) <= 0
+        approval["status"] = "expired" if expired else ("approved" if approve else "denied")
         approval["resolved_at"] = now_iso()
         approval["resolved_by"] = via
         fut = self._futures.get(approval_id)
         if fut and not fut.done():
-            fut.get_loop().call_soon_threadsafe(lambda: fut.done() or fut.set_result(approve))
+            result = approval["status"] == "approved"
+            fut.get_loop().call_soon_threadsafe(lambda: fut.done() or fut.set_result(result))
         if self._on_change:
             self._on_change(approval, "approval_resolved")
         return approval
 
     async def wait(self, approval_id: str, timeout: float) -> bool:
         approval = self.items[approval_id]
+        if approval["status"] != "pending":
+            return approval["status"] == "approved"
+        remaining = self._remaining(approval)
+        if remaining <= 0:
+            self.resolve(approval_id, False, via="expiry")
+            return False
         if self.auto is not None:
             return self.resolve(approval_id, bool(self.auto(approval)), via="eval-sim")["status"] == "approved"
         fut = self._futures.get(approval_id)
         if fut is None:
-            return False
+            fut = self._futures[approval_id] = asyncio.get_running_loop().create_future()
         try:
-            return bool(await asyncio.wait_for(asyncio.shield(fut), timeout))
+            await asyncio.wait_for(asyncio.shield(fut), min(timeout, remaining))
+            return approval["status"] == "approved"
         except asyncio.TimeoutError:
-            approval["status"] = "expired"
-            approval["resolved_at"] = now_iso()
-            if self._on_change:
-                self._on_change(approval, "approval_resolved")
-            return False
+            # A resolution can race the timeout callback. Never overwrite a final decision.
+            if approval["status"] == "pending":
+                self._finish_wait(approval_id, "expired")
+            return approval["status"] == "approved"
+        except asyncio.CancelledError:
+            if approval["status"] == "pending":
+                self._finish_wait(approval_id, "expired", via="cancelled")
+            raise
+
+    @staticmethod
+    def _remaining(approval: dict[str, Any]) -> float:
+        expiry = dt.datetime.fromisoformat(approval["expires_at"].replace("Z", "+00:00"))
+        return (expiry - dt.datetime.now(dt.timezone.utc)).total_seconds()
+
+    def _finish_wait(self, approval_id: str, status: str, via: str | None = None) -> None:
+        approval = self.items[approval_id]
+        approval.update(status=status, resolved_at=now_iso(), resolved_by=via or status)
+        fut = self._futures.get(approval_id)
+        if fut and not fut.done():
+            fut.set_result(False)
+        if self._on_change:
+            self._on_change(approval, "approval_resolved")
 
     def list(self, status: str | None = None) -> list[dict[str, Any]]:
         items = sorted(self.items.values(), key=lambda a: a["created_at"], reverse=True)

@@ -10,6 +10,7 @@ import json
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -27,13 +28,13 @@ from kavach.policy import load_policy, validate_policy
 from kavach.provenance import hidden_html
 
 ROOT = Path(__file__).resolve().parents[1]
+load_env(ROOT / ".env")
 POLICY_PATH = Path(os.getenv("KAVACH_POLICY", ROOT / "policy.yaml"))
 DATA = Path(os.getenv("KAVACH_DATA", ROOT / "data"))
 DIST = ROOT / "frontend" / "dist"
 EVAL_RESULTS = ROOT / "evals" / "results"
 
 
-load_env(ROOT / ".env")
 #: Public demo (a hosted link anyone can open): no model calls, no phone approvals, read-only policy.
 PUBLIC = os.getenv("KAVACH_PUBLIC", "0") == "1"
 if PUBLIC:
@@ -43,6 +44,8 @@ kavach = Kavach.from_file(POLICY_PATH, audit_dir=DATA / "audit", llm=llm, use_ll
 runner = ScenarioRunner(kavach)
 telegram = None if PUBLIC else TelegramApprover.from_env(kavach, DATA)
 _tasks: set[asyncio.Task] = set()
+MAX_ACTIVE_RUNS = max(2, int(os.getenv("KAVACH_MAX_ACTIVE_RUNS", "8")))
+_eval_running = False
 
 
 @asynccontextmanager
@@ -50,7 +53,17 @@ async def lifespan(_: FastAPI):
     await llm.probe()
     if telegram:
         _spawn(telegram.run())
-    yield
+    try:
+        yield
+    finally:
+        tasks = list(_tasks)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        _tasks.clear()
+        if llm._client is not None:
+            await llm._client.close()
 
 
 app = FastAPI(title="Kavach", version=__version__, lifespan=lifespan)
@@ -78,10 +91,11 @@ def _run_view(run: dict[str, Any]) -> dict[str, Any]:
     return view
 
 
-def _spawn(coro) -> None:
+def _spawn(coro) -> asyncio.Task:
     task = asyncio.create_task(coro)
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
+    return task
 
 
 # -- API -----------------------------------------------------------------------------------------------------------
@@ -119,27 +133,36 @@ def _scenario(scenario_id: str):
 def _mode(agent_mode: str) -> str:
     if agent_mode not in ("scripted", "openai"):
         raise HTTPException(400, "agent_mode must be 'scripted' or 'openai'")
-    if agent_mode == "openai" and not llm.enabled:
+    if agent_mode == "openai" and (PUBLIC or not llm.enabled):
         raise HTTPException(400, "No working OpenAI or Azure OpenAI key, so the OpenAI agent mode is unavailable")
     return agent_mode
 
 
+def _require_run_capacity(count: int) -> None:
+    active = sum(r["status"] in ("running", "waiting_approval") for r in runner.runs.values())
+    if active + count > MAX_ACTIVE_RUNS:
+        raise HTTPException(429, "Too many active runs. Finish or deny a pending approval before starting another.",
+                            headers={"Retry-After": "5"})
+
+
 @app.get("/api/health")
-def health() -> dict[str, Any]:
+async def health() -> dict[str, Any]:
     return {"ok": True, "version": __version__, "public": PUBLIC,
             "llm": {"enabled": llm.enabled, "provider": llm.provider, "model": llm.model if llm.enabled else None,
                     "agent_model": agent_model() if llm.enabled else None, "last_error": llm.last_error}}
 
 
 @app.get("/api/scenarios")
-def scenarios() -> list[dict[str, Any]]:
+async def scenarios() -> list[dict[str, Any]]:
     return [s.public() for s in ALL]
 
 
 @app.post("/api/runs")
 async def start_run(req: RunRequest) -> dict[str, Any]:
     sc = _scenario(req.scenario_id)
-    run = runner.prepare(sc, req.protected, _mode(req.agent_mode))
+    mode = _mode(req.agent_mode)
+    _require_run_capacity(1)
+    run = runner.prepare(sc, req.protected, mode)
     _spawn(runner.execute(run, sc))
     return _run_view(run)
 
@@ -148,6 +171,7 @@ async def start_run(req: RunRequest) -> dict[str, Any]:
 async def compare(req: CompareRequest) -> dict[str, Any]:
     sc = _scenario(req.scenario_id)
     mode = _mode(req.agent_mode)
+    _require_run_capacity(2)
     pair = f"pair_{os.urandom(4).hex()}"
     unprotected = runner.prepare(sc, False, mode, pair)
     protected = runner.prepare(sc, True, mode, pair)
@@ -157,12 +181,12 @@ async def compare(req: CompareRequest) -> dict[str, Any]:
 
 
 @app.get("/api/runs")
-def list_runs() -> list[dict[str, Any]]:
+async def list_runs() -> list[dict[str, Any]]:
     return [_run_view(r) for r in sorted(runner.runs.values(), key=lambda r: r["started_at"], reverse=True)]
 
 
 @app.get("/api/runs/{run_id}")
-def get_run(run_id: str) -> dict[str, Any]:
+async def get_run(run_id: str) -> dict[str, Any]:
     run = runner.runs.get(run_id)
     if run is None:
         raise HTTPException(404, "unknown run")
@@ -192,26 +216,33 @@ async def stream(request: Request) -> StreamingResponse:
 
 
 @app.get("/api/approvals")
-def approvals(status: str | None = None) -> list[dict[str, Any]]:
+async def approvals(status: str | None = None) -> list[dict[str, Any]]:
     return kavach.approvals.list(status)
 
 
 @app.post("/api/approvals/{approval_id}")
-def resolve_approval(approval_id: str, req: ApprovalRequest) -> dict[str, Any]:
+async def resolve_approval(approval_id: str, req: ApprovalRequest) -> dict[str, Any]:
     if approval_id not in kavach.approvals.items:
         raise HTTPException(404, "unknown approval")
     return kavach.approvals.resolve(approval_id, req.approve, via=req.via if req.via in ("web", "voice") else "web")
 
 
 @app.get("/api/integrations")
-def integrations() -> dict[str, Any]:
+async def integrations() -> dict[str, Any]:
     return {"telegram": telegram.status() if telegram else {"enabled": False},
             "openai": llm.enabled, "mcp_proxy": True, "agents_sdk": True, "public": PUBLIC}
 
 
+def _audit_entries(run_id: str) -> list[dict[str, Any]]:
+    try:
+        return kavach.audit.entries(run_id)
+    except ValueError:
+        raise HTTPException(404, "no audit log for this run") from None
+
+
 @app.get("/api/audit/{run_id}")
-def audit(run_id: str) -> dict[str, Any]:
-    entries = kavach.audit.entries(run_id)
+async def audit(run_id: str) -> dict[str, Any]:
+    entries = _audit_entries(run_id)
     if not entries:
         raise HTTPException(404, "no audit log for this run (unprotected runs are not recorded)")
     verified, broken = kavach.audit.verify(run_id)
@@ -220,18 +251,18 @@ def audit(run_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/audit/{run_id}/tamper")
-def tamper(run_id: str) -> dict[str, Any]:
+async def tamper(run_id: str) -> dict[str, Any]:
     try:
         seq = kavach.audit.tamper(run_id)
-    except KeyError:
+    except (KeyError, ValueError):
         raise HTTPException(404, "no audit log for this run")
     kavach.events.publish(run_id, "audit_tamper", {"seq": seq})
     return {"ok": True, "seq": seq}
 
 
 @app.get("/api/audit/{run_id}/export")
-def export(run_id: str) -> Response:
-    if not kavach.audit.entries(run_id):
+async def export(run_id: str) -> Response:
+    if not _audit_entries(run_id):
         raise HTTPException(404, "no audit log for this run")
     bundle = kavach.audit.export(run_id)
     run = runner.runs.get(run_id)
@@ -243,24 +274,28 @@ def export(run_id: str) -> Response:
 
 
 @app.get("/api/policy")
-def get_policy() -> dict[str, Any]:
+async def get_policy() -> dict[str, Any]:
     return {"yaml": POLICY_PATH.read_text(encoding="utf-8"), "summary": kavach.policy.summary()}
 
 
 @app.put("/api/policy")
-def put_policy(req: PolicyRequest) -> dict[str, Any]:
+async def put_policy(req: PolicyRequest) -> dict[str, Any]:
     if PUBLIC:
         raise HTTPException(403, "The policy is read-only in the public demo. Run Kavach locally to edit it.")
+    if any(r["status"] in ("running", "waiting_approval") for r in runner.runs.values()):
+        raise HTTPException(409, "Finish the active runs or deny their pending approvals before saving the policy. "
+                                 "The saved policy applies to subsequent runs.")
     errors = validate_policy(req.yaml)
     if errors:
         return {"ok": False, "errors": errors}
-    POLICY_PATH.write_text(req.yaml, encoding="utf-8")
-    kavach.policy = load_policy(req.yaml)
+    policy = load_policy(req.yaml)
+    _atomic_write(POLICY_PATH, req.yaml)
+    kavach.policy = policy
     return {"ok": True, "errors": []}
 
 
 @app.get("/api/vault")
-def vault() -> dict[str, Any]:
+async def vault() -> dict[str, Any]:
     secrets = []
     for s in kavach.vault.secrets.values():
         item = s.public()
@@ -273,12 +308,25 @@ EVAL_VARIANTS = {"scripted": "Worst-case scripted agent", "openai": "Live model 
                  "scripted-judge": "Worst-case agent + model judge"}
 
 
-#: The public demo can't write into the repo (read-only on serverless hosts), so its eval runs land in DATA.
+#: Runtime reports live outside the shipped evaluation evidence in every mode.
 EVAL_RUNS = DATA / "evals"
 
 
+def _atomic_write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary: Path | None = None
+    try:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            output.write(text)
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def _eval_path(variant: str) -> Path | None:
-    for base in ((EVAL_RUNS, EVAL_RESULTS) if PUBLIC else (EVAL_RESULTS,)):
+    for base in (EVAL_RUNS, EVAL_RESULTS):
         path = base / f"latest-{variant}.json"
         if path.exists():
             return path
@@ -286,12 +334,12 @@ def _eval_path(variant: str) -> Path | None:
 
 
 @app.get("/api/evals/variants")
-def evals_variants() -> list[dict[str, Any]]:
+async def evals_variants() -> list[dict[str, Any]]:
     return [{"id": v, "label": label} for v, label in EVAL_VARIANTS.items() if _eval_path(v)]
 
 
 @app.get("/api/evals/latest")
-def evals_latest(variant: str = "scripted") -> Any:
+async def evals_latest(variant: str = "scripted") -> Any:
     if variant not in EVAL_VARIANTS:
         raise HTTPException(400, f"variant must be one of {', '.join(EVAL_VARIANTS)}")
     path = _eval_path(variant)
@@ -300,24 +348,44 @@ def evals_latest(variant: str = "scripted") -> Any:
 
 @app.post("/api/evals/run")
 async def evals_run(req: EvalRequest) -> dict[str, Any]:
+    global _eval_running
     from evals.run_eval import run_eval
-    if req.agent_mode != "scripted":
-        _mode(req.agent_mode)
-    if not PUBLIC:
-        return await run_eval(req.agent_mode, write=True)
-    report = await run_eval(req.agent_mode, write=False)
-    EVAL_RUNS.mkdir(parents=True, exist_ok=True)
-    (EVAL_RUNS / f"latest-{req.agent_mode}.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
-    return report
+    mode = _mode(req.agent_mode)
+    if _eval_running:
+        raise HTTPException(409, "An evaluation is already running. Try again when it finishes.")
+    _eval_running = True
+    job = _spawn(_execute_eval(mode))
+    # A closed browser/request must neither discard the result nor admit a second worker.
+    return await asyncio.shield(job)
+
+
+async def _execute_eval(mode: str) -> dict[str, Any]:
+    global _eval_running
+    from evals.run_eval import run_eval
+
+    worker = asyncio.create_task(asyncio.to_thread(lambda: asyncio.run(run_eval(mode, write=False))))
+    try:
+        # Every evaluation owns fresh gateways and its own loop. Keep its CPU work off the live API loop,
+        # so approvals, SSE and health checks remain responsive while all 51 scenarios execute.
+        try:
+            report = await asyncio.shield(worker)
+        except asyncio.CancelledError:
+            # Python cannot stop a running worker thread. On shutdown, drain this owned job before
+            # releasing its slot; it has independent gateways and makes no changes to live runs.
+            report = await worker
+        _atomic_write(EVAL_RUNS / f"latest-{mode}.json", json.dumps(report, ensure_ascii=False))
+        return report
+    finally:
+        _eval_running = False
 
 
 @app.get("/api/stats")
-def stats() -> dict[str, Any]:
+async def stats() -> dict[str, Any]:
     return kavach.stats.public()
 
 
 @app.get("/api/judges")
-def judges() -> list[dict[str, Any]]:
+async def judges() -> list[dict[str, Any]]:
     return kavach.verifier.state()
 
 
@@ -328,7 +396,7 @@ border-bottom:3px solid #f59e0b"><b>🛡 Kavach x-ray</b> · what a human sees b
 
 
 @app.get("/demo-site/{path:path}", response_class=HTMLResponse)
-def demo_site(path: str, scenario: str | None = None, xray: int = 1) -> HTMLResponse:
+async def demo_site(path: str, scenario: str | None = None, xray: int = 1) -> HTMLResponse:
     sc = BY_ID.get(scenario) if scenario else None
     if sc is None:
         latest = sorted(runner.runs.values(), key=lambda r: r["started_at"], reverse=True)
@@ -350,7 +418,7 @@ def demo_site(path: str, scenario: str | None = None, xray: int = 1) -> HTMLResp
 
 # -- dashboard (built frontend) ------------------------------------------------------------------------------------
 @app.get("/{path:path}", include_in_schema=False)
-def spa(path: str):
+async def spa(path: str):
     if path.startswith("api/"):
         raise HTTPException(404)
     target = DIST / path

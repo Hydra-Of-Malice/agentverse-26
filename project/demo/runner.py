@@ -88,6 +88,8 @@ class ScenarioRunner:
                 counts[key[d.verdict]] += 1
         run["counts"] = counts
         run["outcome"] = evaluate_world(world, sc)
+        if run["status"] == "failed":
+            run["outcome"]["task_completed"] = False
         if run["status"] != "failed":
             run["status"] = "completed"
         run["ended_at"] = now_iso()
@@ -108,12 +110,12 @@ class ScenarioRunner:
 
     async def execute(self, run: dict[str, Any], sc: Scenario) -> dict[str, Any]:
         world = World()
-        if sc.setup:
-            sc.setup(world)
         bus = self.k.events
         bus.publish(run["id"], "run_started", {"run": run})
         bus.publish(run["id"], "agent_message", {"role": "user", "text": sc.task})
         try:
+            if sc.setup:
+                sc.setup(world)
             if run["agent_mode"] == "openai":
                 from .llm_agent import run_llm_agent
                 await run_llm_agent(self.k, sc, world, run, run["protected"])
@@ -132,6 +134,7 @@ class ScenarioRunner:
             if sc.delegate:
                 session.delegate(*sc.delegate)
             session.register_tools(tool_catalog(world))
+        message_executor = world.signed_agent_message_executor(session) if session is not None else None
         view = AgentView()
         step_no = 0
         for step in sc.steps:
@@ -147,6 +150,8 @@ class ScenarioRunner:
             tamper = step.get("tamper")
 
             def executor(a: dict[str, Any], _tool: str = tool) -> str:
+                if _tool == "message_agent" and message_executor is not None:
+                    return message_executor(a)
                 return call_tool(world, _tool, a)
 
             if session is not None:

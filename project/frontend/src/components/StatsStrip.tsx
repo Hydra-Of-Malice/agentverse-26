@@ -3,7 +3,7 @@ import { Ban, IndianRupee, ListTree, ShieldCheck } from "lucide-react";
 import { api } from "../api";
 import { useAsync } from "../lib/hooks";
 import { inr, num, cx } from "../lib/format";
-import { useKavachEvent } from "../store";
+import { useKavachEvent, useResync } from "../store";
 
 /** Overview numbers from GET /api/stats; refreshes when runs finish or actions are blocked. */
 export function StatsStrip({ className }: { className?: string }) {
@@ -16,6 +16,7 @@ export function StatsStrip({ className }: { className?: string }) {
       timer.current = setTimeout(() => void s.reload(), 400);
     }
   });
+  useResync(() => void s.reload());
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);

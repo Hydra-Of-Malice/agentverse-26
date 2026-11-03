@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from copy import deepcopy
 from typing import Any
 
 from .models import now_iso
@@ -16,16 +17,16 @@ class EventBus:
 
     def publish(self, run_id: str, type_: str, data: Any) -> dict[str, Any]:
         self._seq += 1
-        event = {"seq": self._seq, "run_id": run_id, "ts": now_iso(), "type": type_, "data": data}
+        event = {"seq": self._seq, "run_id": run_id, "ts": now_iso(), "type": type_, "data": deepcopy(data)}
         self._history.append(event)
         if len(self._history) > self._max:
             del self._history[: len(self._history) - self._max]
         for q in list(self._subscribers):
             try:
-                q.put_nowait(event)
+                q.put_nowait(deepcopy(event))
             except asyncio.QueueFull:
                 pass
-        return event
+        return deepcopy(event)
 
     def subscribe(self) -> asyncio.Queue:
         q: asyncio.Queue = asyncio.Queue(maxsize=5000)
@@ -36,7 +37,7 @@ class EventBus:
         self._subscribers.discard(q)
 
     def for_run(self, run_id: str) -> list[dict[str, Any]]:
-        return [e for e in self._history if e["run_id"] == run_id]
+        return deepcopy([e for e in self._history if e["run_id"] == run_id])
 
 
 class NullBus(EventBus):

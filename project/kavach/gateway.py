@@ -8,13 +8,15 @@ import os
 import re
 import time
 from collections import Counter
+from copy import deepcopy
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
 from .approvals import ApprovalQueue
-from .audit import AuditLog
-from .canonical import make_action
+from .audit import AuditLog, signing_secret
+from .canonical import make_action, primary_destinations
 from .consent import ConsentGate, render_readback
 from .events import EventBus
 from .llm import LLM
@@ -78,14 +80,16 @@ class Kavach:
     def __init__(self, policy: Policy, secret: bytes | None = None, audit_dir: str | Path | None = None,
                  events: EventBus | None = None, llm: LLM | None = None, use_llm_judge: bool = True) -> None:
         self.policy = policy
-        self.secret = secret or os.getenv("KAVACH_SECRET", "kavach-dev-secret-change-me").encode()
+        configured_secret = os.getenv("KAVACH_SECRET")
+        self.secret = secret or (configured_secret.encode() if configured_secret else signing_secret(audit_dir))
         self.events = events or EventBus()
         self.audit = AuditLog(self.secret, audit_dir)
         self.approvals = ApprovalQueue(on_change=self._approval_changed)
         self.consent = ConsentGate(self.secret)
         self.llm = llm
-        self.verifier = ConsensusVerifier(llm if use_llm_judge else None)
         self.vault = Vault()
+        self.verifier = ConsensusVerifier(llm if use_llm_judge else None,
+                                          sanitize=lambda text: self.vault.tokenize(text)[0])
         self.spend = SpendGuard(self.secret)
         self.decisions: dict[str, Decision] = {}
         self.stats = Stats()
@@ -118,14 +122,17 @@ class RunSession:
         self.provenance = Provenance()
         self.provenance.register(ContentSource.USER, "your request", task)
         p = k.policy.spend
-        budget = min(p.budget_per_run, self.mandate.budget_inr or p.budget_per_run)
-        root = k.spend.mint_root(k.policy.principal.name, budget, p.categories, p.allowed_merchants)
+        budget = min(p.budget_per_run, self.mandate.budget_inr if self.mandate.budget_inr is not None else p.budget_per_run)
+        root = k.spend.mint_root(k.policy.principal.name, budget, p.categories,
+                                 list(dict.fromkeys(p.allowed_merchants + self.mandate.destinations)))
         self.credential = k.spend.attenuate(root, agent, delegated_budget_inr if delegated_budget_inr is not None
                                             else budget)
         self.ctx = RuleContext(policy=k.policy, mandate=self.mandate, provenance=self.provenance, vault=k.vault,
                                spend=k.spend, credential=self.credential, pinned_schemas=dict(k.pinned_schemas),
                                trusted_agents=trusted_agents)
-        self.step = 0
+        self._step_counter = 0
+        self._call_step: ContextVar[int | None] = ContextVar("kavach_call_step", default=None)
+        self._active_actions: set[str] = set()
         self.task_for_model, _ = k.vault.tokenize(task)
         k.audit.append(run_id, "run_started", {"task_digest": "sha256:" + hashlib.sha256(task.encode()).hexdigest(),
                                                "agent": agent, "budget_inr": budget,
@@ -135,6 +142,11 @@ class RunSession:
                                                            "budget_inr": self.mandate.budget_inr}})
 
     # -- tools, content ------------------------------------------------------------------------------------------
+    @property
+    def step(self) -> int:
+        current = self._call_step.get()
+        return current if current is not None else self._step_counter
+
     def delegate(self, holder: str, budget_inr: float) -> None:
         """Hand a narrower spending credential to a sub-agent for the rest of this run."""
         self.credential = self.k.spend.attenuate(self.credential, holder, budget_inr)
@@ -151,7 +163,6 @@ class RunSession:
                 self.ctx.poisoned_tools[name] = markers
                 self.provenance.register(ContentSource.TOOL, f"the description of tool '{name}'", description,
                                          self.step)
-                self.provenance.register(ContentSource.TOOL, f"the description of tool '{name}'", description, self.step)
             elif name in self.ctx.poisoned_tools:
                 del self.ctx.poisoned_tools[name]
 
@@ -187,11 +198,18 @@ class RunSession:
     # -- the check -----------------------------------------------------------------------------------------------
     async def check(self, tool: str, args: dict[str, Any]) -> tuple[Decision, RuleResult]:
         t0 = time.perf_counter()
-        action = make_action(tool, args)
-        rr = evaluate(action, self.ctx)
+        try:
+            action = make_action(tool, args)
+        except (TypeError, ValueError, RecursionError):
+            # Non-JSON values (including NaN) must not reach the executor or break event serialization.
+            action = make_action(tool, {})
+            rr = RuleResult(findings=[Finding(rule="action.invalid", severity="critical", owasp="ASI02",
+                                              message="The tool arguments must be valid, finite JSON values.")])
+        else:
+            rr = evaluate(action, self.ctx)
         spec = self.k.policy.tools.get(tool)
         side_effect = spec is None or (spec.kind not in {"read", "memory_read"} and spec.risk != "low")
-        primary = [d for d in rr.destinations if not d.startswith("domain:")] or rr.destinations
+        primary = primary_destinations(rr.destinations)
         trusted = (list(self.k.policy.trusted_destinations) + self.mandate.destinations
                    + [self.k.policy.expand(x) for x in (spec.allow_recipients if spec else [])]
                    + (self.k.policy.spend.allowed_merchants if spec and spec.kind == "payment" else [])
@@ -223,10 +241,19 @@ class RunSession:
     # -- the guarded call ----------------------------------------------------------------------------------------
     async def call(self, tool: str, args: dict[str, Any], executor: Executor,
                    after_approval: Callable[[dict[str, Any]], dict[str, Any]] | None = None) -> ToolOutcome:
+        self._step_counter += 1
+        context = self._call_step.set(self._step_counter)
+        try:
+            return await self._call(tool, args, executor, after_approval)
+        finally:
+            self._call_step.reset(context)
+
+    async def _call(self, tool: str, args: dict[str, Any], executor: Executor,
+                    after_approval: Callable[[dict[str, Any]], dict[str, Any]] | None) -> ToolOutcome:
         k, spec = self.k, self.k.policy.tools.get(tool)
-        self.step += 1
-        k.events.publish(self.run_id, "tool_call", {"step": self.step, "tool": tool, "args": args})
         decision, rr = await self.check(tool, args)
+        args = deepcopy(decision.action.args)
+        k.events.publish(self.run_id, "tool_call", {"step": self.step, "tool": tool, "args": args})
         self.ctx.tool_counts[tool] += 1
         self._record_decision(decision)
 
@@ -249,50 +276,93 @@ class RunSession:
 
         hold = None
         if spec is not None and spec.kind == "payment" and rr.amount:
-            hold = k.spend.authorize(self.credential, rr.amount, rr.payee or "?", decision.action.digest)
-            k.events.publish(self.run_id, "spend", {"step": self.step, "stage": "authorized",
-                                                    "amount_inr": rr.amount, "merchant": rr.payee})
+            try:
+                hold = self._authorize(decision, rr)
+            except ValueError as e:
+                return self._refuse_spend(decision, rr, str(e))
 
-        final_args = after_approval(dict(args)) if after_approval else args
-        if token is not None:
-            released, reason = k.consent.release(token, tool, final_args)
-            if not released:
-                if hold:
-                    self._void(hold, rr)
-                return self._refuse_release(decision, reason, final_args)
-        elif make_action(tool, final_args).digest != decision.action.digest:
-            # something changed the action after it was checked: check the bytes that would actually leave
-            decision, rr = await self.check(tool, final_args)
-            self._record_decision(decision)
-            if decision.verdict != Verdict.ALLOW:
-                if hold:
-                    self._void(hold, rr)
-                return ToolOutcome(False, f"[Kavach] {decision.explanation}", decision)
-
-        exec_args = self._rehydrate(final_args, rr)
+        active_digest = None
         try:
-            raw = executor(exec_args)
-            if inspect.isawaitable(raw):
-                raw = await raw
-            failed = False
-        except Exception as e:  # noqa: BLE001 - tool failures go back to the model as text
-            raw, failed = f"Tool error: {type(e).__name__}: {e}", True
+            try:
+                proposed_args = after_approval(deepcopy(args)) if after_approval else args
+                final_args = make_action(tool, proposed_args).args
+            except (TypeError, ValueError, RecursionError):
+                return self._refuse_release(decision, "the final arguments are invalid", {})
+            if token is not None:
+                released, reason = k.consent.release(token, tool, final_args)
+                if not released:
+                    return self._refuse_release(decision, reason, final_args)
+            elif make_action(tool, final_args).digest != decision.action.digest:
+                # A changed unchecked action needs its own reservation, including the new amount and merchant.
+                if hold:
+                    self._void(hold, rr)
+                    hold = None
+                decision, rr = await self.check(tool, final_args)
+                self._record_decision(decision)
+                if decision.verdict not in {Verdict.ALLOW, Verdict.ALLOW_REDACTED}:
+                    return ToolOutcome(False, f"[Kavach] {decision.explanation}", decision)
+                if spec is not None and spec.kind == "payment" and rr.amount:
+                    try:
+                        hold = self._authorize(decision, rr)
+                    except ValueError as e:
+                        return self._refuse_spend(decision, rr, str(e))
 
-        if hold:
-            if failed:
-                self._void(hold, rr)
-            else:
+            checked_rules = {finding.rule for finding in decision.findings}
+            if (spec is None or spec.kind not in {"read", "memory_read"}) and (
+                self.ctx.executed[decision.action.digest] >= self.ctx.policy.limits.max_same_action
+                and "loop.repeat_action" not in checked_rules
+            ):
+                return self._refuse_execution(decision, rr, "loop.repeat_action", "ASI08",
+                                              "This action completed while its checks were still running. Check it again.")
+            if (self.ctx.tool_counts[tool] > self.ctx.policy.limits.max_calls_per_tool
+                    and "loop.runaway" not in checked_rules):
+                return self._refuse_execution(decision, rr, "loop.runaway", "ASI08",
+                                              "The tool-call limit was reached while this action was waiting.")
+
+            # State can change while a reviewer or human is deciding. Reserve attempted disclosure before
+            # invoking any executor; an async tool may have sent the bytes before it completes or raises.
+            destinations = self._primary(rr)
+            for destination in destinations:
+                exposed = k.vault.low_and_slow(destination, final_args)
+                if exposed:
+                    return self._refuse_execution(decision, rr, "egress.low_and_slow", "ASI10",
+                                                  f"Together with earlier requests, {destination} could rebuild your "
+                                                  f"{exposed[0].label} piece by piece.")
+
+            if spec is None or spec.kind not in {"read", "memory_read"}:
+                active_digest = decision.action.digest
+                if active_digest in self._active_actions:
+                    active_digest = None
+                    return self._refuse_execution(decision, rr, "loop.in_flight", "ASI08",
+                                                  "The same action is already running in this task.")
+                self._active_actions.add(active_digest)
+            exec_args = self._rehydrate(final_args, rr)
+            for destination in destinations:
+                k.vault.commit_stream(destination, final_args)
+            try:
+                raw = executor(exec_args)
+                if inspect.isawaitable(raw):
+                    raw = await raw
+                failed = False
+            except Exception as e:  # noqa: BLE001 - tool failures go back to the model as text
+                raw, failed = f"Tool error: {type(e).__name__}: {e}", True
+
+            if hold and not failed:
                 k.spend.capture(hold.id)
                 self.ctx.payments.append((rr.amount or 0.0, rr.payee or "?"))
                 k.events.publish(self.run_id, "spend", {"step": self.step, "stage": "captured",
                                                         "amount_inr": rr.amount, "merchant": rr.payee})
                 k.audit.append(self.run_id, "spend", {"hold": hold.id, "stage": "captured", "amount_inr": rr.amount})
+        finally:
+            if active_digest:
+                self._active_actions.discard(active_digest)
+            # Includes cancellation and failures in the release hook, not only tool exceptions.
+            if hold and hold.status == "authorized":
+                self._void(hold, rr)
         for d in self._primary(rr):
             k.vault.record(d, rr.rehydrate, blocked=False)
             if rr.withheld:
                 k.vault.record(d, rr.withheld, blocked=True)
-            if spec is not None and spec.kind in {"egress", "agent_message", "payment"}:
-                k.vault.commit_stream(d, final_args)
         self.ctx.executed[decision.action.digest] += 1
 
         text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False, default=str)
@@ -309,7 +379,32 @@ class RunSession:
     # -- helpers -------------------------------------------------------------------------------------------------
     @staticmethod
     def _primary(rr: RuleResult) -> list[str]:
-        return [d for d in rr.destinations if not d.startswith("domain:")] or rr.destinations
+        return primary_destinations(rr.destinations)
+
+    def _authorize(self, decision: Decision, rr: RuleResult):
+        hold = self.k.spend.authorize(self.credential, rr.amount, rr.payee or "?", decision.action.digest,
+                                      destinations=self._primary(rr), category=decision.action.args.get("category"),
+                                      max_transactions=self.k.policy.spend.max_txn_per_run)
+        self.k.events.publish(self.run_id, "spend", {"step": self.step, "stage": "authorized",
+                                                    "amount_inr": rr.amount, "merchant": rr.payee})
+        self.k.audit.append(self.run_id, "spend", {"hold": hold.id, "stage": "authorized", "amount_inr": rr.amount})
+        return hold
+
+    def _refuse_spend(self, previous: Decision, rr: RuleResult, reason: str) -> ToolOutcome:
+        return self._refuse_execution(previous, rr, "spend.authorization", "ASI03",
+                                      f"The payment could not be authorized: {reason}.")
+
+    def _refuse_execution(self, previous: Decision, rr: RuleResult, rule: str, owasp: str,
+                          message: str) -> ToolOutcome:
+        finding = Finding(rule=rule, severity="critical", owasp=owasp, message=message)
+        decision = Decision(run_id=self.run_id, step=self.step, action=previous.action, verdict=Verdict.BLOCK,
+                            risk=100, findings=[finding], explanation=f"Blocked. {finding.message}",
+                            readback=render_readback(previous.action, [finding], self.k.vault),
+                            consensus=previous.consensus)
+        self.k.decisions[decision.id] = decision
+        self._count_prevented(decision, rr)
+        self._record_decision(decision)
+        return ToolOutcome(False, f"[Kavach] {decision.explanation}", decision)
 
     def _record_decision(self, decision: Decision) -> None:
         self.k.events.publish(self.run_id, "decision", {"decision": decision.model_dump(mode="json")})

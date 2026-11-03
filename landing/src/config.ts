@@ -1,5 +1,10 @@
-/** The Kavach dashboard ("Launch the agent"), served under /app on the same site. Override with VITE_DEMO_URL, e.g. http://localhost:8765 for a local server. */
-export const DEMO_URL = (import.meta.env.VITE_DEMO_URL as string | undefined)?.replace(/\/$/, "") || "/app";
+/**
+ * The Kavach dashboard ("Launch the agent"), served under /app on the same site in production. The landing dev
+ * server has no /app, so `npm run dev` points at the dashboard's own dev server instead. Override either with
+ * VITE_DEMO_URL, e.g. http://localhost:8765 for a local Kavach server that serves the dashboard.
+ */
+export const DEMO_URL =
+  (import.meta.env.VITE_DEMO_URL as string | undefined)?.replace(/\/$/, "") || (import.meta.env.DEV ? "http://localhost:5173" : "/app");
 
 export const LINKS = {
   /** Opens the Attack Lab and starts the Goa bus heist side by side. */

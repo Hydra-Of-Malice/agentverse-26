@@ -38,7 +38,7 @@ const COVERAGE: Record<Owasp, string> = {
   ASI04: "Tool schemas are pinned by hash, so a rug-pull (changed description or new parameter) is caught; unknown agents are escalated.",
   ASI05: "Shell and code patterns (remote script pipes, secret-file reads, audit deletion) are denied by policy.",
   ASI06: "Memory writes that carry instructions from web content are blocked; recalled memory keeps its provenance.",
-  ASI07: "Inter-agent messages must be signed; approval tokens are single-use and replay-proof.",
+  ASI07: "Protected demo messages are authenticated by the signed-message adapter. Recipients verify the payload, run, sender, expiry and single-use nonce; install the adapter for your own agent transport.",
   ASI08: "Duplicate-payment detection, rate limits and loop guards stop runaway cascades.",
   ASI09: "Deterministic read-back from the canonical action, approval bound to the digest: the 'approve ₹499, send ₹4,999' switch is refused.",
   ASI10: "Confusable folding (pаytm.com, paypa1.in), policy-tamper protection and a tamper-evident flight recorder.",

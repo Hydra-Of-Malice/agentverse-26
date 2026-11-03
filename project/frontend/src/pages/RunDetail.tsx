@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, GitCompareArrows, ScrollText } from "lucide-react";
 import { api } from "../api";
 import type { Decision, Run } from "../types";
-import { eventStore, useApp, useRunEvents } from "../store";
+import { eventStore, useResync, useRunEvents } from "../store";
 import { useAsync } from "../lib/hooks";
 import { buildRunView } from "../lib/timeline";
 import { cx, dateTime, duration, ms } from "../lib/format";
@@ -18,16 +18,8 @@ export default function RunDetail() {
   const detail = useAsync(() => api.run(id), [id]);
   const [selected, setSelected] = useState<Decision | null>(null);
   const events = useRunEvents(id);
-  const { streamEpoch } = useApp();
-  const epoch0 = useRef(streamEpoch);
-  useEffect(() => {
-    // re-sync after a stream reconnect (events may have been missed)
-    if (streamEpoch !== epoch0.current) {
-      epoch0.current = streamEpoch;
-      void detail.reload();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [streamEpoch]);
+  // re-sync after a stream reconnect, or by polling while it is down (events may have been missed)
+  useResync(() => void detail.reload());
 
   useEffect(() => {
     if (detail.data?.events) eventStore.addMany(detail.data.events);

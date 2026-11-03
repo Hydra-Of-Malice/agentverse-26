@@ -24,11 +24,15 @@ npm run build        # static site in dist/
 ```
 
 Live at **https://agentverse26.vercel.app**. "Launch the agent" opens the dashboard on the same site, at
-https://agentverse26.vercel.app/app, and starts the Goa bus heist. To point the buttons at a local server instead:
+https://agentverse26.vercel.app/app, and starts the Goa bus heist.
 
-```bash
-VITE_DEMO_URL=http://localhost:8765 npm run build
-```
+Locally, the buttons follow the build:
+
+| Command | "Launch the agent" goes to |
+|---|---|
+| `npm run dev` | `http://localhost:5173` (the dashboard dev server: `cd project/frontend && npm run dev`, with the Kavach server on :8765 for live data, or `?mock=1`) |
+| `npm run build` | `/app` on the same host, like production. `vite preview` has no `/app`; serve `dist/` with the dashboard copied into `dist/app` the way `vercel.json` does |
+| `VITE_DEMO_URL=http://localhost:8765 npm run build` | a local Kavach server that serves the dashboard |
 
 `dist/` deploys to any static host. The live site is built from the repo root (`vercel.json`), which adds the
 dashboard under `/app` and proxies `/api` to the Kavach server.

@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, RotateCcw, Save } from "lucide-react";
+import { AlertCircle, CheckCircle2, Lock, RotateCcw, Save } from "lucide-react";
 import { api } from "../api";
 import { useApp } from "../store";
-import { useAsync } from "../lib/hooks";
+import { useAsync, useLocalState } from "../lib/hooks";
 import { cx } from "../lib/format";
 import { ErrorNote, PageHeader, Spinner } from "../components/ui";
 
 const LINE_H = 20; // px, shared by gutter and textarea
 
 export default function Policy() {
-  const { toast } = useApp();
+  const { toast, health } = useApp();
+  // The hosted public demo serves the policy read-only (PUT /api/policy answers 403).
+  const readOnly = !!health?.public;
   const doc = useAsync(() => api.policy(), []);
+  // Tab moves focus by default so the editor is never a keyboard trap; indenting with Tab is opt-in.
+  const [tabIndents, setTabIndents] = useLocalState("kavach-policy-tab-indents", false);
+  const tabEscaped = useRef(false);
   const [text, setText] = useState("");
   const [orig, setOrig] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
@@ -26,7 +31,8 @@ export default function Policy() {
     }
   }, [doc.data, orig]);
 
-  const dirty = text !== orig;
+  const dirty = !readOnly && text !== orig;
+  const canSave = dirty && !saving;
   const lineCount = text.split("\n").length;
   const errorLines = useMemo(() => {
     const s = new Set<number>();
@@ -38,6 +44,7 @@ export default function Policy() {
   }, [errors]);
 
   const save = async () => {
+    if (readOnly) return;
     setSaving(true);
     try {
       const r = await api.savePolicy(text);
@@ -45,12 +52,18 @@ export default function Policy() {
       if (r.ok) {
         setOrig(text);
         setSavedAt(Date.now());
-        toast({ tone: "safe", title: "Policy saved", body: "New rules apply to the next tool call." });
+        toast({ tone: "safe", title: "Policy saved", body: "New rules apply from the next run. A run already in progress keeps the policy it started with." });
         const fresh = await api.policy();
         doc.setData(fresh);
       }
     } catch (e: any) {
-      setErrors([e?.message ?? String(e)]);
+      setErrors([
+        e?.status === 409
+          ? "A run is still in progress or waiting for your approval. Finish or resolve it first; the new policy then applies from the next run."
+          : e?.status === 403
+            ? "This server serves the policy read-only."
+            : (e?.message ?? String(e)),
+      ]);
     } finally {
       setSaving(false);
     }
@@ -72,15 +85,23 @@ export default function Policy() {
     <div>
       <PageHeader
         title="Policy"
-        subtitle="Deterministic rules Kavach enforces outside the model: tool allow/deny, destination allowlists, which data classes may go where, spend limits. Every finding carries an OWASP ASI tag."
+        subtitle="Deterministic rules Kavach enforces outside the model: tool allow/deny, destination allowlists, which data classes may go where, spend limits. Every finding carries an OWASP ASI tag. Each run keeps the policy it started with; saved changes apply from the next run."
         actions={
           <>
-            <button className="btn-outline" disabled={!dirty || saving} onClick={() => (setText(orig), setErrors([]))}>
-              <RotateCcw className="h-4 w-4" /> Revert
-            </button>
-            <button className="btn-primary" disabled={!dirty || saving} onClick={save}>
-              {saving ? <Spinner /> : <Save className="h-4 w-4" />} Save
-            </button>
+            {readOnly ? (
+              <span className="chip border-line bg-surface-2 px-2 py-1 text-xs text-muted">
+                <Lock className="h-3.5 w-3.5" /> Read-only
+              </span>
+            ) : (
+              <>
+                <button className="btn-outline" disabled={!canSave} onClick={() => (setText(orig), setErrors([]))}>
+                  <RotateCcw className="h-4 w-4" /> Revert
+                </button>
+                <button className="btn-primary" disabled={!canSave} onClick={save}>
+                  {saving ? <Spinner /> : <Save className="h-4 w-4" />} Save
+                </button>
+              </>
+            )}
           </>
         }
       />
@@ -101,6 +122,16 @@ export default function Policy() {
               {d}
             </span>
           ))}
+        </div>
+      )}
+
+      {readOnly && (
+        <div className="mb-3 flex items-start gap-2 rounded-xl border border-line bg-surface-2/60 px-4 py-3 text-[13px] text-muted" id="policy-readonly-note">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            This is the public demo, so the policy is read-only here. Run Kavach locally to edit it: changes are validated and apply from the next
+            run.
+          </span>
         </div>
       )}
 
@@ -141,7 +172,21 @@ export default function Policy() {
                 <CheckCircle2 className="h-3.5 w-3.5" /> saved
               </span>
             ) : null}
-            <span className="hidden sm:inline">Ctrl/⌘ + S to save</span>
+            {!readOnly && (
+              <>
+                <label className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5 accent-saffron"
+                    checked={tabIndents}
+                    onChange={(e) => setTabIndents(e.target.checked)}
+                    aria-describedby="policy-tab-hint"
+                  />
+                  Tab indents
+                </label>
+                <span className="hidden sm:inline">Ctrl/⌘ + S to save</span>
+              </>
+            )}
           </span>
         </div>
         <div className="relative flex h-[min(70vh,720px)] min-h-[360px]">
@@ -160,6 +205,9 @@ export default function Policy() {
           <textarea
             ref={ta}
             value={text}
+            readOnly={readOnly}
+            aria-readonly={readOnly || undefined}
+            aria-describedby={readOnly ? "policy-readonly-note" : "policy-tab-hint"}
             spellCheck={false}
             wrap="off"
             onChange={(e) => setText(e.target.value)}
@@ -168,9 +216,17 @@ export default function Policy() {
             }}
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-                e.preventDefault();
-                if (dirty && !saving) void save();
-              } else if (e.key === "Tab") {
+                e.preventDefault(); // never the browser's "save page", even when there is nothing to save
+                if (canSave) void save();
+                return;
+              }
+              if (e.key === "Escape") {
+                tabEscaped.current = true; // the next Tab leaves the editor
+                return;
+              }
+              const escaped = tabEscaped.current;
+              tabEscaped.current = false;
+              if (e.key === "Tab" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && tabIndents && !readOnly && !escaped) {
                 e.preventDefault();
                 const el = e.currentTarget;
                 const s = el.selectionStart;
@@ -186,6 +242,13 @@ export default function Policy() {
           />
         </div>
       </div>
+      {!readOnly && (
+        <p id="policy-tab-hint" className="mt-2 text-xs text-faint">
+          {tabIndents
+            ? "Tab inserts two spaces. Press Esc, then Tab, to move focus out of the editor."
+            : "Tab moves focus out of the editor. Turn on “Tab indents” to indent with Tab instead."}
+        </p>
+      )}
     </div>
   );
 }

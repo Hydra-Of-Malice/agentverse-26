@@ -6,7 +6,7 @@ import type { AgentMode, ComparePair, Decision, Run, Scenario } from "../types";
 import { eventStore, useApp, useRunEvents } from "../store";
 import { useAsync, useLocalState, useMediaQuery } from "../lib/hooks";
 import { buildRunView, type RunView } from "../lib/timeline";
-import { OWASP_IDS, OWASP_NAMES, cx } from "../lib/format";
+import { OWASP_IDS, OWASP_NAMES, cx, scrollBehavior } from "../lib/format";
 import { openAgentView } from "../lib/agentView";
 import { ErrorNote, OwaspChip, PageHeader, RunStatusPill, Segmented, Spinner } from "../components/ui";
 import { StatsStrip } from "../components/StatsStrip";
@@ -125,7 +125,7 @@ function Column({
   useEffect(() => {
     const el = scroller.current;
     if (!el || !tall || !follow.current) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    el.scrollTo({ top: el.scrollHeight, behavior: scrollBehavior() });
   }, [view.items.length, view.pendingApproval?.id, view.completed, tall]);
 
   useEffect(() => {
@@ -207,7 +207,7 @@ function Column({
 }
 
 export default function AttackLab() {
-  const { health, streamEpoch } = useApp();
+  const { health, syncTick } = useApp();
   const scen = useAsync(() => api.scenarios(), []);
   const [scenarioId, setScenarioId] = useLocalState<string>("kavach-scenario", "");
   const [agentMode, setAgentMode] = useState<AgentMode>("scripted");
@@ -262,7 +262,7 @@ export default function AttackLab() {
       alive = false;
       clearTimeout(t);
     };
-  }, [pair, streamEpoch]);
+  }, [pair, syncTick]);
 
   const run = async (sc: Scenario | undefined = current) => {
     if (!sc) return;

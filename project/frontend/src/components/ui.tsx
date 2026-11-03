@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Loader2 } from "lucide-react";
 import type { Owasp, RunStatus, Severity, Verdict } from "../types";
 import { OWASP_NAMES, SENSITIVE_RE, SEVERITY_META, VERDICT_META, cx } from "../lib/format";
@@ -74,31 +74,48 @@ export function ProtectedTag({ on, size = "sm" }: { on: boolean; size?: "sm" | "
 }
 
 export function CopyButton({ text, label, className }: { text: string; label?: string; className?: string }) {
-  const [done, setDone] = useState(false);
+  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const shown = state === "done" ? "Copied" : state === "failed" ? "Copy failed, select the text instead" : label ?? "Copy";
   return (
     <button
       type="button"
       className={cx("inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-surface-2 hover:text-ink", className)}
       onClick={async (ev) => {
         ev.stopPropagation();
+        let ok = false;
         try {
           await navigator.clipboard.writeText(text);
+          ok = true;
         } catch {
+          // insecure origin or permission denied: the legacy path, which reports failure by returning false
           const ta = document.createElement("textarea");
           ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
           document.body.appendChild(ta);
           ta.select();
-          document.execCommand("copy");
+          try {
+            ok = document.execCommand("copy");
+          } catch {
+            ok = false;
+          }
           ta.remove();
         }
-        setDone(true);
-        setTimeout(() => setDone(false), 1400);
+        setState(ok ? "done" : "failed");
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setState("idle"), ok ? 1400 : 2600);
       }}
-      aria-label={label ?? "Copy"}
-      title={label ?? "Copy"}
+      aria-label={shown}
+      title={shown}
     >
-      {done ? <Check className="h-3.5 w-3.5 text-safe" /> : <Copy className="h-3.5 w-3.5" />}
-      {label && <span>{done ? "Copied" : label}</span>}
+      {state === "done" ? <Check className="h-3.5 w-3.5 text-safe" /> : <Copy className={cx("h-3.5 w-3.5", state === "failed" && "text-harm")} />}
+      {label && <span className={cx(state === "failed" && "text-harm")}>{state === "done" ? "Copied" : state === "failed" ? "Copy failed" : label}</span>}
+      <span className="sr-only" aria-live="polite">
+        {state === "idle" ? "" : shown}
+      </span>
     </button>
   );
 }
@@ -233,21 +250,24 @@ export function Segmented<T extends string>({
   options,
   onChange,
   size = "sm",
+  disabled = false,
+  label,
 }: {
   value: T;
   options: { value: T; label: ReactNode; disabled?: boolean; title?: string }[];
   onChange: (v: T) => void;
   size?: "sm" | "md";
+  disabled?: boolean;
+  label?: string;
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-line bg-surface-2/70 p-0.5 dark:bg-bg" role="tablist">
+    <div className="inline-flex rounded-lg border border-line bg-surface-2/70 p-0.5 dark:bg-bg" role="group" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
-          role="tab"
-          aria-selected={value === o.value}
-          disabled={o.disabled}
+          aria-pressed={value === o.value}
+          disabled={disabled || o.disabled}
           title={o.title}
           onClick={() => onChange(o.value)}
           className={cx(

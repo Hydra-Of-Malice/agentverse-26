@@ -1,24 +1,42 @@
 # Submission checklist — HackIndia AgentVerse '26
 
-HackIndia's usual submission: code in the HackIndia team repo, a ~2-minute demo video, architecture and setup
-instructions, and a working prototype. Shortlisted teams then do a live demo with Q&A.
+This is an implementation and handoff checklist, not confirmation of the event's final submission rules. The root
+event notes identify items that still need checking with the organizers, including the team repository and final
+submission format. Do not treat historical benchmark reports as a fresh remote-service check.
 
-| Deliverable | Status | Where |
+| Deliverable | Current state | Evidence or location |
 |---|---|---|
-| Working prototype: gateway + all layers | ✅ built, 34 tests pass | `kavach/` |
-| Demo world + 51 scenarios | ✅ | `demo/` |
-| Evaluation with numbers | ✅ 100% → 0% attack success, 0 false positives | `evals/results/` |
-| Dashboard (Attack Lab, approvals, flight recorder, evals, policy, vault, integrate) | ✅ built | `frontend/` |
-| Agents SDK / Responses API / MCP integrations | ✅ (MCP tested end to end; live agent on Azure OpenAI `gpt-6.1-sol`, judge on `gpt-5.6-sol`) | `kavach/integrations/` |
-| README with architecture, setup, OpenAI APIs used | ✅ | `README.md` |
-| Architecture + API + threat model docs | ✅ | `docs/` |
-| Demo video script | ✅ shot list for whoever records | `docs/DEMO_SCRIPT.md` |
-| Dockerfile + Render blueprint | ✅ image builds; public demo mode | `Dockerfile`, `../render.yaml` |
-| Live deployed link | ⏸ needs your Render login (New → Blueprint → this repo) | see `OPEN_QUESTIONS.md` |
-| Approvals on your phone (Telegram) | ✅ built and tested against a fake Bot API; ⏸ needs your bot token | `kavach/integrations/telegram.py` |
-| Licence | ✅ MIT | `LICENSE` |
-| Demo video (2 min) | 👥 made by teammates | — |
-| Pitch deck | 👥 made by teammates | — |
-| Code in the HackIndia team repo | ⏸ needs the repo URL | — |
-| Live model numbers (`--agent openai`) | ✅ run on Azure OpenAI `gpt-6.1-sol` | `evals/results/REPORT-openai.md` |
-| Model judge numbers (`--judge`) | ✅ no change in false positives or friction | `evals/results/REPORT-scripted-judge.md` |
+| Gateway, policy, vault, consent, provenance, spend and audit | Implemented; offline regression checks cover security boundaries and failures | `kavach/`, `tests/`, `docs/QA_CORE.md` |
+| Synthetic demo and evaluation scenarios | Hero demo + 30 attacks + 20 benign tasks, each runnable with/without Kavach | `demo/`, `evals/` |
+| Saved evaluation evidence | Historical scripted/live/judge reports checked in; new HTTP reports use runtime storage | `evals/results/`, `docs/QA_INTEGRATIONS.md` |
+| Dashboard | Attack Lab, run history/detail, approval/denial, audit replay/export/tamper, policy, vault, evals and integration status | `frontend/`, `browser_tests/`, `docs/QA_WEB.md` |
+| Landing page | Separate React/Three.js build with responsive and reduced-motion paths; browser checks exercise its local interactions and launch links | `../landing/`, `browser_tests/` |
+| Agents SDK / Responses / MCP | Function-tool wrappers, guarded Responses loop and local stdio proxy; malformed inputs and upstream failures tested offline | `kavach/integrations/`, `tests/test_integrations.py`, `tests/test_mcp_proxy.py` |
+| Authenticated inter-agent messages | Host signs after approval/release; recipient checks payload/context/freshness and consumes nonce once; protected demo adapters use it | `kavach/integrations/agent_messages.py`, `tests/test_agent_messages.py` |
+| Telegram approvals | Pairing, authorization, pending delivery, expiry and shutdown behavior tested against a fake Bot API; a real token/chat still needs operator verification | `kavach/integrations/telegram.py`, `tests/test_telegram.py` |
+| Spoken read-back | Browser speech synthesis with on-screen Approve/Deny; no speech-recognition approval or speaker authentication | `frontend/src/lib/speech.ts` |
+| Reproducible setup | Python `uv.lock` and both npm lockfiles; Python 3.12 / Node 24 quickstart | `README.md`, `pyproject.toml`, `uv.lock` |
+| Automated quality workflow | Locked dependencies, dependency checks/audits, Python/dashboard tests, both builds, isolated Chromium journeys and a real Docker smoke test | `../.github/workflows/quality.yml` |
+| Architecture, API and threat model | Local contracts, persistent-state limits and integration boundaries documented | `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/THREAT_MODEL.md` |
+| Deployment configuration | Dockerfile, Render blueprint and existing Lightsail/Vercel wiring present; current hosted behavior was not revalidated in offline QA | `Dockerfile`, `../render.yaml`, `deploy/`, `../vercel.json` |
+| Public site/demo URLs | Existing URLs recorded; pre-submission smoke check remains an operator task | `README.md` |
+| Demo script | Shot list available | `docs/DEMO_SCRIPT.md` |
+| Final demo video and pitch deck | Assigned to teammates; final files/links are not present in this checklist | `README.md` still has a demo-video placeholder |
+| HackIndia team repository / submission receipt | Team repository URL and completed submission have not been recorded | `docs/OPEN_QUESTIONS.md` |
+| License and authors | MIT, Aditya Arnav and Pallab Das | `LICENSE`, `README.md` |
+
+## Features outside the shipped demo
+
+- A real computer-use agent is on hold. The Playwright suite verifies the app; it is not an agent using a hosted
+  computer-use tool. YatraKart booking, payments and email are synthetic world operations.
+- Live OpenAI/Azure and real Telegram delivery require credentials and a separate operator smoke check. Offline
+  SDK and transport tests do not establish current account availability or a model's quality.
+- There is no multi-user authentication, durable run/approval recovery or distributed worker coordination. The
+  HTTP API is a single-process demo; persistent files cover audit/key material, pairing, policy and eval reports.
+- The message adapter supplies host authentication with an in-memory nonce cache, not a transport or durable
+  receiver service. Applications using other function tools or MCP must install the adapter explicitly.
+- SDK hosted tools are outside the function-tool wrapper. The MCP proxy returns scanned text and serialized
+  structured output rather than preserving native image/audio result types.
+
+These limits are scoped in `docs/THREAT_MODEL.md` and `docs/QA_INTEGRATIONS.md`; they should not be presented as
+completed production features in a pitch or submission.

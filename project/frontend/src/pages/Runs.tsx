@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, ListTree, Search } from "lucide-react";
 import { api } from "../api";
 import type { Run } from "../types";
-import { useKavachEvent } from "../store";
+import { useKavachEvent, useResync } from "../store";
 import { useAsync, useNow } from "../lib/hooks";
 import { ago, cx, duration, outcomeHeadline } from "../lib/format";
 import { EmptyState, ErrorNote, PageHeader, ProtectedTag, RunStatusPill, Segmented } from "../components/ui";
@@ -45,6 +45,7 @@ export default function Runs() {
   useKavachEvent((e) => {
     if (e.type === "run_started" || e.type === "run_completed") void runs.reload();
   });
+  useResync(() => void runs.reload());
 
   const list = useMemo(() => {
     let xs = runs.data ?? [];

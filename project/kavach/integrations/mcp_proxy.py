@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import sys
 from pathlib import Path
@@ -27,6 +28,9 @@ def _text(result: Any) -> str:
     parts = []
     for c in getattr(result, "content", []) or []:
         parts.append(getattr(c, "text", None) or str(c))
+    structured = getattr(result, "structured_content", None)
+    if structured is not None:
+        parts.append(json.dumps(structured, ensure_ascii=False, default=str))
     return "\n".join(parts)
 
 
@@ -46,7 +50,16 @@ async def serve(upstream: list[str], policy: str, task: str, on_approval: str, a
             session = kavach.start_run(f"mcp_{os.getpid()}", task, agent="mcp-client")
 
             async def list_upstream():
-                tools = (await up.list_tools()).tools
+                tools, cursor, seen = [], None, set()
+                while True:
+                    page = await up.list_tools(params=t.PaginatedRequestParams(cursor=cursor) if cursor else None)
+                    tools.extend(page.tools)
+                    cursor = page.next_cursor
+                    if not cursor:
+                        break
+                    if cursor in seen:
+                        raise ValueError("Upstream MCP server repeated a tool-list pagination cursor.")
+                    seen.add(cursor)
                 session.register_tools({x.name: (x.description or "", x.input_schema) for x in tools})
                 return tools
 
@@ -56,12 +69,23 @@ async def serve(upstream: list[str], policy: str, task: str, on_approval: str, a
                 return t.ListToolsResult(tools=await list_upstream())
 
             async def on_call_tool(ctx: Any, params: Any) -> Any:
+                upstream_failed = False
+
                 async def execute(args: dict[str, Any]) -> str:
-                    return _text(await up.call_tool(params.name, args))
+                    nonlocal upstream_failed
+                    try:
+                        result = await up.call_tool(params.name, args)
+                        text = _text(result)
+                        if result.is_error:
+                            raise RuntimeError(text or "The upstream MCP tool reported an error.")
+                        return text
+                    except Exception:
+                        upstream_failed = True
+                        raise  # the gateway records the failure and voids any payment hold
 
                 outcome = await session.call(params.name, dict(params.arguments or {}), execute)
                 return t.CallToolResult(content=[t.TextContent(type="text", text=outcome.output)],
-                                        is_error=not outcome.executed)
+                                        is_error=not outcome.executed or upstream_failed)
 
             server = Server("kavach-mcp", version="0.1.0",
                             instructions="Tool calls are checked by Kavach before they reach the real server.",

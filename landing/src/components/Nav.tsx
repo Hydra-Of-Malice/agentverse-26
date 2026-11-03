@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { LINKS } from "../config";
-import { ScrollTrigger, gsap, scrollToTarget } from "../lib/motion";
+import { ScrollTrigger, gsap, reducedMotion, scrollToTarget } from "../lib/motion";
 import { Arrow, GitHub, ShieldMark, Swap } from "./ui";
 
 /** A compact floating bar: the mark, the source, and the way in. */
@@ -28,11 +28,11 @@ export function Nav({ visible }: { visible: boolean }) {
   );
 
   useGSAP(() => {
-    if (visible) gsap.fromTo(root.current, { y: -20, opacity: 0 }, { y: 0, opacity: 1, duration: 1.2, delay: 0.35 });
+    if (visible) gsap.fromTo(root.current, { y: reducedMotion ? 0 : -20, opacity: 0 }, { y: 0, opacity: 1, duration: reducedMotion ? 0 : 1.2, delay: reducedMotion ? 0 : 0.35 });
   }, [visible]);
 
   return (
-    <header ref={root} className="nav" style={{ opacity: visible ? undefined : 0 }}>
+    <header ref={root} className="nav" style={{ opacity: visible ? undefined : 0 }} inert={!visible}>
       <a
         href="#top"
         className="nav__brand"

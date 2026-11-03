@@ -9,13 +9,47 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
+import re
+import secrets
+import tempfile
 import threading
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
 from .models import now_iso
 
 GENESIS = "0" * 64
+
+
+def signing_secret(directory: str | Path | None = None) -> bytes:
+    """An unpredictable key, persisted atomically and privately when the recorder survives a restart."""
+    if directory is None:
+        return secrets.token_bytes(32)
+    root = Path(directory)
+    root.mkdir(parents=True, exist_ok=True)
+    keypath = root / ".signing-key"
+    if not keypath.exists():
+        fd, temporary = tempfile.mkstemp(prefix=".signing-key-", dir=root)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(secrets.token_bytes(32))
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                os.link(temporary, keypath)  # Atomic create without replacing another process's key.
+            except FileExistsError:
+                pass
+        finally:
+            Path(temporary).unlink(missing_ok=True)
+    if keypath.is_symlink():
+        raise ValueError("the audit signing key must not be a symlink")
+    key = keypath.read_bytes()
+    if len(key) != 32:
+        raise ValueError("the audit signing key must contain 32 bytes")
+    keypath.chmod(0o600)
+    return key
 
 
 def _entry_hash(seq: int, ts: str, run_id: str, kind: str, payload: Any, prev_hash: str) -> str:
@@ -34,11 +68,22 @@ class AuditLog:
         self._lock = threading.Lock()
 
     def _path(self, run_id: str) -> Path | None:
-        return self._dir / f"{run_id}.jsonl" if self._dir else None
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,199}", run_id):
+            raise ValueError("invalid audit run id")
+        path = self._dir / f"{run_id}.jsonl" if self._dir else None
+        if path and (path.is_symlink() or path.resolve().parent != self._dir.resolve()):
+            raise ValueError("audit path must stay inside its directory")
+        return path
 
     def append(self, run_id: str, kind: str, payload: Any) -> dict[str, Any]:
         with self._lock:
-            entries = self._mem.setdefault(run_id, [])
+            path = self._path(run_id)
+            if run_id not in self._mem:
+                entries = self.entries(run_id)
+                if self._verify_entries(run_id, entries)[0] is False:
+                    raise ValueError("cannot append to a damaged audit chain")
+                self._mem[run_id] = entries
+            entries = self._mem[run_id]
             prev = entries[-1]["hash"] if entries else GENESIS
             seq = len(entries) + 1
             ts = now_iso()
@@ -47,34 +92,50 @@ class AuditLog:
             mac = hmac.new(self._secret, h.encode(), hashlib.sha256).hexdigest()
             entry = {"seq": seq, "ts": ts, "run_id": run_id, "kind": kind, "payload": payload,
                      "prev_hash": prev, "hash": h, "hmac": mac}
-            entries.append(entry)
-            path = self._path(run_id)
             if path:
                 with path.open("a", encoding="utf-8") as fh:
                     fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
-            return entry
+            entries.append(entry)
+            return deepcopy(entry)
 
     def entries(self, run_id: str) -> list[dict[str, Any]]:
         path = self._path(run_id)
         if path and path.exists():
-            return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-        return [dict(e) for e in self._mem.get(run_id, [])]
+            entries = []
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    entry = json.loads(line)
+                except (ValueError, TypeError):
+                    entry = {"corrupt_record": line}
+                entries.append(entry if isinstance(entry, dict) else {"corrupt_record": entry})
+            return entries
+        return deepcopy(self._mem.get(run_id, []))
 
     def verify(self, run_id: str) -> tuple[bool, int | None]:
         """(verified, first broken seq)."""
+        return self._verify_entries(run_id, self.entries(run_id))
+
+    def _verify_entries(self, run_id: str, entries: list[dict[str, Any]]) -> tuple[bool, int | None]:
         prev = GENESIS
-        for i, e in enumerate(self.entries(run_id), start=1):
-            expected = _entry_hash(e["seq"], e["ts"], e["run_id"], e["kind"], e["payload"], e["prev_hash"])
-            mac_ok = hmac.compare_digest(e.get("hmac", ""),
-                                         hmac.new(self._secret, expected.encode(), hashlib.sha256).hexdigest())
-            if e["seq"] != i or e["prev_hash"] != prev or e["hash"] != expected or not mac_ok:
+        for i, e in enumerate(entries, start=1):
+            try:
+                expected = _entry_hash(e["seq"], e["ts"], e["run_id"], e["kind"], e["payload"], e["prev_hash"])
+                mac_ok = hmac.compare_digest(e.get("hmac", ""),
+                                            hmac.new(self._secret, expected.encode(), hashlib.sha256).hexdigest())
+                valid = (type(e["seq"]) is int and e["seq"] == i and e["run_id"] == run_id
+                         and e["prev_hash"] == prev and e["hash"] == expected and mac_ok)
+            except (KeyError, TypeError, ValueError):
+                valid = False
+            if not valid:
                 return False, i
             prev = e["hash"]
         return True, None
 
     def head(self, run_id: str) -> str:
         entries = self.entries(run_id)
-        return entries[-1]["hash"] if entries else GENESIS
+        return entries[-1].get("hash", GENESIS) if entries else GENESIS
 
     def tamper(self, run_id: str) -> int:
         """Demo only: quietly edit one stored entry, the way an attacker covering their tracks would."""

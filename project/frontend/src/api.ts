@@ -220,6 +220,11 @@ const STREAM_IDLE_MS = 45_000; // server sends ": ping" every 15 s
 // Same origin by default. The hosted site connects straight to the API server: Vercel's proxy holds back
 // small stream chunks, so an approval request could sit unseen until the next ping flushed it.
 const STREAM_URL = `${(import.meta.env.VITE_STREAM_ORIGIN ?? "").replace(/\/$/, "")}/api/stream`;
+const SAME_ORIGIN_STREAM = "/api/stream";
+// A cross-origin stream that never opens while the same-origin API answers (CORS on a preview or
+// custom domain, a blocked port) falls back to the same-origin proxy after this many network-level
+// failures: slower to flush, but it does arrive. A server that is simply down does not trigger it.
+const CROSS_ORIGIN_TRIES = 2;
 
 /**
  * Subscribe to the global event stream (GET /api/stream, `event: kavach`).
@@ -230,7 +235,7 @@ const STREAM_URL = `${(import.meta.env.VITE_STREAM_ORIGIN ?? "").replace(/\/$/, 
  * EventSource behaviour of giving up for good. Every successful (re)connect reports "open", so
  * callers can re-sync state they may have missed.
  */
-export function subscribe(onEvent: (e: KavachEvent) => void, onStatus?: (s: StreamStatus) => void): () => void {
+export function subscribe(onEvent: (e: KavachEvent) => void, onStatus?: (s: StreamStatus) => void, onBufferedFallback?: () => void): () => void {
   if (mode === "mock") {
     let unsub: (() => void) | null = null;
     let closed = false;
@@ -248,6 +253,8 @@ export function subscribe(onEvent: (e: KavachEvent) => void, onStatus?: (s: Stre
   let stopped = false;
   let ctl: AbortController | null = null;
   let attempt = 0;
+  let url = STREAM_URL;
+  let everOpened = false;
 
   const dispatch = (frame: string) => {
     let name = "message";
@@ -279,11 +286,13 @@ export function subscribe(onEvent: (e: KavachEvent) => void, onStatus?: (s: Stre
         clearTimeout(idle);
         idle = setTimeout(() => c.abort(), STREAM_IDLE_MS);
       };
+      let blocked = false;
       onStatus?.(attempt ? "reconnecting" : "connecting");
       try {
-        const res = await fetch(STREAM_URL, { signal: c.signal, cache: "no-store", headers: { Accept: "text/event-stream" } });
+        const res = await fetch(url, { signal: c.signal, cache: "no-store", headers: { Accept: "text/event-stream" } });
         if (!res.ok || !res.body) throw new Error(`stream HTTP ${res.status}`);
         attempt = 0;
+        everOpened = true;
         onStatus?.("open");
         kick();
         const reader = res.body.getReader();
@@ -300,13 +309,20 @@ export function subscribe(onEvent: (e: KavachEvent) => void, onStatus?: (s: Stre
             buf = buf.slice(i + 2);
           }
         }
-      } catch {
+      } catch (e: any) {
         /* network error, abort or idle timeout: fall through to reconnect */
+        blocked = e?.name !== "AbortError" && !(e instanceof Error && e.message.startsWith("stream HTTP"));
       } finally {
         clearTimeout(idle);
       }
       if (stopped) break;
       attempt++;
+      if (blocked && !everOpened && url !== SAME_ORIGIN_STREAM && attempt >= CROSS_ORIGIN_TRIES && (await probeLive())) {
+        url = SAME_ORIGIN_STREAM;
+        onBufferedFallback?.();
+        attempt = 0; // try the fallback right away
+        continue;
+      }
       onStatus?.("reconnecting");
       await wait(Math.min(10_000, 500 * 2 ** Math.min(attempt, 5)));
     }

@@ -1,0 +1,83 @@
+name: Quality
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KAVACH_OFFLINE: "1"
+      PYTHONIOENCODING: utf-8
+      CI: "true"
+    defaults:
+      run:
+        working-directory: project
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            project/frontend/package-lock.json
+            landing/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.13"
+          enable-cache: true
+          cache-dependency-glob: project/uv.lock
+      - name: Install locked Python dependencies
+        run: uv sync --locked --all-extras
+      - name: Check Python dependency consistency
+        run: uv pip check
+      - name: Install dashboard dependencies
+        working-directory: project/frontend
+        run: npm ci
+      - name: Install landing dependencies
+        working-directory: landing
+        run: npm ci
+      - name: Audit dashboard dependencies
+        working-directory: project/frontend
+        run: npm audit --audit-level=high
+      - name: Audit landing dependencies
+        working-directory: landing
+        run: npm audit --audit-level=high
+      - name: Python tests
+        run: uv run --locked python -m pytest tests -q
+      - name: Dashboard tests
+        working-directory: project/frontend
+        run: npm test
+      - name: Dashboard production build
+        working-directory: project/frontend
+        run: npm run build
+      - name: Landing production build
+        working-directory: landing
+        run: npm run build
+      - name: Install Chromium and system dependencies
+        run: uv run --locked python -m playwright install --with-deps chromium
+      - name: Browser journeys against the isolated API
+        run: uv run --locked python -m pytest browser_tests -q
+      - name: Container smoke journey
+        run: uv run --locked python scripts/smoke_container.py --output test-results/container-smoke.json
+      - name: Upload failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-failures
+          path: project/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

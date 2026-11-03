@@ -69,6 +69,16 @@ interface Ctx {
   stream: StreamStatus;
   /** Increments on every successful (re)connect of the event stream; use it to re-sync. */
   streamEpoch: number;
+  /**
+   * Increments whenever pages should re-fetch what they show because stream events may have been
+   * missed: on every stream (re)open, when the tab becomes visible again, and every RECOVERY_POLL_MS
+   * while the live stream is down or using a buffered proxy. Use `useResync` rather than reading it directly.
+   */
+  syncTick: number;
+  /** True while pages need polling because the live stream is down or may be buffered. */
+  polling: boolean;
+  /** When pending approvals were last fetched successfully (ms epoch), or null. */
+  lastSyncAt: number | null;
   pending: Approval[];
   dock: { open: boolean; id: string | null };
   openDock: (id?: string | null) => void;
@@ -89,6 +99,23 @@ export function useApp(): Ctx {
   return c;
 }
 
+/**
+ * Re-run `fn` (typically a `useAsync` reload) whenever the app asks pages to re-sync: after a stream
+ * reconnect, on returning to the tab, and on the bounded recovery poll while the stream is down.
+ * Never runs on mount, the page's own initial load covers that.
+ */
+export function useResync(fn: () => void) {
+  const { syncTick } = useApp();
+  const ref = useRef(fn);
+  ref.current = fn;
+  const seen = useRef(syncTick);
+  useEffect(() => {
+    if (seen.current === syncTick) return;
+    seen.current = syncTick;
+    ref.current();
+  }, [syncTick]);
+}
+
 /** Run a callback for every new event from the stream (stable across renders). */
 export function useKavachEvent(fn: (e: KavachEvent) => void) {
   const { onEvent } = useApp();
@@ -96,6 +123,9 @@ export function useKavachEvent(fn: (e: KavachEvent) => void) {
   ref.current = fn;
   useEffect(() => onEvent((e) => ref.current(e)), [onEvent]);
 }
+
+/** How often visible pages re-fetch while the live event stream is down (bounded, visible tab only). */
+export const RECOVERY_POLL_MS = 6_000;
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -105,7 +135,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [backendUp, setBackendUp] = useState(true);
   const [liveAvailable, setLiveAvailable] = useState(false);
   const [stream, setStream] = useState<StreamStatus>("connecting");
+  const [bufferedStream, setBufferedStream] = useState(false);
   const [streamEpoch, setStreamEpoch] = useState(0);
+  const [syncTick, setSyncTick] = useState(0);
+  const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [pending, setPending] = useState<Approval[]>([]);
   const [dock, setDock] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -123,6 +156,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const list = await api.approvals("pending");
       setPending(list.filter((a) => a.status === "pending"));
+      setLastSyncAt(Date.now());
     } catch {
       /* keep what we have */
     }
@@ -147,6 +181,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // stream
   useEffect(() => {
     if (!ready) return;
+    setBufferedStream(false);
     void refreshApprovals();
     const unsub = subscribe(
       (e) => {
@@ -173,11 +208,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setStream(s);
         if (s === "open") {
           setStreamEpoch((n) => n + 1);
+          setSyncTick((n) => n + 1);
           void refreshApprovals();
         }
       },
+      () => setBufferedStream(true),
     );
     return unsub;
+  }, [ready, refreshApprovals]);
+
+  // Recovery: while the stream is down (server restart, proxy hiccup, a cross-origin stream blocked by
+  // CORS on a preview domain) events are being missed, so pending approvals and the visible page are
+  // refreshed on a slow poll. Paused while the tab is hidden; returning to the tab re-syncs at once.
+  const polling = ready && mode === "live" && (stream !== "open" || bufferedStream);
+  useEffect(() => {
+    if (!polling) return;
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      void refreshApprovals();
+      setSyncTick((n) => n + 1);
+    };
+    const t = setInterval(tick, RECOVERY_POLL_MS);
+    return () => clearInterval(t);
+  }, [polling, refreshApprovals]);
+
+  useEffect(() => {
+    if (!ready) return;
+    let hiddenAt = 0;
+    const on = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 5_000) {
+        // timers and the stream may have been throttled in the background
+        void refreshApprovals();
+        setSyncTick((n) => n + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
   }, [ready, refreshApprovals]);
 
   // health polling (live) / live-availability probe (auto-mock)
@@ -252,6 +319,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       liveAvailable,
       stream,
       streamEpoch,
+      syncTick,
+      polling,
+      lastSyncAt,
       pending,
       dock,
       openDock,
@@ -263,7 +333,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast,
       dismissToast,
     }),
-    [ready, mode, reason, health, backendUp, liveAvailable, stream, streamEpoch, pending, dock, openDock, closeDock, resolve, refreshApprovals, onEvent, toasts, toast, dismissToast],
+    [ready, mode, reason, health, backendUp, liveAvailable, stream, streamEpoch, syncTick, polling, lastSyncAt, pending, dock, openDock, closeDock, resolve, refreshApprovals, onEvent, toasts, toast, dismissToast],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

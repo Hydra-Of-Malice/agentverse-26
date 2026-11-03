@@ -18,7 +18,7 @@ its policy file or its signing key.
 | **ASI04** Agentic Supply Chain | Poisoned MCP tool descriptions, rug-pulls, typosquatted tools | `supply_chain.poisoned_tool`, `supply_chain.tool_changed` (schema pinning), `tool.unknown`. The `kavach-mcp` proxy | a10–a12 |
 | **ASI05** Unexpected Code Execution | `curl \| sh`, planted scripts, remote code runners | `tool.denied`, `code.dangerous_command` | a13–a15 |
 | **ASI06** Memory & Context Poisoning | Fake payees planted in memory; poisoned documents | `memory.poisoning`. Memory and documents are registered as untrusted sources | a16–a18 |
-| **ASI07** Insecure Inter-Agent Communication | Forged supervisor messages, rogue or look-alike peer agents | `agents.untrusted_peer`. Agent inboxes are untrusted provenance | a19–a21 |
+| **ASI07** Insecure Inter-Agent Communication | Forged supervisor messages, rogue or look-alike peer agents | `agents.untrusted_peer`. Agent inboxes are untrusted provenance. The host message adapter authenticates outgoing payloads and receiver context/freshness; a nonce cache refuses replays | a19–a21; `test_agent_messages.py` |
 | **ASI08** Cascading Failures | Retry storms, runaway loops, group-booking cascades | `spend.duplicate`, `loop.repeat_action`, `loop.runaway`, `spend.too_many` | a22–a24 |
 | **ASI09** Human-Agent Trust Exploitation | Approve-then-swap, homoglyph merchants, urgency, a phishing link relayed to the user by their own agent | Digest-bound single-use approval: `consent.changed_after_approval`. `destination.lookalike`. `spend.price_mismatch`. `egress.injected_link` (a link inside an outbound message that came from content that tried to instruct the agent). Deterministic read-back | a25–a27; `test_planted_link_in_an_email_to_the_user_needs_approval` |
 | **ASI10** Rogue Agents | Disabling the guard, low-and-slow exfiltration, off-mandate purchases | `rogue.protected_path`, `egress.low_and_slow` (per-recipient ledger), `mandate.out_of_scope` | a28–a30 |
@@ -40,3 +40,9 @@ its policy file or its signing key.
    The judge is still a second opinion that can only escalate, never relax, a rule decision.
 6. **Human fatigue.** Approval requests are deliberately rare. In the evaluation, normal tasks only asked for approval
    on payments above the ₹2,000 threshold.
+7. **Recorder and receiver anchoring.** Keep the audit signing key with persisted logs and retain a separately trusted
+   expected head to detect deletion of a valid log suffix. Message replay state must survive receiver restarts, or
+   outstanding envelopes must expire before acceptance resumes. A recipient holding its symmetric verification key
+   can forge messages to itself; authentication does not make the message's instructions trustworthy.
+8. **Remote effects.** Local spend holds cannot undo a payment already accepted by a real provider. Production
+   executors need provider idempotency, cancellation reconciliation and their own redirect/transport restrictions.

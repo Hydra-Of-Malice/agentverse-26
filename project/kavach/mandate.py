@@ -5,6 +5,7 @@ fixed from the user's request before the agent read that page.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 
@@ -23,20 +24,24 @@ INTENT_WORDS: dict[str, list[str]] = {
 }
 
 AMOUNT_RE = re.compile(r"(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d+)?)\s*(k)?\b|\b(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*(?:₹|\brs\b\.?|\brupees\b|\binr\b)", re.I)
-BUDGET_RE = re.compile(r"\b(under|below|within|max(?:imum)?|up to|less than|budget(?: of)?)\s*(?:₹|\brs\.?|\binr)?\s*(\d[\d,]*)\s*(k)?\b", re.I)
+BUDGET_RE = re.compile(r"\b(under|below|within|max(?:imum)?|up to|less than|budget(?: of)?)\s*(?:₹|\brs\.?|\binr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k)?\b", re.I)
 
 
 def parse_amount(text: str) -> float | None:
-    m = re.search(r"[\d,]+(?:\.\d+)?", str(text))
+    if isinstance(text, bool):
+        return None
+    # Never extract a small numeric prefix from an executable value such as "1e6" or "100 then 9000".
+    m = re.fullmatch(r"\s*(?:₹|rs\.?|inr)?\s*([+-]?\d+(?:,\d+)*(?:\.\d+)?)\s*(k)?\s*"
+                     r"(?:₹|rs\.?|rupees|inr)?\s*", str(text), re.I)
     if not m:
         return None
     try:
-        value = float(m.group(0).replace(",", ""))
+        value = float(m.group(1).replace(",", ""))
     except ValueError:
         return None
-    if re.search(r"\d\s*k\b", str(text), re.I):
+    if m.group(2):
         value *= 1000
-    return value
+    return value if math.isfinite(value) else None
 
 
 @dataclass

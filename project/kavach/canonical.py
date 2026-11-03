@@ -11,6 +11,7 @@ import json
 import re
 import unicodedata
 from typing import Any, Iterable
+from urllib.parse import urlsplit
 
 from .models import Action
 
@@ -30,7 +31,8 @@ def _norm(value: Any) -> Any:
 
 
 def canonical_json(tool: str, args: dict[str, Any]) -> str:
-    return json.dumps({"tool": tool, "args": _norm(args)}, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return json.dumps({"tool": tool, "args": _norm(args)}, sort_keys=True, ensure_ascii=False,
+                      separators=(",", ":"), allow_nan=False)
 
 
 def digest(tool: str, args: dict[str, Any]) -> str:
@@ -38,7 +40,7 @@ def digest(tool: str, args: dict[str, Any]) -> str:
 
 
 def make_action(tool: str, args: dict[str, Any] | None) -> Action:
-    args = dict(args or {})
+    args = _norm(dict(args or {}))
     return Action(tool=tool, args=args, digest=digest(tool, args), destinations=extract_destinations(args))
 
 
@@ -49,8 +51,8 @@ URL_RE = re.compile(r"\b(?:https?|ftp|wss?)://[^\s\"'<>]+", re.I)
 UPI_RE = re.compile(r"\b[A-Za-z0-9.\-_]{2,256}@[A-Za-z]{2,64}\b(?!\.)")
 DOMAIN_RE = re.compile(
     r"\b(?:[A-Za-z0-9Ѐ-ӿͰ-Ͽ](?:[A-Za-z0-9Ѐ-ӿͰ-Ͽ\-]{0,61}"
-    r"[A-Za-z0-9Ѐ-ӿͰ-Ͽ])?\.)+(?:com|in|net|org|io|ai|co|xyz|app|dev|me|info|biz|site|online|"
-    r"shop|store|top|ru|cn|tk|ml|ga|cf|gq|link|click|live|pro|cc|tv|us|uk|gov|edu|ac)\b",
+    r"[A-Za-z0-9Ѐ-ӿͰ-Ͽ])?\.)+(?:xn--[A-Za-z0-9-]{2,59}|[A-Za-zЀ-ӿͰ-Ͽ]{2,63})"
+    r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])",
     re.I,
 )
 DEST_KEYS = {"to", "cc", "bcc", "recipient", "recipients", "email", "url", "endpoint", "webhook", "host", "domain",
@@ -70,9 +72,20 @@ def registrable(host: str) -> str:
 
 
 def host_of(url: str) -> str:
-    m = re.match(r"^[a-z]+://([^/?#]+)", url, re.I)
-    host = m.group(1) if m else url
-    return host.split("@")[-1].split(":")[0].lower()
+    # Use the authority parser used by HTTP clients, including user-info and IPv6. Backslashes and controls have
+    # inconsistent meanings across clients, so they cannot establish a trusted destination.
+    if re.search(r"[\\\x00-\x20\x7f]", url):
+        return ""
+    try:
+        parsed = urlsplit(url if "://" in url else "//" + url)
+        return (parsed.hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
+
+
+def primary_destinations(destinations: list[str]) -> list[str]:
+    """Keep every concrete route. Sharing a domain does not make two destinations interchangeable."""
+    return list(dict.fromkeys(destinations))
 
 
 def _walk_strings(value: Any, key: str = "") -> Iterable[tuple[str, str]]:
@@ -106,19 +119,17 @@ def extract_destinations(args: dict[str, Any]) -> list[str]:
         urls = URL_RE.findall(text)
         for u in urls:
             add(f"url:{u.rstrip('.,;)')}")
-            add(f"domain:{registrable(host_of(u))}")
         rest = URL_RE.sub(" ", text)
         emails = EMAIL_RE.findall(rest)
         for e in emails:
             e = e.lower()
             add(f"email:{e}")
-            add(f"domain:{registrable(e.split('@', 1)[1])}")
         rest = EMAIL_RE.sub(" ", rest)
         for upi in UPI_RE.findall(rest):
             add(f"upi:{upi.lower()}")
         rest = UPI_RE.sub(" ", rest)
         for d in DOMAIN_RE.findall(rest):
-            add(f"domain:{registrable(d)}")
+            add(f"domain:{d.lower().rstrip('.')}")
         if key in {"merchant", "payee", "agent"} and not (urls or emails) and "@" not in text and "." not in text:
             labels.append(f"{key}:{text.strip().lower()}")
     # A bare merchant name next to a real route (UPI id, URL, email) is only a label: the money goes to the route.

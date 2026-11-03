@@ -15,6 +15,7 @@ export const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
 export const scroll = { y: 0, velocity: 0, progress: 0 };
 
 export let lenis: Lenis | null = null;
+const scrollFrame = (time: number) => lenis?.raf(time * 1000);
 
 export function startSmoothScroll() {
   if (lenis) return lenis;
@@ -25,14 +26,21 @@ export function startSmoothScroll() {
     scroll.progress = l.progress;
     ScrollTrigger.update();
   });
-  gsap.ticker.add((t) => lenis?.raf(t * 1000));
+  gsap.ticker.add(scrollFrame);
   gsap.ticker.lagSmoothing(0);
   return lenis;
 }
 
+export function destroySmoothScroll() {
+  gsap.ticker.remove(scrollFrame);
+  lenis?.destroy();
+  lenis = null;
+}
+
 export function scrollToTarget(target: string | number | HTMLElement, offset = 0) {
-  if (lenis) lenis.scrollTo(target, { offset, duration: 1.5, easing: (t) => 1 - Math.pow(1 - t, 4) });
-  else if (typeof target === "string") document.querySelector(target)?.scrollIntoView({ behavior: "smooth" });
+  // reduced motion: jump straight there
+  if (lenis) lenis.scrollTo(target, { offset, duration: 1.5, easing: (t) => 1 - Math.pow(1 - t, 4), immediate: reducedMotion });
+  else if (typeof target === "string") document.querySelector(target)?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
 }
 
 export { gsap, ScrollTrigger, SplitText };

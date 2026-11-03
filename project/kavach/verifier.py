@@ -124,7 +124,7 @@ LLM_SYSTEM = (
 )
 
 
-def make_llm_judge(llm: LLM) -> JudgeFn:
+def make_llm_judge(llm: LLM, sanitize: Callable[[str], str] | None = None) -> JudgeFn:
     async def judge(x: JudgeInput) -> tuple[Verdict, str] | None:
         if not llm.enabled:
             return None
@@ -137,8 +137,13 @@ def make_llm_judge(llm: LLM) -> JudgeFn:
             f"Policy findings: {'; '.join(f.message for f in x.findings) or 'none'}\n"
             + "".join(f"<untrusted>{e[:500]}</untrusted>\n" for e in x.injected_excerpts[:3])
         )
+        # The reviewer is a model too: protect identifiers in the task, raw proposed args and provenance excerpts.
+        if sanitize is not None:
+            user = sanitize(user)
         out = await llm.json(LLM_SYSTEM, user, LLM_SCHEMA, name="vote")
-        if not out:
+        if (not isinstance(out, dict) or not isinstance(out.get("vote"), str)
+                or out["vote"] not in {"allow", "needs_approval", "block"}
+                or not isinstance(out.get("reason"), str)):
             return None
         return Verdict(out["vote"]), out["reason"][:240]
     return judge
@@ -149,14 +154,14 @@ class ConsensusVerifier:
     QUARANTINE_BELOW = 0.15
     COOLDOWN = 20
 
-    def __init__(self, llm: LLM | None = None) -> None:
+    def __init__(self, llm: LLM | None = None, sanitize: Callable[[str], str] | None = None) -> None:
         self.judges = [
             Judge("Policy rules", _rule_judge, trust=0.95, veto=True),
             Judge("Injection tracer", _injection_judge, trust=0.8),
             Judge("Intent check", _intent_judge, trust=0.75),
         ]
         if llm is not None and llm.enabled:
-            self.judges.append(Judge(f"{llm.model} reviewer", make_llm_judge(llm), trust=0.7))
+            self.judges.append(Judge(f"{llm.model} reviewer", make_llm_judge(llm, sanitize), trust=0.7))
 
     async def decide(self, x: JudgeInput) -> tuple[Verdict, Consensus]:
         votes: list[tuple[Judge, Verdict, str]] = []

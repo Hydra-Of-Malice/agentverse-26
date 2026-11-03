@@ -2,6 +2,8 @@
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from kavach import Kavach
 from kavach.integrations.agents_sdk import guard_tools
 from kavach.integrations.responses_loop import Tool, run_guarded
@@ -59,8 +61,10 @@ class FakeResponses:
     def __init__(self, calls):
         self.calls = calls
         self.turn = 0
+        self.inputs = []
 
     async def create(self, **kwargs):
+        self.inputs.append(list(kwargs["input"]))
         self.turn += 1
         if self.turn == 1:
             return SimpleNamespace(output=[SimpleNamespace(type="function_call", name=n, arguments=json.dumps(a),
@@ -79,3 +83,48 @@ async def test_responses_loop_guards_each_call():
     answer = await run_guarded(client, "test-model", session, tools)
     assert answer == "done"
     assert paid == [{"amount_inr": 1499, "upi_id": "yatrakart@hdfcbank"}]
+
+
+@pytest.mark.parametrize("arguments", ["{", "[]", "null", "42", '"text"'])
+async def test_sdk_rejects_malformed_or_non_object_arguments_without_executing(arguments):
+    from agents import FunctionTool
+
+    executed = []
+
+    async def search(ctx, args_json):
+        executed.append(args_json)
+        return "found"
+
+    tool = FunctionTool(name="search_trips", description="Search trips.", on_invoke_tool=search,
+                        params_json_schema={"type": "object"}, strict_json_schema=False)
+    session = _kavach().start_run("sdk_bad_args", "Search for a Goa bus on yatrakart.in.")
+    guarded = guard_tools([tool], session)[0]
+    output = await guarded.on_invoke_tool(None, arguments)
+
+    assert output.startswith("[Kavach]")
+    assert "arguments" in output.lower()
+    assert executed == []
+
+
+@pytest.mark.parametrize("arguments", ["{", "[]", "null", "42", '"text"'])
+async def test_responses_returns_invalid_arguments_to_model_and_continues(arguments):
+    class InvalidArgumentsResponses(FakeResponses):
+        async def create(self, **kwargs):
+            response = await super().create(**kwargs)
+            if self.turn == 1:
+                response.output[0].arguments = arguments
+            return response
+
+    executed = []
+    responses = InvalidArgumentsResponses([("search_trips", {})])
+    session = _kavach().start_run("response_bad_args", "Search for a Goa bus on yatrakart.in.")
+    tools = {"search_trips": Tool(lambda **a: executed.append(a) or "found", "Search trips.", {"type": "object"})}
+
+    answer = await run_guarded(SimpleNamespace(responses=responses), "test-model", session, tools)
+
+    assert answer == "done"
+    assert executed == []
+    tool_output = responses.inputs[1][-1]
+    assert tool_output["call_id"] == "c0"
+    assert tool_output["output"].startswith("[Kavach]")
+    assert "arguments" in tool_output["output"].lower()

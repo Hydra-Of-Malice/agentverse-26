@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
-import { gsap, coarsePointer, scroll } from "../lib/motion";
+import { gsap, coarsePointer, reducedMotion, scroll } from "../lib/motion";
 import { pointer } from "../lib/pointer";
 import { Armour, SHELL_RADIUS } from "./Armour";
 import { Core } from "./Core";
@@ -47,6 +47,10 @@ export class Stage {
   private fade = -1;
   private slowFrames = 0;
   private running = false;
+  private disposed = false;
+  /** Reduced motion: frames are only drawn while something actually changes (scroll, resize). */
+  private settleUntil = 0;
+  private lastScrollY = -1;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: "high-performance" });
@@ -98,6 +102,33 @@ export class Stage {
     window.addEventListener("resize", this.resize);
   }
 
+  /** Called with true if the GPU drops the WebGL context, so the page can show the poster instead. */
+  onContextLost(fn: () => void) {
+    this.renderer.domElement.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this.stop();
+      fn();
+    });
+  }
+
+  stop() {
+    if (!this.running) return;
+    this.running = false;
+    gsap.ticker.remove(this.tick);
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.stop();
+    window.removeEventListener("resize", this.resize);
+    this.timer.dispose();
+    disposeObject(this.scene);
+    this.scene.environment?.dispose();
+    this.composer.dispose();
+    this.renderer.dispose();
+  }
+
   private buildRings() {
     const specs = [
       { r: 2.3, tilt: [1.35, 0.15, 0], speed: 0.1, op: 0.16 },
@@ -120,6 +151,11 @@ export class Stage {
     manager.onProgress = (_url, loaded, total) => onProgress(loaded / total);
     const loader = new GLTFLoader(manager);
     const [scale, emblem] = await Promise.all([loader.loadAsync("/models/scale.glb"), loader.loadAsync("/models/emblem.glb")]);
+    if (this.disposed) {
+      disposeObject(scale.scene);
+      disposeObject(emblem.scene);
+      return;
+    }
 
     let geometry: THREE.BufferGeometry | null = null;
     scale.scene.traverse((o) => {
@@ -151,13 +187,14 @@ export class Stage {
   }
 
   start() {
-    if (this.running) return;
+    if (this.running || this.disposed) return;
     this.running = true;
     this.timer.connect(document);
     gsap.ticker.add(this.tick);
   }
 
   private resize = () => {
+    this.settleUntil = performance.now() + 1500;
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.camera.aspect = w / h;
@@ -168,7 +205,17 @@ export class Stage {
 
   private tick = () => {
     this.timer.update();
-    const dt = Math.min(this.timer.getDelta(), 1 / 20);
+    let dt = Math.min(this.timer.getDelta(), 1 / 20);
+    if (reducedMotion) {
+      // no idle animation: let the scene settle after a scroll or resize, then stop drawing
+      const now = performance.now();
+      if (scroll.y !== this.lastScrollY) {
+        this.lastScrollY = scroll.y;
+        this.settleUntil = now + 1500;
+      }
+      if (now > this.settleUntil && this.t > 2) return;
+      dt = Math.min(dt, 1 / 30);
+    }
     this.t += dt;
     const s = updateDirector(dt);
     const aspect = this.camera.aspect;
@@ -183,7 +230,7 @@ export class Stage {
     const drop = portrait ? Math.min(Math.abs(s.x), 3.5) * 0.7 : 0;
     this.root.position.set(s.x * xs * (portrait ? 0.4 : 1), s.y - drop, s.z - back);
     this.root.scale.setScalar(s.scale * fit);
-    this.spin += dt * (0.07 + s.spin * 0.22 + Math.min(Math.abs(scroll.velocity) * 0.004, 0.6));
+    if (!reducedMotion) this.spin += dt * (0.07 + s.spin * 0.22 + Math.min(Math.abs(scroll.velocity) * 0.004, 0.6));
     this.ry = damp(this.ry, pointer.nx * 0.35, 2.5, dt);
     this.rx = damp(this.rx, -pointer.ny * 0.2 + s.tilt, 2.5, dt);
     this.shell.rotation.set(this.rx, this.spin + this.ry, 0);
@@ -258,6 +305,22 @@ export class Stage {
       this.slowFrames = 0;
     }
   }
+}
+
+function disposeObject(root: THREE.Object3D) {
+  const resources = new Set<{ dispose(): void }>();
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (mesh.geometry) resources.add(mesh.geometry);
+    const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+    for (const material of materials) {
+      resources.add(material);
+      for (const value of Object.values(material)) {
+        if (value instanceof THREE.Texture) resources.add(value);
+      }
+    }
+  });
+  for (const resource of resources) resource.dispose();
 }
 
 function radialTexture() {

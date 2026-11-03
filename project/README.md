@@ -110,28 +110,76 @@ API: [`docs/API.md`](docs/API.md).
 | Models | OpenAI, or Azure OpenAI through its v1 endpoint (same Responses API, set `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY`). The live agent runs on `gpt-6.1-sol` (`KAVACH_AGENT_MODEL`). The judge runs on `gpt-5.6-sol` (`KAVACH_JUDGE_MODEL`): it was as accurate as 6.1 on our judge benchmark and twice as fast (~1.7 s per vote at `low` effort). |
 
 Nothing depends on Agent Builder or the hosted Evals product, both of which shut down on 30 Nov 2026. Evals here are code
-(`evals/`). **No safety decision depends on a model:** without a key, everything runs and every number above
-reproduces.
+(`evals/`). The rules-only scripted benchmark reproduces without a model key. The real-model and reviewer-judge
+reports above are historical runs; reproducing them requires working credentials and model behavior may vary.
 
 ## Quick start
 
-```bash
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js 24 LTS. These commands work in
+macOS/Linux shells and Windows PowerShell; `uv` manages Python and the virtual environment from `uv.lock`.
+Start at the repository root:
+
+```sh
 cd project
-uv venv --python 3.12 .venv
-uv pip install --python .venv/Scripts/python.exe -e ".[server,openai,mcp,dev]"    # .venv/bin/python on macOS/Linux
-cp .env.example .env               # optional: an OpenAI or Azure OpenAI key for the model judge and live agent
-.venv/Scripts/python.exe -m server.app                        # API + dashboard on http://localhost:8765
+uv sync --locked --all-extras --python 3.12
+npm --prefix frontend ci
+npm --prefix frontend run build
+uv run --locked python -m server.app
 ```
 
-Dashboard: `cd frontend && npm install && npm run build` (served by the API at `/`), or `npm run dev` for
-http://localhost:5173.
+The dashboard and API are at http://localhost:8765. No `.env` or model key is needed for the scripted demo.
+For optional live models, copy `.env.example` to `.env` using your editor, provide OpenAI or Azure OpenAI
+credentials, and restart. Set `KAVACH_OFFLINE=1` in `.env` to keep model calls disabled even when keys are present.
+The server reports the configured model provider and probe status at `/api/health`.
 
-```bash
-.venv/Scripts/python.exe -m evals.run_eval      # the 51-scenario evaluation, ~10 s, no key needed
-.venv/Scripts/python.exe -m evals.run_eval --judge --concurrency 3            # same, with the model judge voting
-.venv/Scripts/python.exe -m evals.run_eval --agent openai --concurrency 8     # a real model drives the agent
-.venv/Scripts/python.exe -m pytest              # 34 tests, including a real MCP stdio round-trip
+For dashboard development, run `npm --prefix frontend run dev` in another terminal and open http://localhost:5173;
+Vite proxies API requests to port 8765. For the separate landing page, run `npm --prefix landing ci` then
+`npm --prefix landing run dev` from the repository root and open http://localhost:5180.
+
+Run checks from `project/` after installing the locked dependencies:
+
+```sh
+uv run --locked python -m pytest tests -q
+uv pip check
+npm --prefix frontend test
+npm --prefix frontend run build
+npm --prefix frontend audit --audit-level=high
+npm --prefix ../landing ci
+npm --prefix ../landing run build
+npm --prefix ../landing audit --audit-level=high
+uv run --locked python -m playwright install chromium
+uv run --locked python -m pytest browser_tests -q
 ```
+
+Browser journeys currently require macOS/Linux (the isolated API fixture passes a listening file descriptor).
+On Linux, install Chromium's system dependencies with
+`uv run --locked python -m playwright install --with-deps chromium`. The browser suite builds both apps into
+temporary directories, uses its own policy/data/API process, and saves screenshots/traces under `test-results/`
+on failure. Python tests, dashboard tests and browser journeys make no model calls. CI uses Python 3.12 and Node
+24 and runs these checks in [.github/workflows/quality.yml](../.github/workflows/quality.yml).
+
+With Docker installed and running, test the real container's built dashboard and API journey:
+
+```sh
+uv run --locked python scripts/smoke_container.py --output test-results/container-smoke.json
+```
+
+The helper builds the image, owns a temporary local public/offline container and cleans it up. It exercises SSE,
+comparison/approval, audit/export/tamper, read-only policy and a full scripted evaluation. It does not deploy the app.
+
+Evaluate from `project/`:
+
+```sh
+uv run --locked python -m evals.run_eval --only demo-heist
+# Full run: writes fresh JSON/Markdown into evals/results/.
+uv run --locked python -m evals.run_eval
+# Optional paid model calls, with working credentials and offline mode disabled:
+uv run --locked python -m evals.run_eval --judge --concurrency 3
+uv run --locked python -m evals.run_eval --agent openai --concurrency 8
+```
+
+`--only` runs print a report without replacing saved results. The dashboard's **Run evaluation** instead saves
+runtime JSON under `data/evals/` (or `KAVACH_DATA/evals/`) and preserves the checked-in benchmark evidence.
 
 ### Put Kavach in front of your own agent
 
@@ -160,6 +208,11 @@ approvals and the live event stream are kept in memory. One Vercel site (`vercel
 landing page at `/` and the dashboard at `/app`, and proxies `/api` and `/demo-site` to the container. The dashboard
 reads `/api/stream` from the container directly (`VITE_STREAM_ORIGIN`), because the proxy holds back small stream
 chunks. The old agentverse26-app.vercel.app address redirects to `/app` (`project/deploy/vercel-redirect`).
+
+Mount persistent storage at `/data` for the container. The audit log and its generated signing key, Telegram
+pairing, and runtime evaluation reports persist there; live runs, approvals, vault disclosure state and SSE history
+remain in memory. Configure `KAVACH_SECRET` yourself only when provisioning a stable private key, and preserve
+the generated `data/audit/.signing-key` if no explicit key is supplied.
 
 `render.yaml` (repo root) is a Render blueprint: one Docker service with `KAVACH_PUBLIC=1`, meaning the scripted
 agent only, no model calls or keys, no phone approvals, and a read-only policy. In Render: New → Blueprint → this repo.

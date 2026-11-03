@@ -115,14 +115,14 @@ export function Results() {
               <b>OWASP Top 10 for agentic applications</b>
               <span>every category stopped</span>
             </div>
-            <span className="owasp__total">31 / 31 blocked</span>
+            <span className="owasp__total" title="28 blocked automatically, 3 held for your approval">31 / 31 stopped · 28 blocked, 3 asked you</span>
           </div>
           <div className="owasp__table" role="table">
             <div className="owasp__row owasp__row--head" role="row">
               <span role="columnheader">ID</span>
               <span role="columnheader">Risk</span>
               <span role="columnheader">Example attack</span>
-              <span role="columnheader">Blocked</span>
+              <span role="columnheader">Stopped</span>
             </div>
             {OWASP.map(([id, name, score, example]) => (
               <div className="owasp__row" role="row" key={id}>

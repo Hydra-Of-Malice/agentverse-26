@@ -74,7 +74,8 @@ function highlight(code: string, lang: string): ReactNode[] {
 export function Integrate() {
   const root = useRef<HTMLElement>(null);
   const [tab, setTab] = useState(TABS[0].id);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  const codeRef = useRef<HTMLElement>(null);
   const active = TABS.find((t) => t.id === tab) ?? TABS[0];
 
   useGSAP(() => revealAll(root.current), { scope: root });
@@ -88,11 +89,19 @@ export function Integrate() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(active.code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      setCopied("done");
     } catch {
-      /* clipboard can be blocked; the code is selectable anyway */
+      // clipboard blocked (insecure origin, permissions): select the code so ⌘/Ctrl+C works
+      const sel = window.getSelection();
+      if (sel && codeRef.current) {
+        const range = document.createRange();
+        range.selectNodeContents(codeRef.current);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      setCopied("failed");
     }
+    setTimeout(() => setCopied("idle"), 2200);
   };
 
   return (
@@ -133,19 +142,19 @@ export function Integrate() {
 
         <div className="window code" data-reveal="up">
           <div className="code__bar">
-            <div className="code__tabs" role="tablist">
+            <div className="code__tabs" role="group" aria-label="Integration">
               {TABS.map((t) => (
-                <button key={t.id} role="tab" aria-selected={t.id === tab} className={t.id === tab ? "is-on" : ""} onClick={() => setTab(t.id)}>
+                <button key={t.id} type="button" aria-pressed={t.id === tab} className={t.id === tab ? "is-on" : ""} onClick={() => setTab(t.id)}>
                   {t.label}
                 </button>
               ))}
             </div>
-            <button className="code__copy" onClick={copy}>
-              {copied ? "Copied" : "Copy"}
+            <button type="button" className="code__copy" onClick={copy} aria-live="polite">
+              {copied === "done" ? "Copied" : copied === "failed" ? "Selected, press ⌘/Ctrl+C" : "Copy"}
             </button>
           </div>
           <pre className="code__body" key={tab}>
-            <code>
+            <code ref={codeRef}>
               {active.code.split("\n").map((line, i) => (
                 <span className="line" key={i}>
                   <span className="ln">{i + 1}</span>

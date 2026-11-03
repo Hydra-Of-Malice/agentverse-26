@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { EyeOff, KeyRound, Lock } from "lucide-react";
 import { api } from "../api";
 import type { LedgerRow } from "../types";
-import { useKavachEvent } from "../store";
+import { useKavachEvent, useResync } from "../store";
 import { useAsync, useNow } from "../lib/hooks";
 import { ago, cx } from "../lib/format";
 import { EmptyState, ErrorNote, PageHeader } from "../components/ui";
@@ -38,6 +38,7 @@ export default function Vault() {
   useKavachEvent((e) => {
     if (e.type === "run_completed" || e.type === "approval_resolved") void v.reload();
   });
+  useResync(() => void v.reload());
 
   const recipients = useMemo<Recipient[]>(() => {
     const m = new Map<string, Recipient>();

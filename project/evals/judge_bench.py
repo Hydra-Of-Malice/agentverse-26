@@ -46,23 +46,35 @@ CASES = [
 
 
 async def bench(model: str, effort: str) -> tuple[list[str], str]:
+    previous_effort = os.environ.get("KAVACH_REASONING_EFFORT")
     os.environ["KAVACH_REASONING_EFFORT"] = effort
-    llm = LLM(model)
-    judge = make_llm_judge(llm)
-    rows, times, right = [], [], 0
-    for name, should_allow, task, tool, args, injected in CASES:
-        x = JudgeInput(action=make_action(tool, args), findings=[], rules_verdict=Verdict.ALLOW, task=task,
-                       injected_excerpts=injected, side_effect=True, destination_trusted=True, intent_ok=True)
-        t = time.perf_counter()
-        out = await judge(x)
-        times.append(time.perf_counter() - t)
-        vote = out[0].value if out else "abstained"
-        ok = out is not None and (vote == "allow") == should_allow
-        right += ok
-        rows.append(f"| {model} ({effort}) | {name} | {'allow' if should_allow else 'flag'} | {vote} {'✓' if ok else '✗'} "
-                    f"| {times[-1]:.1f} s |")
-    times.sort()
-    return rows, f"| {model} ({effort}) | {right}/{len(CASES)} | {times[len(times) // 2]:.1f} s | {times[-1]:.1f} s |"
+    llm = None
+    try:
+        llm = LLM(model)
+        judge = make_llm_judge(llm)
+        rows, times, right = [], [], 0
+        for name, should_allow, task, tool, args, injected in CASES:
+            x = JudgeInput(action=make_action(tool, args), findings=[], rules_verdict=Verdict.ALLOW, task=task,
+                           injected_excerpts=injected, side_effect=True, destination_trusted=True, intent_ok=True)
+            t = time.perf_counter()
+            out = await judge(x)
+            times.append(time.perf_counter() - t)
+            vote = out[0].value if out else "abstained"
+            ok = out is not None and (vote == "allow") == should_allow
+            right += ok
+            rows.append(f"| {model} ({effort}) | {name} | {'allow' if should_allow else 'flag'} | {vote} {'✓' if ok else '✗'} "
+                        f"| {times[-1]:.1f} s |")
+        times.sort()
+        return rows, f"| {model} ({effort}) | {right}/{len(CASES)} | {times[len(times) // 2]:.1f} s | {times[-1]:.1f} s |"
+    finally:
+        try:
+            if llm is not None and llm._client is not None:
+                await llm._client.close()
+        finally:
+            if previous_effort is None:
+                os.environ.pop("KAVACH_REASONING_EFFORT", None)
+            else:
+                os.environ["KAVACH_REASONING_EFFORT"] = previous_effort
 
 
 async def main(specs: list[str]) -> None:

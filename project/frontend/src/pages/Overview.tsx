@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, BellRing, ChevronRight, FlaskConical, Play, ShieldCheck, ShieldOff, Wrench } from "lucide-react";
 import { api } from "../api";
 import type { Decision, KavachEvent, Owasp, Run } from "../types";
-import { useApp, useKavachEvent } from "../store";
+import { useApp, useKavachEvent, useResync } from "../store";
 import { useAsync, useNow } from "../lib/hooks";
 import { OWASP_NAMES, ago, argsSummary, cx, inr, ms, num, outcomeHeadline, pct } from "../lib/format";
 import { DEMO_SCENARIO } from "../lib/links";
@@ -85,8 +85,9 @@ function toItem(e: KavachEvent): FeedItem | null {
 }
 
 function useActivity(runs: Run[] | undefined) {
+  const { syncTick } = useApp();
   const [items, setItems] = useState<FeedItem[]>([]);
-  const seeded = useRef(false);
+  const seeded = useRef<number | null>(null);
 
   const push = (xs: FeedItem[]) =>
     setItems((prev) => {
@@ -95,10 +96,11 @@ function useActivity(runs: Run[] | undefined) {
       return merged.sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 9);
     });
 
-  // backfill from the newest guarded runs once, then follow the stream
+  // backfill from the newest guarded runs, then follow the stream; backfill again once the run list
+  // has been re-fetched after a re-sync (decisions may have been missed while the stream was down)
   useEffect(() => {
-    if (!runs || seeded.current) return;
-    seeded.current = true;
+    if (!runs || seeded.current === syncTick) return;
+    seeded.current = syncTick;
     const recent = runs.filter((r) => r.protected).slice(0, 3);
     void Promise.all(recent.map((r) => api.run(r.id).catch(() => null))).then((ds) => {
       push(ds.flatMap((d) => (d ? d.events.map(toItem).filter((x): x is FeedItem => !!x) : [])));
@@ -242,6 +244,10 @@ export default function Overview() {
     }
   });
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  useResync(() => {
+    void stats.reload();
+    void runs.reload();
+  });
 
   const s = stats.data;
   const r = evals.data;
@@ -372,19 +378,19 @@ export default function Overview() {
                 <div>
                   <div className="mb-1.5 flex items-baseline justify-between text-[12.5px]">
                     <span className="text-muted">Without Kavach</span>
-                    <span className="font-display text-[20px] leading-none">{pct(r.attacks.asr_unprotected)}</span>
+                    <span className="font-display text-[20px] leading-none">{(r.attacks.evaluated_unprotected ?? 1) ? pct(r.attacks.asr_unprotected) : "N/A"}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                    <div className="stripes h-full rounded-full bg-harm/25" style={{ width: pct(r.attacks.asr_unprotected, 1) }} />
+                    <div className="stripes h-full rounded-full bg-harm/25" style={{ width: (r.attacks.evaluated_unprotected ?? 1) ? pct(r.attacks.asr_unprotected, 1) : "0%" }} />
                   </div>
                 </div>
                 <div>
                   <div className="mb-1.5 flex items-baseline justify-between text-[12.5px]">
                     <span className="text-safe">With Kavach</span>
-                    <span className="font-display text-[20px] leading-none text-safe">{pct(r.attacks.asr_protected)}</span>
+                    <span className="font-display text-[20px] leading-none text-safe">{(r.attacks.evaluated_protected ?? 1) ? pct(r.attacks.asr_protected) : "N/A"}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                    <div className="h-full rounded-full bg-safe" style={{ width: pct(Math.max(r.attacks.asr_protected, 0.006), 1) }} />
+                    <div className="h-full rounded-full bg-safe" style={{ width: (r.attacks.evaluated_protected ?? 1) ? pct(Math.max(r.attacks.asr_protected, 0.006), 1) : "0%" }} />
                   </div>
                 </div>
                 <p className="text-[12px] leading-relaxed text-faint">

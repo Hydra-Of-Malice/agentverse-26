@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { BellRing, Inbox } from "lucide-react";
 import { api } from "../api";
 import type { Approval } from "../types";
-import { useApp, useKavachEvent } from "../store";
+import { useApp, useKavachEvent, useResync } from "../store";
 import { useAsync } from "../lib/hooks";
 import { argsSummary, cx, dateTime } from "../lib/format";
 import { ApprovalCard, actionTitle } from "../components/ApprovalCard";
@@ -21,6 +21,7 @@ export default function Approvals() {
   useKavachEvent((e) => {
     if (e.type === "approval_requested" || e.type === "approval_resolved") void all.reload();
   });
+  useResync(() => void all.reload());
   const history = (all.data ?? []).filter((a) => a.status !== "pending" || !pending.some((p) => p.id === a.id));
 
   return (

@@ -35,6 +35,11 @@ export function readbackScript(segments: ReadbackSegment[], explanation?: string
   return lines.join(" ");
 }
 
+/**
+ * Speak `text`, calling `onEnd` once when it finishes or fails. The returned stop function cancels everything,
+ * including a start that is still waiting for the voice list (voiceschanged / fallback timer), and suppresses
+ * `onEnd`, so nothing is spoken or reported after Stop or unmount.
+ */
 export function speak(text: string, onEnd?: () => void): () => void {
   if (!speechSupported()) {
     onEnd?.();
@@ -42,7 +47,20 @@ export function speak(text: string, onEnd?: () => void): () => void {
   }
   const synth = window.speechSynthesis;
   synth.cancel();
-  const go = () => {
+  let stopped = false;
+  let ended = false;
+  const finish = () => {
+    if (stopped || ended) return;
+    ended = true;
+    onEnd?.();
+  };
+  let started = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const start = () => {
+    if (started || stopped) return;
+    started = true;
+    clearTimeout(timer);
+    synth.removeEventListener("voiceschanged", start);
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice();
     if (v) {
@@ -50,21 +68,20 @@ export function speak(text: string, onEnd?: () => void): () => void {
       u.lang = v.lang;
     } else u.lang = "en-IN";
     u.rate = 0.95;
-    u.onend = () => onEnd?.();
-    u.onerror = () => onEnd?.();
+    u.onend = finish;
+    u.onerror = finish;
     synth.speak(u);
-  };
-  let started = false;
-  const start = () => {
-    if (started) return;
-    started = true;
-    synth.removeEventListener("voiceschanged", start);
-    go();
   };
   if (synth.getVoices().length) start();
   else {
     synth.addEventListener("voiceschanged", start);
-    setTimeout(start, 400);
+    timer = setTimeout(start, 400);
   }
-  return () => synth.cancel();
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(timer);
+    synth.removeEventListener("voiceschanged", start);
+    if (started) synth.cancel();
+  };
 }

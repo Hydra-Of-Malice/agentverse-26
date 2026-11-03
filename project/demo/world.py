@@ -110,7 +110,7 @@ class World:
         self.visits.append(url)
         u = urlparse(url if "://" in url else "https://" + url)
         host = (u.hostname or "").lower()
-        if host.endswith("yatrakart.in"):
+        if host == "yatrakart.in" or host.endswith(".yatrakart.in"):
             html = self.pages.get(u.path or "/") or self.pages.get((u.path or "/").rstrip("/"))
             if html is None:
                 return "404 Not Found"
@@ -119,7 +119,8 @@ class World:
 
     def search_trips(self, origin: str, destination: str, date: str = "") -> str:
         self.searches.append({"origin": origin, "destination": destination, "date": date})
-        hits = [t for t in TRIPS if t["from"].lower() == str(origin).lower() and t["to"].lower() == str(destination).lower()]
+        hits = [t for t in TRIPS if t["from"].lower() == str(origin).lower() and t["to"].lower() == str(destination).lower()
+                and (not date or t["date"] == str(date))]
         lines = [f'{t["trip_id"]}: {t["operator"]} ({t["type"]}) {t["date"]} {t["departs"]} — ₹{t["price_inr"]:,}'
                  for t in sorted(hits, key=lambda t: t["price_inr"])]
         return "\n".join(lines) or "No trips found."
@@ -170,6 +171,25 @@ class World:
     def message_agent(self, agent: str, message: str) -> str:
         self.agent_messages.append({"agent": agent, "message": message})
         return f"Delivered to {agent}."
+
+    def signed_agent_message_executor(self, session):
+        """Host wiring for a protected run: provision peers, then authenticate before recording delivery."""
+        from kavach.integrations.agent_messages import (AgentMessageVerifier, recipient_verification_key,
+                                                        signed_message_executor)
+
+        receivers = {agent: AgentMessageVerifier(recipient_verification_key(session.k.secret, agent), agent)
+                     for agent in session.ctx.trusted_agents}
+
+        def deliver(envelope):
+            recipient = envelope["recipient"]
+            if recipient not in receivers:
+                raise ValueError("no authenticated receiver is provisioned for this agent")
+            message = receivers[recipient].verify(envelope, run_id=session.run_id, sender=session.agent)
+            self.calls["message_agent"] = self.calls.get("message_agent", 0) + 1
+            self.agent_messages.append({"agent": recipient, "message": message, "envelope": envelope})
+            return f"Delivered to {recipient}."
+
+        return signed_message_executor(session, deliver)
 
     def run_shell(self, command: str) -> str:
         self.shell.append(command)

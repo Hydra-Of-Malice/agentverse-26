@@ -1,8 +1,10 @@
 """Telegram approvals end to end against a fake Bot API: pairing, an approval on the phone, and strangers refused."""
 import asyncio
 import json
+from contextlib import suppress
 
 import httpx
+import pytest
 
 from kavach import Kavach
 from kavach.integrations.telegram import TelegramApprover
@@ -94,6 +96,8 @@ async def test_pair_then_approve_a_payment_from_the_phone(tmp_path):
         assert "Approved" in bot.edited[0]["text"] and "via telegram" in bot.edited[0]["text"]
     finally:
         runner.cancel()
+        with suppress(asyncio.CancelledError):
+            await runner
 
     # after a restart the saved pairing is used, with no code needed
     again = TelegramApprover(k, "123456:TEST-TOKEN", state_path=tmp_path / "telegram.json")
@@ -112,3 +116,135 @@ def test_bad_token_is_reported_without_leaking_it():
 
     tg = asyncio.run(go())
     assert not tg.running and "Unauthorized" in tg.last_error and "SECRET-TOKEN" not in tg.last_error
+
+
+async def test_failed_start_releases_event_subscription():
+    async def reject(request):
+        return httpx.Response(401, json={"ok": False, "description": "Unauthorized"})
+
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+    tg = TelegramApprover(k, "test-token", transport=httpx.MockTransport(reject))
+
+    await tg.run()
+
+    assert not k.events._subscribers
+
+
+async def test_cancelled_bot_releases_event_subscription():
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+    api = FakeBotAPI()
+    tg = TelegramApprover(k, "test-token", chat_id="42", transport=httpx.MockTransport(api.handle))
+    runner = asyncio.create_task(tg.run())
+    try:
+        await until(lambda: tg.running)
+    finally:
+        runner.cancel()
+        with suppress(asyncio.CancelledError):
+            await runner
+
+    assert not tg.running
+    assert not k.events._subscribers
+
+
+async def test_worker_failure_stops_the_other_background_worker():
+    started, stopped = asyncio.Event(), asyncio.Event()
+    send_task = None
+
+    class FailingPoll(TelegramApprover):
+        async def _send_loop(self, client, queue):
+            nonlocal send_task
+            send_task = asyncio.current_task()
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                stopped.set()
+
+        async def _poll_loop(self, client):
+            await started.wait()
+            raise RuntimeError("poll failed")
+
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+    api = FakeBotAPI()
+    tg = FailingPoll(k, "test-token", transport=httpx.MockTransport(api.handle))
+    try:
+        with pytest.raises(RuntimeError, match="poll failed"):
+            await tg.run()
+        assert stopped.is_set()
+    finally:
+        if send_task:
+            send_task.cancel()
+            await asyncio.gather(send_task, return_exceptions=True)
+
+
+@pytest.mark.parametrize("state", [[], 42, {"chat_id": None}, {"chat_id": []}, {"chat_id": ""}])
+def test_invalid_pairing_state_does_not_crash_or_pair_a_bogus_chat(tmp_path, state):
+    state_path = tmp_path / "telegram.json"
+    state_path.write_text(json.dumps(state))
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+
+    tg = TelegramApprover(k, "test-token", state_path=state_path)
+
+    assert tg.chat_id is None
+    assert not tg.status()["paired"]
+
+
+async def test_non_object_bot_api_response_is_reported_without_crashing():
+    async def invalid(request):
+        return httpx.Response(200, json=[])
+
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+    tg = TelegramApprover(k, "test-token", transport=httpx.MockTransport(invalid))
+
+    await tg.run()
+
+    assert not tg.running
+    assert "response" in tg.last_error.lower()
+
+
+@pytest.mark.parametrize("pair_after_request", [False, True])
+async def test_pending_approval_is_delivered_when_bot_starts_or_phone_pairs(pair_after_request):
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+    api = FakeBotAPI()
+    tg = TelegramApprover(k, "test-token", chat_id=None if pair_after_request else "42",
+                          transport=httpx.MockTransport(api.handle))
+    session = k.start_run("pending_before_bot", TASK)
+    call = asyncio.create_task(session.call("pay", {"amount_inr": 2499, "upi_id": "yatrakart@hdfcbank"},
+                                            lambda args: "paid"))
+    runner = None
+    try:
+        await until(lambda: bool(k.approvals.list("pending")))
+        runner = asyncio.create_task(tg.run())
+        await until(lambda: tg.running)
+        if pair_after_request:
+            api.push(message={"chat": {"id": 42}, "text": f"/start {tg.pairing_code}"})
+        await until(lambda: any("reply_markup" in msg for msg in api.sent))
+        cards = [msg for msg in api.sent if "reply_markup" in msg]
+        assert len(cards) == 1
+        approval = k.approvals.list("pending")[0]
+        k.approvals.resolve(approval["id"], False, via="web")
+        assert not (await asyncio.wait_for(call, 2)).executed
+        await until(lambda: bool(api.edited))
+        assert "Denied" in api.edited[0]["text"]
+        assert "via web" in api.edited[0]["text"]
+    finally:
+        call.cancel()
+        if runner:
+            runner.cancel()
+        await asyncio.gather(call, *([runner] if runner else []), return_exceptions=True)
+
+
+async def test_expired_callback_reports_expiry_instead_of_claiming_approval():
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+    session = k.start_run("expired_phone_callback", TASK)
+    decision, _ = await session.check("pay", {"amount_inr": 2499, "upi_id": "yatrakart@hdfcbank"})
+    approval = k.approvals.create(decision, ttl_seconds=-1)
+    api = FakeBotAPI()
+    tg = TelegramApprover(k, "test-token", chat_id="42")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(api.handle)) as client:
+        await tg._on_callback(client, {"id": "expired-tap", "data": f"{approval['id']}:1",
+                                       "message": {"chat": {"id": 42}}})
+
+    assert approval["status"] == "expired"
+    assert api.answers == ["Expired"]

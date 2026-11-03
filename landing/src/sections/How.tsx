@@ -26,6 +26,9 @@ const VERDICT_TONE: Record<Verdict, string> = { allow: "plain", ask: "ask", bloc
 
 type Wires = { w: number; h: number; in: string; allow: string; ask: string; block: string };
 
+/** Below this container width the flow stacks top-to-bottom. Must match `@container flow (max-width: 999px)` in sections.css. */
+const FLOW_STACK_BELOW = 1000;
+
 function curve(ax: number, ay: number, bx: number, by: number, vertical: boolean) {
   if (vertical) {
     const m = (ay + by) / 2;
@@ -53,7 +56,7 @@ function Flow() {
         const b = el.querySelector<HTMLElement>(sel)!.getBoundingClientRect();
         return { l: b.left - r.left, t: b.top - r.top, r: b.right - r.left, b: b.bottom - r.top, cx: b.left - r.left + b.width / 2, cy: b.top - r.top + b.height / 2 };
       };
-      const vertical = r.width < 900;
+      const vertical = el.parentElement!.getBoundingClientRect().width < FLOW_STACK_BELOW;
       const a = rect(".flow__agent");
       const k = rect(".flow__kavach");
       const out = (id: Verdict) => {
@@ -209,7 +212,7 @@ export function How() {
             call is allowed, sent to you, or stopped.
           </p>
         </div>
-        <div data-reveal="up">
+        <div className="flow-host" data-reveal="up">
           <Flow />
         </div>
       </div>

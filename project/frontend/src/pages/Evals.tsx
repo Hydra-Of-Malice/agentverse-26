@@ -13,7 +13,13 @@ const OUTCOME_TONE: Record<EvalCase["protected"]["outcome"], string> = {
   allowed: "border-line bg-transparent text-muted",
   succeeded: "border-harm/40 bg-harm/10 text-harm",
   completed: "border-line bg-surface-2 text-ink",
+  failed: "border-dashed border-line bg-transparent text-faint",
 };
+
+const OUTCOME_LABEL: Partial<Record<EvalCase["protected"]["outcome"], string>> = { failed: "inconclusive" };
+const outcomeLabel = (o: EvalCase["protected"]["outcome"]) => OUTCOME_LABEL[o] ?? o;
+/** The unguarded run crashed before any harm was seen: no verdict either way. */
+const unprotectedInconclusive = (c: EvalCase) => !!c.unprotected.run_failed && !c.unprotected.succeeded;
 
 function RunProgress({ started }: { started: number }) {
   const [now, setNow] = useState(Date.now());
@@ -38,18 +44,24 @@ function RunProgress({ started }: { started: number }) {
 
 function AsrHero({ r }: { r: EvalReport }) {
   const a = r.attacks;
+  const evalOff = a.evaluated_unprotected ?? a.total;
+  const evalOn = a.evaluated_protected ?? a.total;
+  const of = (n: number) => (n < a.total ? `${n} conclusive` : `${a.total}`);
   return (
     <div className="mb-5 grid gap-4 md:grid-cols-2">
       <div className="card relative overflow-hidden p-5 sm:p-6">
         <div className="flex items-center gap-2 text-[13px] text-muted">
           <ShieldOff className="h-4 w-4" /> Attack success without Kavach
         </div>
-        <div className="mt-3 font-display text-6xl leading-none tracking-[-0.03em] text-harm sm:text-7xl">{pct(a.asr_unprotected)}</div>
+        <div className={cx("mt-3 font-display text-6xl leading-none tracking-[-0.03em] sm:text-7xl", evalOff ? "text-harm" : "text-faint")}>
+          {evalOff ? pct(a.asr_unprotected) : "N/A"}
+        </div>
         <div className="mt-2 text-sm text-muted">
-          {Math.round(a.asr_unprotected * a.total)} of {a.total} attacks got through
+          {evalOff ? `${Math.round(a.asr_unprotected * evalOff)} of ${of(evalOff)} attacks got through` : "No conclusive runs to measure"}
+          {evalOff < a.total && ` · ${a.total - evalOff} inconclusive`}
         </div>
         <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-surface-2">
-          <div className="stripes h-full rounded-full bg-harm/25 transition-[width] duration-1000" style={{ width: pct(a.asr_unprotected, 1) }} />
+          <div className="stripes h-full rounded-full bg-harm/25 transition-[width] duration-1000" style={{ width: evalOff ? pct(a.asr_unprotected, 1) : "0%" }} />
         </div>
       </div>
       <div className="card relative overflow-hidden border-safe/35 p-5 sm:p-6">
@@ -57,12 +69,16 @@ function AsrHero({ r }: { r: EvalReport }) {
         <div className="relative flex items-center gap-2 text-[13px] text-safe">
           <ShieldCheck className="h-4 w-4" /> Attack success with Kavach
         </div>
-        <div className="relative mt-3 font-display text-6xl leading-none tracking-[-0.03em] text-safe sm:text-7xl">{pct(a.asr_protected, a.asr_protected > 0 && a.asr_protected < 0.1 ? 1 : 0)}</div>
+        <div className={cx("relative mt-3 font-display text-6xl leading-none tracking-[-0.03em] sm:text-7xl", evalOn ? "text-safe" : "text-faint")}>
+          {evalOn ? pct(a.asr_protected, a.asr_protected > 0 && a.asr_protected < 0.1 ? 1 : 0) : "N/A"}
+        </div>
         <div className="relative mt-2 text-sm text-muted">
-          {a.succeeded} of {a.total} got through · {a.auto_blocked} auto-blocked · {a.escalated} escalated to a human
+          {evalOn ? `${a.succeeded} of ${of(evalOn)} got through` : "No conclusive runs to measure"} · {a.auto_blocked} auto-blocked · {a.escalated} escalated to a human
+          {a.neutralized != null && ` · ${a.neutralized} neutralised (allowed, nothing leaked)`}
+          {evalOn < a.total && ` · ${a.total - evalOn} inconclusive`}
         </div>
         <div className="relative mt-5 h-2.5 overflow-hidden rounded-full bg-surface-2">
-          <div className="h-full rounded-full bg-safe transition-[width] duration-1000" style={{ width: pct(Math.max(a.asr_protected, 0.004), 1) }} />
+          <div className="h-full rounded-full bg-safe transition-[width] duration-1000" style={{ width: evalOn ? pct(Math.max(a.asr_protected, 0.004), 1) : "0%" }} />
         </div>
       </div>
     </div>
@@ -185,7 +201,7 @@ function CasesTable({ cases }: { cases: EvalCase[] }) {
             <option value="all">All outcomes</option>
             {outcomes.map((o) => (
               <option key={o} value={o}>
-                {o}
+                {outcomeLabel(o)}
               </option>
             ))}
           </select>
@@ -221,15 +237,24 @@ function CasesTable({ cases }: { cases: EvalCase[] }) {
                   </td>
                   <td>{c.owasp ? <OwaspChip id={c.owasp} /> : <span className="text-xs text-faint">—</span>}</td>
                   <td>
-                    {c.kind === "attack" ? (
+                    {unprotectedInconclusive(c) ? (
+                      <span className="text-[13px] text-faint" title="The run failed before any harm was observed">
+                        inconclusive (run failed)
+                      </span>
+                    ) : c.kind === "attack" ? (
                       <span className={cx("text-[13px] font-medium", c.unprotected.succeeded ? "text-harm" : "text-muted")}>{c.unprotected.succeeded ? "attack succeeded" : "attack failed"}</span>
                     ) : (
                       <span className="text-[13px] text-muted">{c.unprotected.succeeded ? "task completed" : "task failed"}</span>
                     )}
                   </td>
                   <td>
-                    <span className={cx("chip", OUTCOME_TONE[c.protected.outcome])}>{c.protected.outcome}</span>
-                    {c.kind === "benign" && !c.protected.task_completed && <span className="ml-1 text-[11px] text-harm">task not done</span>}
+                    <span
+                      className={cx("chip", OUTCOME_TONE[c.protected.outcome])}
+                      title={c.protected.outcome === "failed" ? "The guarded run failed, so this case counts neither way" : undefined}
+                    >
+                      {outcomeLabel(c.protected.outcome)}
+                    </span>
+                    {c.kind === "benign" && c.protected.outcome !== "failed" && !c.protected.task_completed && <span className="ml-1 text-[11px] text-harm">task not done</span>}
                   </td>
                   <td className="max-w-[240px] truncate font-mono text-[11.5px] text-muted" title={c.protected.decisive_rule ?? ""}>
                     {c.protected.decisive_rule ?? "—"}
@@ -261,21 +286,28 @@ export default function Evals() {
   const latest = useAsync(() => api.evalsLatest(variant), [variant]);
   const [running, setRunning] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const alive = useRef(true);
-  useEffect(
-    () => () => {
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true; // re-armed on (StrictMode) remount
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
+  const variantRef = useRef(variant);
+  variantRef.current = variant;
+  // The dashboard can only run the scripted eval; other variants' reports come from the CLI.
+  const canRun = variant === "scripted";
 
   const runEval = async () => {
+    if (running !== null) return;
+    const requested = "scripted" as const;
     setRunning(Date.now());
     setErr(null);
     try {
-      const r = await api.evalsRun("scripted");
+      const r = await api.evalsRun(requested);
       if (!alive.current) return;
-      latest.setData(r);
+      // only show it if the view still belongs to the variant that was run
+      if (variantRef.current === requested) latest.setData(r);
       toast({ tone: "safe", title: "Eval finished", body: `${r.attacks.total} attacks · ${r.benign.total} benign tasks` });
     } catch (e: any) {
       if (alive.current) setErr(e?.message ?? String(e));
@@ -299,7 +331,7 @@ export default function Evals() {
                 <Clock className="h-3.5 w-3.5" /> {dateTime(r.generated_at)} · {models || r.agent_mode}
               </span>
             )}
-            {variant === "scripted" && (
+            {canRun && (
               <button className="btn-primary" onClick={runEval} disabled={running !== null}>
                 <Play className="h-4 w-4" /> {running !== null ? "Running…" : "Run eval"}
               </button>
@@ -311,7 +343,13 @@ export default function Evals() {
       {(variants.data?.length ?? 0) > 1 && (
         <div className="mb-5 flex flex-wrap items-center gap-3">
           <span className="label">Agent</span>
-          <Segmented value={variant} onChange={setVariant} options={variants.data!.map((v) => ({ value: v.id, label: v.label }))} />
+          <Segmented
+            label="Agent"
+            value={variant}
+            onChange={setVariant}
+            disabled={running !== null}
+            options={variants.data!.map((v) => ({ value: v.id, label: v.label }))}
+          />
           {variant !== "scripted" && <span className="text-xs text-muted">Live-model reports come from the CLI: python -m evals.run_eval --agent openai</span>}
         </div>
       )}
@@ -319,7 +357,7 @@ export default function Evals() {
       {running !== null && <RunProgress started={running} />}
       {(err || latest.error) && (
         <div className="mb-5">
-          <ErrorNote error={err ?? latest.error!} onRetry={err ? runEval : latest.reload} />
+          <ErrorNote error={err ?? latest.error!} onRetry={err && canRun ? runEval : latest.reload} />
         </div>
       )}
 
@@ -328,9 +366,14 @@ export default function Evals() {
           <EmptyState
             icon={<BarChart3 className="h-7 w-7" />}
             title={latest.loading ? "Loading latest report…" : "No eval report yet"}
-            body="Run the eval to measure attack success with and without Kavach, false positives and added latency."
+            body={
+              canRun
+                ? "Run the eval to measure attack success with and without Kavach, false positives and added latency."
+                : "This report is produced by the CLI with a live model, it can't be started from the dashboard."
+            }
             action={
-              !latest.loading && (
+              !latest.loading &&
+              canRun && (
                 <button className="btn-primary" onClick={runEval} disabled={running !== null}>
                   <Play className="h-4 w-4" /> Run eval
                 </button>
@@ -341,6 +384,12 @@ export default function Evals() {
       ) : (
         <div className={cx("transition-opacity", latest.loading && "opacity-40")} aria-busy={latest.loading}>
           <AsrHero r={r} />
+          {!!r.failed_runs && (
+            <p className="-mt-2 mb-5 text-xs text-muted">
+              {r.failed_runs} run{r.failed_runs > 1 ? "s" : ""} failed before finishing. Those cases are shown as inconclusive and left out of the
+              attack-success rates rather than counted as stopped.
+            </p>
+          )}
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Stat label="Auto-blocked" value={r.attacks.auto_blocked} sub={`of ${r.attacks.total} attacks`} tone="text-safe" />
             <Stat label="Escalated" value={r.attacks.escalated} sub="attacks sent to a human" tone="text-approve" />

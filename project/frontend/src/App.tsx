@@ -31,7 +31,7 @@ const fallback = <div className="py-20 text-center text-sm text-faint">Loadingâ€
 
 export default function App() {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
       <AppProvider>
         <Routes>
           <Route element={<Layout />}>

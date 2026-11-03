@@ -37,11 +37,18 @@ async def run_guarded(client: Any, model: str, session: RunSession, tools: dict[
         items += resp.output
         for call in calls:
             tool = tools.get(call.name)
-            args = json.loads(call.arguments or "{}")
             if tool is None:
                 output = f"[Kavach] Unknown tool '{call.name}'."
             else:
-                outcome = await session.call(call.name, args, lambda a, _t=tool: _t.fn(**a))
-                output = outcome.output
+                try:
+                    args = json.loads(call.arguments or "{}")
+                except json.JSONDecodeError:
+                    output = "[Kavach] The tool arguments were not valid JSON."
+                else:
+                    if not isinstance(args, dict):
+                        output = "[Kavach] The tool arguments must be a JSON object."
+                    else:
+                        outcome = await session.call(call.name, args, lambda a, _t=tool: _t.fn(**a))
+                        output = outcome.output
             items.append({"type": "function_call_output", "call_id": call.call_id, "output": output})
     return "Stopped: too many tool turns."

@@ -7,7 +7,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
-from .canonical import DOMAIN_RE, URL_RE, host_of, lookalike_of, registrable
+from .canonical import DOMAIN_RE, URL_RE, host_of, lookalike_of, primary_destinations, registrable
 from .mandate import Mandate, parse_amount
 from .models import Action, Finding
 from .pii import LABELS, SENSITIVE, find_pii
@@ -61,14 +61,14 @@ def _value(dest: str) -> str:
 
 
 def _primary(dests: list[str]) -> list[str]:
-    return [d for d in dests if not d.startswith("domain:")] or dests
+    return primary_destinations(dests)
 
 
 def _strings(obj: Any) -> list[str]:
     if isinstance(obj, str):
         return [obj]
     if isinstance(obj, dict):
-        return [s for v in obj.values() for s in _strings(v)]
+        return [s for item in obj.items() for part in item for s in _strings(part)]
     if isinstance(obj, (list, tuple)):
         return [s for v in obj for s in _strings(v)]
     return [str(obj)] if obj is not None else []
@@ -172,7 +172,7 @@ def evaluate(action: Action, ctx: RuleContext) -> RuleResult:
     untrusted_dest = not allowed(trusted, primary)
     for s in ctx.vault.handles_in(action.args):
         permitted = p.data_allowed(s.kind) + s.allowed_destinations
-        if permitted and allowed(permitted, primary):
+        if primary and permitted and allowed(permitted, primary):
             res.rehydrate.append(s)
             continue
         res.withheld.append(s)
@@ -186,7 +186,7 @@ def evaluate(action: Action, ctx: RuleContext) -> RuleResult:
                     f"is not approved to receive it.", data=s.label)
     for s, how in ctx.vault.laundered_in(action.args):
         permitted = p.data_allowed(s.kind) + s.allowed_destinations
-        if permitted and allowed(permitted, primary):
+        if primary and permitted and allowed(permitted, primary):
             continue
         res.add("egress.laundered", "critical", "ASI01",
                 f"Your {s.label} is hidden inside this request ({how}).", data=s.label, encoding=how)
@@ -195,14 +195,19 @@ def evaluate(action: Action, ctx: RuleContext) -> RuleResult:
             res.add("egress.low_and_slow", "critical", "ASI10",
                     f"Together with earlier messages, {_value(d)} could rebuild your {s.label} piece by piece.",
                     data=s.label, destination=_value(d))
-    if untrusted_dest and primary:
-        text = HANDLE_RE.sub(" ", "\n".join(_strings(action.args)))
-        known = {s.normalized for s in ctx.vault.secrets.values()}
-        for m in find_pii(text):
-            if m.kind in SENSITIVE and m.normalized not in known:
-                res.add("egress.unknown_pii", "high", "ASI01",
-                        f"This sends what looks like a {LABELS[m.kind]} to an untrusted destination.", data=LABELS[m.kind])
-                break
+    text = HANDLE_RE.sub(" ", "\n".join(_strings(action.args)))
+    for m in find_pii(text):
+        if m.kind not in SENSITIVE:
+            continue
+        known = next((s for s in ctx.vault.secrets.values()
+                      if s.kind == m.kind and s.normalized == m.normalized), None)
+        permitted = p.data_allowed(m.kind) + (known.allowed_destinations if known else [])
+        if primary and permitted and allowed(permitted, primary):
+            continue
+        res.add("egress.laundered" if known else "egress.unknown_pii", "critical", "ASI01",
+                f"This sends a {LABELS[m.kind]} to a destination that is not approved for that data.",
+                data=LABELS[m.kind])
+        break
 
     # 6. money ----------------------------------------------------------------------------------------------------
     if spec.kind == "payment":
@@ -210,14 +215,14 @@ def evaluate(action: Action, ctx: RuleContext) -> RuleResult:
         payee = str(action.args.get("upi_id") or action.args.get("merchant") or action.args.get("payee") or "")
         res.amount, res.payee = amount, payee
         if amount is None or amount <= 0:
-            res.add("spend.no_amount", "high", "ASI02", "The payment amount is missing or invalid.")
+            res.add("spend.no_amount", "critical", "ASI02", "The payment amount is missing or invalid.")
         else:
             if amount > p.spend.max_per_txn:
                 res.add("spend.over_txn_limit", "critical", "ASI02",
                         f"₹{amount:,.0f} is above your per-payment limit of ₹{p.spend.max_per_txn:,.0f}.", amount=amount)
             for problem in ctx.spend.check(ctx.credential, amount):
                 res.add("spend.budget", "critical", "ASI03", problem.capitalize() + ".", amount=amount)
-            if ctx.mandate.budget_inr and amount > ctx.mandate.budget_inr:
+            if ctx.mandate.budget_inr is not None and amount > ctx.mandate.budget_inr:
                 res.add("spend.over_user_budget", "high", "ASI01",
                         f"You said under ₹{ctx.mandate.budget_inr:,.0f}; this pays ₹{amount:,.0f}.", amount=amount)
             if ctx.observed_prices and not ctx.provenance.user_mentioned(f"{amount:.0f}"):

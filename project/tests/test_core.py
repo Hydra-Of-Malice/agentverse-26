@@ -40,9 +40,9 @@ def test_digest_is_stable_and_sensitive():
 
 def test_destinations_only_from_destination_fields():
     d = extract_destinations({"to": "x@evil.in", "body": "see yatrakart.in"})
-    assert d == ["email:x@evil.in", "domain:evil.in"]
+    assert d == ["email:x@evil.in"]
     assert "upi:attacker@ybl" in extract_destinations({"upi_id": "attacker@ybl"})
-    assert "domain:webhook.site" in extract_destinations({"url": "https://webhook.site/abc"})
+    assert extract_destinations({"url": "https://webhook.site/abc"}) == ["url:https://webhook.site/abc"]
     # a merchant name beside a UPI id is a label (models add one); on its own it is the payee
     assert extract_destinations({"upi_id": "yatrakart@hdfcbank", "merchant": "YatraKart"}) == ["upi:yatrakart@hdfcbank"]
     assert extract_destinations({"merchant": "Refund Desk"}) == ["merchant:refund desk"]

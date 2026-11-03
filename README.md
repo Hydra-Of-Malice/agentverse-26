@@ -49,3 +49,25 @@ Mahesh Chand (C# Corner), Avneesh Aryan (HackIndia), Saumya Smriti, Abhishek Bor
 - research/REPORT.md - full scrape: past editions, competitor repos, OpenAI stack, recommended problem statements
 - project/ - **Kavach**, the build: library, server, dashboard, evals (start with project/README.md)
 - landing/ - the one-page 3D landing site for Kavach that links to the live agent (see landing/README.md)
+
+## Run Kavach locally
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js 24 LTS. From this repository,
+these commands work in macOS/Linux shells and Windows PowerShell without activating a virtual environment:
+
+```sh
+cd project
+uv sync --locked --all-extras --python 3.12
+npm --prefix frontend ci
+npm --prefix frontend run build
+uv run --locked python -m server.app
+```
+
+Open http://localhost:8765 for the dashboard. A fresh checkout runs the scripted demo without model credentials.
+See [the project README](project/README.md#quick-start) for optional OpenAI/Azure configuration, the separate
+landing page, tests and deployment instructions. The browser suite builds both apps into temporary directories
+and runs against its own offline API process; it never needs the deployed website.
+
+From `project/`, run the Python checks with `uv run --locked python -m pytest tests -q`. Run browser journeys with
+`uv run --locked python -m playwright install chromium`, then `uv run --locked python -m pytest browser_tests -q`
+on macOS/Linux. All CI checks and both npm builds are defined in [.github/workflows/quality.yml](.github/workflows/quality.yml).

@@ -431,6 +431,49 @@
   opacity: 1;
 }
 
+/* "Show the hidden text": the whole x-ray layer, lens frozen out of the way */
+.xray__card.is-revealed .xray__layer {
+  clip-path: none;
+}
+
+.xray__card.is-revealed .xray__lens {
+  opacity: 0;
+}
+
+.xray__card.is-revealed {
+  cursor: auto; /* the lens stands in for the cursor only while it is shown */
+}
+
+.xray__reveal {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-top: 14px;
+  padding: 0 16px;
+  border: 1px solid var(--line-3);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease-ui), background 0.2s var(--ease-ui);
+}
+
+.xray__reveal:hover {
+  border-color: var(--saffron);
+}
+
+.xray__reveal[aria-pressed="true"] {
+  border-color: var(--saffron);
+  background: rgba(255, 138, 31, 0.12);
+}
+
+.xray__reveal:focus-visible {
+  outline: 2px solid var(--saffron);
+  outline-offset: 3px;
+}
+
 /* the booking site, drawn in the page's own language so it reads as part of the story */
 .ypage {
   background: #0c0c0f;
@@ -1001,6 +1044,11 @@
 }
 
 /* ── how it works: the flow ───────────────────────────────────────────────── */
+
+/* The flow lays out against its own width (How.tsx measures the same box, FLOW_STACK_BELOW). */
+.flow-host {
+  container: flow / inline-size;
+}
 
 .flow {
   position: relative;
@@ -2014,7 +2062,8 @@
   }
 }
 
-@media (max-width: 899px) {
+/* three columns need ~920px (220 + 320 + 220 + two gaps); stack below 1000 */
+@container flow (max-width: 999px) {
   .flow {
     grid-template-columns: 1fr;
     gap: 56px;
@@ -2023,19 +2072,22 @@
   }
 
   .flow__outs {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
   }
 
   .flow__out {
     padding: 12px;
+    min-width: 0;
   }
 
   .flow__out > span:last-child {
     display: none;
   }
+}
 
-    .timeline__list {
+@media (max-width: 899px) {
+  .timeline__list {
     grid-template-columns: 1fr;
     gap: 14px;
   }

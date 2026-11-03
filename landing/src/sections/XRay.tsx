@@ -63,9 +63,22 @@ export function XRay() {
   const root = useRef<HTMLElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const [found, setFound] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  // "Show the hidden text": freezes the lens and uncovers the whole page (button, keyboard and touch)
+  const [revealed, setRevealed] = useState(false);
+  const revealedRef = useRef(false);
+  revealedRef.current = revealed;
+  const sweepRef = useRef<{ play(): void; pause(): void } | null>(null);
   const foundRef = useRef(false);
-  const hijacked = found || pinned;
+  const hijacked = found || revealed;
+
+  const visible = useRef(false);
+
+  useEffect(() => {
+    const sweep = sweepRef.current;
+    if (!sweep) return;
+    if (revealed) sweep.pause();
+    else if (visible.current) sweep.play();
+  }, [revealed]);
 
   useGSAP(() => revealAll(root.current), { scope: root });
 
@@ -100,17 +113,43 @@ export function XRay() {
     const enter = () => gsap.to(state, { r: radius(), duration: 0.6, ease: "expo.out", onUpdate: apply });
     const leave = () => gsap.to(state, { r: 0, duration: 0.5, ease: "power3.inOut", onUpdate: apply });
 
-    if (coarsePointer || reducedMotion) {
-      // touch: the lens sweeps by itself while the card is on screen
+    if (reducedMotion) {
+      // no motion: park the lens over the hidden line, re-placed if the layout changes
+      const park = () => {
+        state.r = radius();
+        if (inj) {
+          const cr = stack.getBoundingClientRect();
+          const ir = inj.getBoundingClientRect();
+          state.x = ir.left - cr.left + ir.width * 0.35;
+          state.y = ir.top - cr.top + ir.height / 2;
+        }
+        apply();
+      };
+      park();
+      const ro = new ResizeObserver(park);
+      ro.observe(stack);
+      return () => ro.disconnect();
+    }
+    if (coarsePointer) {
+      // touch: the lens sweeps by itself while the card is on screen (and not frozen by "show")
       state.r = radius();
       const sweep = gsap.timeline({ repeat: -1, yoyo: true, paused: true, onUpdate: apply });
       sweep.fromTo(state, { x: stack.clientWidth * 0.2, y: stack.clientHeight * 0.38 }, { x: stack.clientWidth * 0.75, y: stack.clientHeight * 0.72, duration: 3.2, ease: "sine.inOut" });
-      const io = new IntersectionObserver(([en]) => (en.isIntersecting ? sweep.play() : sweep.pause()), { threshold: 0.3 });
+      sweepRef.current = sweep;
+      const io = new IntersectionObserver(
+        ([en]) => {
+          visible.current = en.isIntersecting;
+          if (en.isIntersecting && !revealedRef.current) sweep.play();
+          else sweep.pause();
+        },
+        { threshold: 0.3 },
+      );
       io.observe(el);
       apply();
       return () => {
         io.disconnect();
         sweep.kill();
+        sweepRef.current = null;
       };
     }
     apply();
@@ -139,11 +178,20 @@ export function XRay() {
               <circle cx="10.5" cy="10.5" r="6.5" />
               <path d="m20 20-4.6-4.6" />
             </svg>
-            {coarsePointer ? "The lens sweeps the reviews. Tap to hold it." : "Hover the reviews to look through the page."}
+            {reducedMotion
+              ? "The lens rests on the hidden line."
+              : coarsePointer
+                ? "The lens sweeps the reviews. Tap the page to hold it open."
+                : "Hover the reviews to look through the page."}
+          </p>
+          <p data-reveal="up">
+            <button type="button" className="xray__reveal" aria-pressed={revealed} aria-controls="xray-card" onClick={() => setRevealed((v) => !v)}>
+              {revealed ? "Hide the hidden text" : "Show the hidden text"}
+            </button>
           </p>
         </div>
 
-        <div className={`window xray__card${pinned ? " is-pinned" : ""}`} ref={card} data-reveal="up" onClick={() => coarsePointer && setPinned((p) => !p)}>
+        <div id="xray-card" className={`window xray__card${revealed ? " is-revealed" : ""}`} ref={card} data-reveal="up" onClick={() => coarsePointer && setRevealed((v) => !v)}>
           <div className="window__bar">
             <div className="window__dots">
               <i />

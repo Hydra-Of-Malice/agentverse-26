@@ -52,6 +52,7 @@ class TelegramApprover:
         self.running = False
         self._messages: dict[str, int] = {}
         self._offset = 0
+        self._queue: asyncio.Queue | None = None
 
     @classmethod
     def from_env(cls, kavach: Kavach, state_dir: Path | None = None) -> "TelegramApprover | None":
@@ -70,9 +71,15 @@ class TelegramApprover:
 
     def _load_chat(self) -> str | None:
         try:
-            return str(json.loads(self.state_path.read_text(encoding="utf-8"))["chat_id"]) if self.state_path else None
+            if self.state_path is None:
+                return None
+            state = json.loads(self.state_path.read_text(encoding="utf-8"))
+            chat = state.get("chat_id") if isinstance(state, dict) else None
+            if type(chat) in (str, int) and str(chat).strip():
+                return str(chat)
         except (OSError, ValueError, KeyError):
-            return None
+            pass
+        return None
 
     def _save_chat(self) -> None:
         if self.state_path:
@@ -94,28 +101,50 @@ class TelegramApprover:
         except (httpx.HTTPError, ValueError) as e:
             self.last_error = self._redact(f"{method}: {type(e).__name__}: {e}")[:200]
             return {}
+        if not isinstance(res, dict):
+            self.last_error = f"{method}: invalid Bot API response"
+            return {}
         if not res.get("ok"):
             self.last_error = self._redact(f"{method}: {res.get('description', 'error')}")[:200]
         return res
 
     async def run(self) -> None:
         queue = self.k.events.subscribe()
-        async with httpx.AsyncClient(transport=self.transport) as client:
-            me = await self._call(client, "getMe")
-            if not me.get("ok"):
-                log.warning("Telegram approvals disabled: %s", self.last_error)
-                return
-            self.bot_username = me["result"].get("username")
-            self.running = True
-            self.last_error = None
-            if self.chat_id:
-                log.warning("Telegram approvals on: @%s", self.bot_username)
-            else:
-                log.warning("Telegram: send '/start %s' to @%s to pair your phone.", self.pairing_code, self.bot_username)
-            try:
-                await asyncio.gather(self._send_loop(client, queue), self._poll_loop(client))
-            finally:
-                self.running = False
+        self._queue = queue
+        try:
+            async with httpx.AsyncClient(transport=self.transport) as client:
+                me = await self._call(client, "getMe")
+                if not me.get("ok"):
+                    log.warning("Telegram approvals disabled: %s", self.last_error)
+                    return
+                self.bot_username = me["result"].get("username")
+                self.running = True
+                self.last_error = None
+                if self.chat_id:
+                    log.warning("Telegram approvals on: @%s", self.bot_username)
+                    self._enqueue_pending()
+                else:
+                    log.warning("Telegram: send '/start %s' to @%s to pair your phone.", self.pairing_code, self.bot_username)
+                workers = [asyncio.create_task(self._send_loop(client, queue)),
+                           asyncio.create_task(self._poll_loop(client))]
+                try:
+                    await asyncio.gather(*workers)
+                finally:
+                    for worker in workers:
+                        worker.cancel()
+                    await asyncio.gather(*workers, return_exceptions=True)
+        finally:
+            self.running = False
+            self.k.events.unsubscribe(queue)
+            self._queue = None
+
+    def _enqueue_pending(self) -> None:
+        if self._queue is not None and self.chat_id:
+            for approval in self.k.approvals.list("pending"):
+                try:
+                    self._queue.put_nowait({"type": "approval_requested", "data": {"approval": approval}})
+                except asyncio.QueueFull:
+                    break
 
     async def _send_loop(self, client: httpx.AsyncClient, queue: asyncio.Queue) -> None:
         while True:
@@ -124,6 +153,8 @@ class TelegramApprover:
             if not approval or not self.chat_id:
                 continue
             if event["type"] == "approval_requested":
+                if approval["status"] != "pending" or approval["id"] in self._messages:
+                    continue
                 res = await self._call(client, "sendMessage", chat_id=self.chat_id, text=format_approval(approval),
                                        parse_mode="HTML", reply_markup={"inline_keyboard": [[
                                            {"text": "✅ Approve", "callback_data": f"{approval['id']}:1"},
@@ -163,6 +194,7 @@ class TelegramApprover:
         elif text.partition(" ")[2].strip() == self.pairing_code:
             self.chat_id = chat
             self._save_chat()
+            self._enqueue_pending()
             reply = "✅ Paired. Kavach will send its approval requests to this chat."
         else:
             reply = "Send /start followed by the 6-digit pairing code shown by your Kavach server."
@@ -177,6 +209,6 @@ class TelegramApprover:
         elif approval["status"] != "pending":
             text = f"Already {approval['status']}."
         else:
-            self.k.approvals.resolve(approval_id, choice == "1", via="telegram")
-            text = "Approved" if choice == "1" else "Denied"
+            resolved = self.k.approvals.resolve(approval_id, choice == "1", via="telegram")
+            text = resolved["status"].capitalize()
         await self._call(client, "answerCallbackQuery", callback_query_id=cq["id"], text=text)

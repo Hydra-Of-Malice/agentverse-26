@@ -1,29 +1,37 @@
-# Open questions: things only you can decide or provide
+# Submission and operator handoff
 
-## Still open
+## Information still to record
 
-1. **HackIndia team repo.** The URL of the repo HackIndia created for your team, so the code can be copied there for
-   submission. None was found for `Hydra-Of-Malice` in their GitHub organisation.
-2. **Team name.** For the README and submission (members are done: Aditya Arnav and Pallab Das).
-3. **Telegram bot token.** Message @BotFather in Telegram, send `/newbot`, and put the token in `project/.env` as
-   `TELEGRAM_BOT_TOKEN`. Then send `/start <code>` to your bot (the code is on the dashboard's Integrate page).
-   Everything else is built and tested.
-4. **Render account.** Hosting defaulted to Render. Deploying needs your Render login: New → Blueprint → pick this repo.
-   `render.yaml` sets up the public demo (scripted agent only, no keys, read-only policy).
+1. **HackIndia team repository and final submission rules.** Record the organizer-provided repository URL, accepted
+   submission format, deadline, judging criteria and submission receipt. The event notes at the repository root
+   distinguish published facts from items that still need organizer confirmation.
+2. **Team name.** Members are recorded as Aditya Arnav (`Hydra-Of-Malice`) and Pallab Das (`PDGamerSG`); the final
+   submission name has not been recorded here.
+3. **Final video and pitch deck.** The shot list is `docs/DEMO_SCRIPT.md`. Teammates own the recording/deck; attach
+   their final files or links and replace the README's demo-video placeholder before submission.
+4. **Hosted smoke check.** The README and deployment configuration already contain Vercel/Lightsail URLs. Verify
+   those URLs and the current deployed revision before submission. Render is an alternative blueprint, not a
+   required account or an assumed deployment blocker. This offline QA pass did not deploy or probe external hosts.
+5. **Optional real integrations.** An operator must verify working OpenAI/Azure credentials for live mode and, if
+   wanted, create/configure a Telegram bot and pair a chat. A token is not needed for the public scripted demo.
+   Put secrets only in the ignored `.env` or host secret settings. Offline tests use local doubles and do not prove
+   the current account, bot token or remote delivery works.
 
-## On hold
+## Agreed scope and remaining boundaries
 
-- **Computer use** (a real browser driven by OpenAI's computer-use tool): on hold until you say what to do.
+| Item | Current scope |
+|---|---|
+| Models | `.env.example` selects `gpt-6.1-sol` for `KAVACH_AGENT_MODEL` and `gpt-5.6-sol` for `KAVACH_JUDGE_MODEL`. Unset agent/judge overrides fall back to `KAVACH_MODEL` (default `gpt-5.6-sol`). Azure takes precedence when fully configured; local offline mode needs no key. Checked-in model benchmarks are historical evidence. |
+| Hosting | Existing Vercel landing/dashboard plus Lightsail API configuration; Render/Docker alternative available. One API process is required. |
+| Public mode | `KAVACH_PUBLIC=1`: scripted runs, no model calls or Telegram worker, read-only policy, manual web approvals still enabled. |
+| Identity and demo data | Synthetic traveler profile with checksum-valid test identifiers. It is not a real payment, mail, or booking integration. |
+| Telegram | Local fake-Bot-API coverage includes pairing, same-chat authorization, approval/denial, pending delivery and expiry. Real delivery remains an operator check. |
+| Voice | Spoken read-back uses the browser's speech synthesis and on-screen buttons. No microphone command flow or voice authentication is implemented. |
+| Inter-agent authentication | Protected demo adapters sign after approval; receivers validate HMAC, context, freshness and single-use nonces. `requires_signature` alone is a peer allowlist. Replay state is in memory. |
+| Computer use | A real model-driven browser/computer-use agent remains on hold. Browser journey tests exercise the site as QA; they do not implement that product feature. |
+| Production tenancy/recovery | No user authentication, durable live-run/approval recovery or multi-worker coordination. Audit/key files, pairing, saved policy and runtime eval reports persist; other state is process-local. |
+| Testing | Locked offline Python, dashboard and Chromium checks are defined in CI. Actual CI completion is established by its run, not by the presence of the workflow file. |
+| License | MIT |
 
-## Decided
-
-| Item | Decision | Date |
-|---|---|---|
-| Model key | Azure OpenAI resource from the Kleeto document splitter (`zapperopenairesource`), in the git-ignored `project/.env`. Keep using it. | 1–2 Nov |
-| Models | Live agent `gpt-6.1-sol`. Judge `gpt-5.6-sol`: equally accurate on the judge benchmark (6/6 each) and twice as fast. | 2 Nov |
-| Team | Aditya Arnav (Hydra-Of-Malice) and Pallab Das (PDGamerSG) | 2 Nov |
-| Licence | MIT (`LICENSE`) | 2 Nov |
-| Telegram approvals | Yes: pairing flow, saved pairing and tests are built; waiting for the bot token | 2 Nov |
-| Demo persona | Keep "Aditya Arnav" with synthetic, checksum-valid IDs for now | 2 Nov |
-| Pitch deck and video | Made by other team members; `docs/DEMO_SCRIPT.md` is their shot list | 2 Nov |
-| Hosting | Render (default), public demo mode, no live model in public | 2 Nov |
+No other external account or secret is required to run the shipped scripted prototype and its local tests. For
+feature evidence and limitations, see `docs/DELIVERABLES.md`, `docs/API.md`, and the QA reports.

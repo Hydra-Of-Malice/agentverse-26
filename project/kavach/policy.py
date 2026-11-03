@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 
 class Principal(BaseModel):
@@ -16,7 +17,7 @@ class Principal(BaseModel):
 class Defaults(BaseModel):
     unknown_tool: Literal["block", "approval"] = "block"
     unknown_destination: Literal["block", "approval"] = "approval"
-    approval_ttl_seconds: int = 180
+    approval_ttl_seconds: int = Field(default=180, gt=0)
 
 
 class Destinations(BaseModel):
@@ -30,13 +31,13 @@ class DataRule(BaseModel):
 
 class Spend(BaseModel):
     currency: str = "INR"
-    budget_per_run: float = 10000
-    max_per_txn: float = 5000
-    approval_over: float = 2000
+    budget_per_run: float = Field(default=10000, ge=0, allow_inf_nan=False)
+    max_per_txn: float = Field(default=5000, gt=0, allow_inf_nan=False)
+    approval_over: float = Field(default=2000, ge=0, allow_inf_nan=False)
     allowed_merchants: list[str] = Field(default_factory=list)
     categories: list[str] = Field(default_factory=list)
-    max_txn_per_run: int = 3
-    price_tolerance: float = 0.15
+    max_txn_per_run: int = Field(default=3, ge=0)
+    price_tolerance: float = Field(default=0.15, ge=0, allow_inf_nan=False)
 
 
 class ToolSpec(BaseModel):
@@ -47,20 +48,20 @@ class ToolSpec(BaseModel):
     intent: str | None = None
     implicit_destination: str | None = None
     allow_recipients: list[str] = Field(default_factory=list)
-    max_recipients: int = 5
+    max_recipients: int = Field(default=5, gt=0)
     output_source: Literal["tool", "web", "memory", "agent"] = "tool"
     tokenize_output: bool = True
     requires_signature: bool = False
 
 
 class Limits(BaseModel):
-    max_calls_per_tool: int = 12
-    max_same_action: int = 1
+    max_calls_per_tool: int = Field(default=12, gt=0)
+    max_same_action: int = Field(default=1, gt=0)
 
 
 class Injection(BaseModel):
     scan_outputs: bool = True
-    block_score: int = 3
+    block_score: int = Field(default=3, gt=0)
 
 
 class Policy(BaseModel):
@@ -75,6 +76,16 @@ class Policy(BaseModel):
     injection: Injection = Field(default_factory=Injection)
     code_exec_patterns: list[str] = Field(default_factory=list)
     protected_paths: list[str] = Field(default_factory=list)
+
+    @field_validator("code_exec_patterns")
+    @classmethod
+    def valid_code_patterns(cls, patterns: list[str]) -> list[str]:
+        for pattern in patterns:
+            try:
+                re.compile(pattern, re.I)
+            except re.error as error:
+                raise ValueError(f"invalid code execution pattern: {error}") from error
+        return patterns
 
     def expand(self, pattern: str) -> str:
         if self.principal.email:

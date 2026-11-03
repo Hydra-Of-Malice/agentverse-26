@@ -213,3 +213,8 @@ export function demoSiteHref(url: string | undefined | null): string {
 export function cx(...c: (string | false | null | undefined)[]): string {
   return c.filter(Boolean).join(" ");
 }
+
+/** "smooth" unless the user asked for reduced motion (JS scroll calls ignore the CSS media query). */
+export function scrollBehavior(): ScrollBehavior {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
