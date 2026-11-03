@@ -1,0 +1,10 @@
+# Vercel serves only the built dashboard; /api and /demo-site are proxied to the Lightsail container (see vercel.json).
+.venv
+data
+tests
+frontend/node_modules
+frontend/dist
+**/__pycache__
+.pytest_cache
+.env
+*.egg-info

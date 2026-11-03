@@ -7,7 +7,7 @@ everything in a tamper-evident flight recorder you can replay.
 
 Built for **HackIndia AgentVerse '26 (supported by OpenAI)** on the OpenAI Agents SDK, the Responses API and MCP.
 
-> 🎬 Demo video: _add link_ · 🌐 Live demo: _add link_
+> 🎬 Demo video: _add link_ · 🌐 Live demo: [agentverse26-app.vercel.app](https://agentverse26-app.vercel.app) · Website: [agentverse26.vercel.app](https://agentverse26.vercel.app)
 
 ---
 
@@ -154,6 +154,10 @@ MCP, from any client:
 ```
 
 ### Deploy the public demo
+
+The live demo runs as one container on AWS Lightsail (`project/deploy/aws-lightsail.sh`). It has to be one process:
+runs, approvals and the live event stream are kept in memory. The dashboard at agentverse26-app.vercel.app is served by
+Vercel, which proxies `/api` and `/demo-site` to the container (`project/vercel.json`).
 
 `render.yaml` (repo root) is a Render blueprint: one Docker service with `KAVACH_PUBLIC=1`, meaning the scripted
 agent only, no model calls or keys, no phone approvals, and a read-only policy. In Render: New → Blueprint → this repo.
