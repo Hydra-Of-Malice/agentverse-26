@@ -23,8 +23,9 @@ npm run dev          # http://localhost:5180
 npm run build        # static site in dist/
 ```
 
-Live at **https://agentverse26.vercel.app**. "Launch the agent" opens the dashboard on the same site, at
-https://agentverse26.vercel.app/app, and starts the Goa bus heist.
+Live at **https://kavach.pallabdas.me**. "Launch the agent" opens the dashboard on the same site, at
+https://kavach.pallabdas.me/app, and starts the Goa bus heist. The Vercel address remains available at
+https://agentverse26.vercel.app.
 
 Locally, the buttons follow the build:
 

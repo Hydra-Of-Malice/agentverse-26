@@ -7,7 +7,7 @@ everything in a tamper-evident flight recorder you can replay.
 
 Built for **HackIndia AgentVerse '26 (supported by OpenAI)** on the OpenAI Agents SDK, the Responses API and MCP.
 
-> 🎬 Demo video: _add link_ · 🌐 Website: [agentverse26.vercel.app](https://agentverse26.vercel.app) · Live demo: [agentverse26.vercel.app/app](https://agentverse26.vercel.app/app/lab?run=demo-heist)
+> 🎬 Demo video: _add link_ · 🌐 Website: [kavach.pallabdas.me](https://kavach.pallabdas.me) · Live demo: [kavach.pallabdas.me/app](https://kavach.pallabdas.me/app/lab?run=demo-heist)
 
 ---
 

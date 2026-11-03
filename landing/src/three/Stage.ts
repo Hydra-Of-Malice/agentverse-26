@@ -213,7 +213,8 @@ export class Stage {
         this.lastScrollY = scroll.y;
         this.settleUntil = now + 1500;
       }
-      if (now > this.settleUntil && this.t > 2) return;
+      // Wall time bounds the work even when a slow GPU advances very few simulation frames.
+      if (now > this.settleUntil) return;
       dt = Math.min(dt, 1 / 30);
     }
     this.t += dt;

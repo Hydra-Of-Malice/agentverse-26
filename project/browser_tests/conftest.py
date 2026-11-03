@@ -83,22 +83,35 @@ def page(chromium, website, request):
     context.on("page", lambda opened: opened.on("pageerror", lambda error: errors.append(str(error))))
     page = context.new_page()
     page.set_default_timeout(15_000)
-    yield page
-    failed = getattr(request.node, "report_call", None)
-    if errors or (failed and failed.failed):
-        artifacts = ROOT / "test-results" / request.node.name.replace("/", "_")
-        artifacts.mkdir(parents=True, exist_ok=True)
-        # Playwright waits for fonts before screenshots; intentional stalled-font tests
-        # must still save their trace and clean up rather than hanging in teardown.
-        if page.evaluate("document.fonts.status") != "loading":
-            page.screenshot(path=str(artifacts / "failure.png"), full_page=True, timeout=5_000)
-        context.tracing.stop(path=str(artifacts / "trace.zip"))
-    else:
-        context.tracing.stop()
-    # Each test owns any pending synthetic payments it creates; no leftover modal or
-    # active-run admission slot may affect the following journey.
-    for approval in page.request.get("/api/approvals?status=pending").json():
-        page.request.post(f"/api/approvals/{approval['id']}", data={"approve": False})
-    page.unroute_all(behavior="ignoreErrors")
-    context.close()
+    try:
+        yield page
+    finally:
+        failed = getattr(request.node, "report_call", None)
+        try:
+            if errors or (failed and failed.failed):
+                artifacts = ROOT / "test-results" / request.node.name.replace("/", "_")
+                artifacts.mkdir(parents=True, exist_ok=True)
+                try:
+                    # Stalled fonts and software WebGL can make screenshots unavailable.
+                    # Diagnostics must not prevent saving the trace or releasing this context.
+                    if page.evaluate("document.fonts.status") != "loading":
+                        page.screenshot(path=str(artifacts / "failure.png"), full_page=True, timeout=5_000)
+                except Exception as error:
+                    (artifacts / "screenshot-error.txt").write_text(
+                        f"{type(error).__name__}: {error}\n", encoding="utf-8")
+                finally:
+                    context.tracing.stop(path=str(artifacts / "trace.zip"))
+            else:
+                context.tracing.stop()
+        finally:
+            try:
+                # Each test owns its pending synthetic payments; a failed artifact capture
+                # must not leave a modal or active-run admission slot for the next journey.
+                for approval in page.request.get("/api/approvals?status=pending").json():
+                    page.request.post(f"/api/approvals/{approval['id']}", data={"approve": False})
+            finally:
+                try:
+                    page.unroute_all(behavior="ignoreErrors")
+                finally:
+                    context.close()
     assert not errors, "Browser runtime errors: " + " | ".join(errors)

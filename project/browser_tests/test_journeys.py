@@ -9,6 +9,10 @@ import pytest
 from playwright.sync_api import expect
 
 
+# The app bounds boot at 9 s; allow the loader's exit transition within a fixed 12 s gate.
+LANDING_READY_TIMEOUT_MS = 12_000
+
+
 def no_overflow(page):
     page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     overflow = page.evaluate("""() => ({width: innerWidth, scroll: document.documentElement.scrollWidth,
@@ -124,7 +128,7 @@ def test_eval_execution_and_variant_selection(page):
 def test_landing_layout_and_links(page, width):
     page.set_viewport_size({"width": width, "height": 1000})
     page.goto("/")
-    expect(page.get_by_role("status", name="Loading Kavach")).to_be_hidden()
+    expect(page.get_by_role("status", name="Loading Kavach")).to_be_hidden(timeout=LANDING_READY_TIMEOUT_MS)
     expect(page.get_by_role("heading", level=1)).to_be_visible()
     page.locator("#how").scroll_into_view_if_needed()
     no_overflow(page)
@@ -136,7 +140,7 @@ def test_landing_layout_and_links(page, width):
 
 def test_landing_playgrounds_use_real_handles_consent_and_hash_chain(page):
     page.goto("/")
-    expect(page.get_by_role("status", name="Loading Kavach")).to_be_hidden()
+    expect(page.get_by_role("status", name="Loading Kavach")).to_be_hidden(timeout=LANDING_READY_TIMEOUT_MS)
     play = page.locator("#play")
     play.scroll_into_view_if_needed()
     play.get_by_role("textbox").fill("PAN ABCPK1234F. Card 4111 1111 1111 1111. PAN ABCPK1234F.")
@@ -227,7 +231,7 @@ def test_stream_outage_recovers_a_missed_payment_by_polling_then_reconnects(page
 
 def test_webgl_context_loss_preserves_content_and_poster(page):
     page.goto("/")
-    expect(page.get_by_role("status", name="Loading Kavach")).to_be_hidden()
+    expect(page.get_by_role("status", name="Loading Kavach")).to_be_hidden(timeout=LANDING_READY_TIMEOUT_MS)
     page.locator("canvas.stage").evaluate("el => el.dispatchEvent(new Event('webglcontextlost', {cancelable: true}))")
     expect(page.locator(".stage-fallback")).to_be_visible()
     expect(page.get_by_role("heading", level=1)).to_be_visible()
@@ -236,7 +240,7 @@ def test_webgl_context_loss_preserves_content_and_poster(page):
 def test_landing_with_motion_still_reaches_the_demo(page):
     page.emulate_media(reduced_motion="no-preference")
     page.goto("/")
-    expect(page.get_by_role("status", name="Loading Kavach")).to_be_hidden(timeout=15_000)
+    expect(page.get_by_role("status", name="Loading Kavach")).to_be_hidden(timeout=LANDING_READY_TIMEOUT_MS)
     with page.expect_popup() as launched:
         page.get_by_role("link", name=re.compile("Launch agent", re.I)).first.click()
     demo = launched.value
