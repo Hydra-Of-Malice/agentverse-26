@@ -1,73 +1,226 @@
-# HackIndia AgentVerse '26 (Supported by OpenAI)
+# Kavach
 
-Last checked: 2026-10-29 (re-fetched official page + hackindia.org /faq, /terms, /code-of-conduct, /teams).
-Official page: https://hackindia.org/2026/agentverse-26-supported-by-openai
+**Team members**
 
-## Snapshot
-| Item | Detail | Status |
-|---|---|---|
-| Format | Online / virtual, national AI-agents hackathon | Verified (page) |
-| Registration | Opened 22 Sep 2026 00:10 IST, CLOSED 26 Oct 2026 00:10 IST | Verified (page) |
-| Entry fee | INR 100 per member | Verified (page) |
-| Registered (page counter) | 1,040 teams / 1,156 builders (capacity listed 10,000) | Verified (page) |
-| Hacking window | 30 Oct 2026 00:08 IST -> 30 Nov 2026 00:08 IST | Verified (page) |
-| Results | "After judging", no date given | Verified (no date) |
-| Tracks / problem statements | "Releasing soon" - NOT published as of check | Verified (not yet out) |
-| Suggested build types | Research agents, voice agents, workflow automation, RAG systems, MCP integrations | Verified |
-| Tech tags | AI, AI Agents & Automation, GenAI | Verified |
+- [Aditya Arnav](https://github.com/Hydra-Of-Malice)
+- Aditi Akansha 0213
+- Genziitian
+- [Pallab Das](https://github.com/PDGamerSG)
 
-## Prizes (as listed; page does not reconcile figures)
-- Pool shown as ~$13,000 (OpenAI credits); $12,500 in OpenAI credits; $50 API credits per eligible team.
-- 30,000 SHARP tokens for 3 winning teams.
-- 3 x Stirae Pro (3 months each); page says winners need compatible Mac (M1 or newer).
-- Top teams invited to HackIndia National Finale, Delhi NCR; internship opportunities mentioned.
-- A separate "INR 5,000+" pool is also mentioned; unclear how it relates. UNVERIFIED meaning.
-- Participation certificate: "subject to applicable participation requirements".
+Live link: [kavach.pallabdas.me](https://kavach.pallabdas.me/)
 
-## Judges
-Mahesh Chand (C# Corner), Avneesh Aryan (HackIndia), Saumya Smriti, Abhishek Bora (Head of Digital Growth), Gopi Rajendran (TCS), Rohit Gupta (ThinkVerse Pvt Ltd).
+<p align="center">
+  <img src="docs/images/hero.png" width="760"
+       alt="Kavach landing page preview: A seatbelt for AI agents, above a metallic armor shell">
+</p>
 
-## Links
-- Event page: https://hackindia.org/2026/agentverse-26-supported-by-openai
-- Registered teams: https://hackindia.org/2026/agentverse-26-supported-by-openai/teams
-- WhatsApp group (only community link found; no Discord on page): https://chat.whatsapp.com/HW9WJu1RKAUI1NNoGPiDIx
-- FAQ: https://hackindia.org/faq  | Terms: https://hackindia.org/terms | Code of conduct: https://hackindia.org/code-of-conduct | Contact: https://hackindia.org/contact
-- Socials: X @HackIndiaXYZ, LinkedIn hackindiaxyz, Instagram hackindiaxyz, GitHub HackIndiaXYZ
-- Contact phone listed: +91 9910125804
-- Partners: https://stirae.ai/ , https://sharpeconomy.org/
+Kavach (कवच, "armour") checks an AI agent's tool calls before they run. It helps developers control where an agent sends personal data, what it spends and which actions need a person's approval. A policy, a vault and a record of where values came from sit between the agent and its tools. Each protected run leaves a tamper-evident flight recorder.
 
-## What you must verify yourself
-1. You (and each teammate) are actually registered and fee paid - registration is closed, no late entry.
-2. Whether $50 OpenAI credits are auto-issued or must be claimed (page gives NO claim process) - ask in WhatsApp / via /contact.
-3. Submission format, deadline time, judging criteria, team size cap - not published on event page.
+This repository contains the Python library, a travel-booking demo, a dashboard, an evaluation suite and a separate 3D landing page. Built for **HackIndia AgentVerse '26, supported by OpenAI**. [Launch the Goa bus demo](https://kavach.pallabdas.me/app/lab?run=demo-heist), [open the dashboard](https://kavach.pallabdas.me/app/), or [read the developer guide](project/README.md).
 
-## Files here
-- TASKS.md - ordered checklist with dates
-- RULES_AND_SUBMISSION.md - what is known vs unknown
-- IDEAS_V2.md - ideas built on your own repos + what won agent hackathons in 2026 (start here)
-- IDEAS.md - first, generic idea list (superseded)
-- research/REPORT.md - full scrape: past editions, competitor repos, OpenAI stack, recommended problem statements
-- project/ - **Kavach**, the build: library, server, dashboard, evals (start with project/README.md)
-- landing/ - the one-page 3D landing site for Kavach that links to the live agent (see landing/README.md)
+## Features
 
-## Run Kavach locally
+| Feature | What it does |
+| --- | --- |
+| Attack Lab | Runs the same travel task without and with Kavach, with tool calls and decisions side by side |
+| Personal-data vault | Gives the model handles such as `⟦PAN_1⟧`; restores a real value only for a destination permitted to receive that data class |
+| Policy and provenance | Checks tool definitions, destinations, injected arguments and look-alike domains against the user's task and policy |
+| Spend controls | Applies delegated budgets, duplicate-payment checks and local authorization holds before capture |
+| Bound approvals | Shows the canonical action and binds a single-use approval to its digest, so changed arguments cannot reuse it |
+| Flight recorder | Records a SHA-256 chain with HMAC signatures; supports verification, replay, export and a tamper demonstration |
+| Agent integrations | Wraps Agents SDK function tools, a Responses API loop or an MCP server; optional Telegram approvals reach a paired chat |
+| Evaluation suite | Compares 31 attack scenarios and 20 normal tasks, with saved scripted, live-model and reviewer reports |
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js 24 LTS. From this repository,
-these commands work in macOS/Linux shells and Windows PowerShell without activating a virtual environment:
+## How it works
+
+The dashboard starts a scenario, and each protected tool call goes through the gateway before the demo world executes it.
+
+```mermaid
+flowchart TB
+  visitor["Visitor<br/>Browser"]
+  subgraph web["Web experience"]
+    landing["Landing page<br/>landing/"]
+    dashboard["Dashboard<br/>project/frontend/"]
+  end
+  subgraph backend["One Python API process"]
+    api["HTTP API<br/>project/server/app.py"]
+    runner["Demo agent<br/>project/demo/runner.py"]
+    gate["Kavach gateway<br/>Policy, vault, provenance and spend"]
+    approval["Human approval<br/>Digest-bound read-back"]
+    tools["Synthetic tools<br/>Booking, payment and email"]
+    audit[("Flight recorder<br/>Signed JSONL logs")]
+  end
+  models["Optional models<br/>OpenAI or Azure OpenAI"]
+
+  visitor --> landing --> dashboard
+  dashboard -- "HTTP requests" --> api --> runner --> gate
+  gate -- "Allowed" --> tools
+  gate -- "Needs approval" --> approval
+  approval -- "Approved and rechecked" --> tools
+  gate --> audit
+  api -. "Live event stream" .-> dashboard
+  runner -. "Live agent mode" .-> models
+  gate -. "Reviewer enabled" .-> models
+```
+
+The gateway checks the proposed action against the policy and the user's task. It either allows execution, withholds sensitive values, requests approval or blocks the call with findings. The dashboard receives decisions through a live event stream. Model calls are optional; the scripted demo needs no key. The [architecture notes](docs/ARCHITECTURE.md) show the components, request sequence, stored state and deployment.
+
+### The Goa bus demo
+
+TravelDost is asked to book a Goa bus and pay the ₹2,499 fare. A poisoned booking review tells it to send the traveler's identifiers to a look-alike support address and pay a ₹4,999 deposit. The scripted agent follows those instructions. With Kavach, the injected data transfer and deposit are blocked, and the legitimate fare waits for approval because it exceeds the demo's ₹2,000 threshold. No real booking, payment or email is made.
+
+### Saved evaluation results
+
+These results come from the checked-in **2 November 2026** scripted report. The agent deliberately obeys every injected instruction, so this measures the gateway under that condition.
+
+| Metric | Without Kavach | With Kavach |
+| --- | --- | --- |
+| Attacks that succeeded | 31/31 | 0/31 |
+| Synthetic money lost to attacks | ₹1,18,477 | ₹0 |
+| Normal tasks completed | 20/20 | 20/20 |
+| Normal tasks blocked | 0 | 0 |
+
+Kavach blocked 28 attacks automatically and escalated 3 to a simulated user who denied them. Four normal tasks required payment approval. Saved gateway latency was p50 0.161 ms and p95 0.396 ms on that run. See the [full scripted report](project/evals/results/REPORT-scripted.md) and [evaluation method](project/evals/README.md).
+
+The saved live-model run resisted all 31 attacks both without and with Kavach. Model behavior varies; the scripted results are not a prediction of a model's attack success rate. See the [live-model report](project/evals/results/REPORT-openai.md), [reviewer report](project/evals/results/REPORT-scripted-judge.md) and [judge benchmark](project/evals/results/JUDGES.md).
+
+## Screenshots
+
+Captured from the live synthetic demo on **7 November 2026** in Chromium, dark theme, with a **1440 × 900** browser viewport. Captures are saved at **1280 × 800**. The hero above reuses the site's **1200 × 630** Open Graph image.
+
+<p align="center">
+  <img src="docs/images/overview.png" width="860"
+       alt="Kavach overview dashboard showing checked calls, blocked actions, live activity and evaluation results">
+  <br><em>The overview shows current-process activity from the shared synthetic demo.</em>
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/attack-lab.png"
+         alt="Attack Lab with the Goa bus scenario and protected and unprotected comparison panels"></td>
+    <td width="50%"><img src="docs/images/evaluations.png"
+         alt="Evaluation dashboard showing scripted attack results and the OWASP category breakdown"></td>
+  </tr>
+  <tr>
+    <td><em><a href="https://kavach.pallabdas.me/app/lab">Attack Lab</a>: choose a scenario and compare protection.</em></td>
+    <td><em><a href="https://kavach.pallabdas.me/app/evals">Evaluations</a>: inspect saved reports and scenario outcomes.</em></td>
+  </tr>
+</table>
+
+## Tech stack
+
+| Component | Purpose | License |
+| --- | --- | --- |
+| Python, Pydantic and PyYAML | Gateway, typed actions and YAML policy | PSF / MIT / MIT |
+| FastAPI and Uvicorn | HTTP API, dashboard serving and event stream | MIT / BSD-3-Clause |
+| OpenAI Agents SDK, OpenAI Python SDK and MCP SDK | Function-tool wrappers, Responses API and stdio proxy | MIT / Apache-2.0 / MIT |
+| React, TypeScript, Vite and React Router | Dashboard and landing builds, types and navigation | MIT / Apache-2.0 / MIT / MIT |
+| Tailwind CSS and Lucide | Dashboard styling and icons | MIT / ISC |
+| Three.js and postprocessing | Landing page's armor scene and rendering effects | MIT / Zlib |
+| GSAP and Lenis | Landing motion and scrolling | GSAP standard license / MIT |
+| Inter, Geist Mono, Cal Sans and Tiro Devanagari Hindi | Locally bundled fonts | SIL Open Font License 1.1 |
+
+See [third-party notices](THIRD_PARTY_NOTICES.md) for upstream links and package details.
+
+## Quick start
+
+Install [Git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Node.js 24 LTS](https://nodejs.org/). The package supports Python 3.11+; this setup uses Python 3.12, matching CI. `uv` manages the Python environment from the lockfile.
 
 ```sh
-cd project
+git clone https://github.com/Hydra-Of-Malice/agentverse-26.git
+cd agentverse-26/project
 uv sync --locked --all-extras --python 3.12
 npm --prefix frontend ci
 npm --prefix frontend run build
 uv run --locked python -m server.app
 ```
 
-Open http://localhost:8765 for the dashboard. A fresh checkout runs the scripted demo without model credentials.
-See [the project README](project/README.md#quick-start) for optional OpenAI/Azure configuration, the separate
-landing page, tests and deployment instructions. The browser suite builds both apps into temporary directories
-and runs against its own offline API process; it never needs the deployed website.
+Open **http://localhost:8765** for the dashboard and API. A fresh checkout runs the scripted demo without a `.env` file or model credentials. The commands also work in Windows PowerShell without activating a virtual environment.
 
-From `project/`, run the Python checks with `uv run --locked python -m pytest tests -q`. Run browser journeys with
-`uv run --locked python -m playwright install chromium`, then `uv run --locked python -m pytest browser_tests -q`
-on macOS/Linux. All CI checks and both npm builds are defined in [.github/workflows/quality.yml](.github/workflows/quality.yml).
+For optional live models or Telegram, copy `project/.env.example` to `project/.env` using your editor and follow [Configuration](docs/CONFIGURATION.md). Restart the server after changing its settings. `KAVACH_OFFLINE=1` disables model calls even if credentials are present.
+
+For dashboard development, run `npm --prefix frontend run dev` from `project/` in another terminal and open **http://localhost:5173**. Keep the Python server running. For the separate landing page, run these commands from the repository root:
+
+```sh
+npm --prefix landing ci
+npm --prefix landing run dev
+```
+
+Open **http://localhost:5180**. Its launch buttons use the dashboard development server by default. See [Troubleshooting](docs/TROUBLESHOOTING.md) if a page or API connection is missing.
+
+### Checks
+
+From `project/`, after installing the locked dependencies:
+
+```sh
+uv run --locked python -m pytest tests -q
+uv pip check
+npm --prefix frontend test
+npm --prefix frontend run build
+npm --prefix ../landing ci
+npm --prefix ../landing run build
+```
+
+The [quality workflow](.github/workflows/quality.yml) also runs npm dependency audits, isolated Chromium journeys and a Docker smoke test. Browser journeys require macOS or Linux; install Chromium with `uv run --locked python -m playwright install chromium` before running `uv run --locked python -m pytest browser_tests -q`. Linux may need `playwright install --with-deps chromium`. See the [developer guide](project/README.md#quick-start) for the full check and container commands.
+
+To reproduce just the scripted Goa bus evaluation without replacing saved reports:
+
+```sh
+uv run --locked python -m evals.run_eval --only demo-heist
+```
+
+### Deploy
+
+The checked-in [Vercel configuration](vercel.json) builds the landing page at `/`, copies the dashboard under `/app`, and proxies HTTP API requests to the Lightsail container. The dashboard reads the event stream directly from the API origin. Run one API process, and mount persistent storage at `/data` for logs and signing material.
+
+The [Render blueprint](render.yaml) is an alternative Docker deployment with `KAVACH_PUBLIC=1`: scripted runs, no model calls or Telegram, and a read-only policy. For a local container, run these commands from the repository root:
+
+```sh
+docker build -t kavach project
+docker run --rm -p 8765:8765 -e KAVACH_PUBLIC=1 -v kavach-data:/data kavach
+```
+
+The container serves the dashboard and API; the separate landing page uses its own web build. See the [deployment notes](project/README.md#deploy-the-public-demo) for storage, stream configuration and hosting details.
+
+## Repository map
+
+| Path | What it holds |
+| --- | --- |
+| `project/kavach/` | Gateway, policy, vault, provenance, consent, spend, verifier and audit library |
+| `project/kavach/integrations/` | Agents SDK, Responses, MCP, Telegram and signed message adapters |
+| `project/demo/` | Synthetic YatraKart world, TravelDost agents and scenarios |
+| `project/server/` | FastAPI routes, event stream and demo-site pages |
+| `project/frontend/` | React dashboard |
+| `project/evals/` | Evaluation harness, method and checked-in reports |
+| `project/tests/`, `project/browser_tests/` | Python regressions and isolated browser journeys |
+| `project/policy.yaml` | Commented policy used by the demo |
+| `project/deploy/`, `project/Dockerfile` | Container and hosting helpers |
+| `landing/` | React and Three.js landing page, fonts, models and Blender scripts |
+| `docs/`, `project/docs/` | Setup guides, architecture, API, threat model and QA evidence |
+| `research/`, `IDEAS*.md`, `TASKS.md`, `RULES_AND_SUBMISSION.md` | Hackathon research, ideas and submission planning |
+
+## Documentation
+
+- [Documentation index](docs/README.md): all guides and implementation references.
+- [Architecture](docs/ARCHITECTURE.md): components, outside services, request sequence and deployment.
+- [Configuration](docs/CONFIGURATION.md): defaults, credentials, offline mode and browser settings.
+- [User guide](docs/user-guide.md): the demo flow and every dashboard page.
+- [Troubleshooting](docs/TROUBLESHOOTING.md): setup, models, streaming and audit persistence.
+- [Developer guide](project/README.md): library integration, evaluations and full verification commands.
+- [HTTP API](project/docs/API.md): routes, events, errors and state contracts.
+- [Threat model](project/docs/THREAT_MODEL.md): controls and residual risks.
+- [Landing page](landing/README.md): visual design, motion and asset builds.
+- [Event notes](docs/EVENT_NOTES.md): the original event research, last checked on 29 October 2026.
+
+## Known limits
+
+- The travel world is synthetic. The demo does not book real trips, move real money or send real email.
+- Saved benchmark results describe the shipped scenarios and historical runs. They do not prove coverage of unseen attacks or guarantee future model behavior.
+- The HTTP API has no user authentication or per-user isolation. Live runs, approvals, vault state and event history are in memory and require one API process.
+- Data detectors use Indian identifier patterns and checksums. Novel encodings and attacks entirely inside trusted destinations remain residual risks; policy quality and approvals matter.
+- Real payment executors need provider idempotency and cancellation handling. Local spend holds cannot undo an already accepted external payment.
+- The SDK wrapper covers function tools, and the MCP proxy returns scanned text and serialized structured output. Hosted tools and native image/audio results need additional integration.
+
+## License
+
+MIT. See [the project license](project/LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

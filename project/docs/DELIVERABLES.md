@@ -1,7 +1,7 @@
 # Submission checklist — HackIndia AgentVerse '26
 
-This is an implementation and handoff checklist, not confirmation of the event's final submission rules. The root
-event notes identify items that still need checking with the organizers, including the team repository and final
+This is an implementation and handoff checklist, not confirmation of the event's final submission rules. The archived
+[event notes](../../docs/EVENT_NOTES.md) identify items that still need checking with the organizers, including the team repository and final
 submission format. Do not treat historical benchmark reports as a fresh remote-service check.
 
 | Deliverable | Current state | Evidence or location |
@@ -21,7 +21,7 @@ submission format. Do not treat historical benchmark reports as a fresh remote-s
 | Deployment configuration | Dockerfile, Render blueprint and existing Lightsail/Vercel wiring present; current hosted behavior was not revalidated in offline QA | `Dockerfile`, `../render.yaml`, `deploy/`, `../vercel.json` |
 | Public site/demo URLs | Existing URLs recorded; pre-submission smoke check remains an operator task | `README.md` |
 | Demo script | Shot list available | `docs/DEMO_SCRIPT.md` |
-| Final demo video and pitch deck | Assigned to teammates; final files/links are not present in this checklist | `README.md` still has a demo-video placeholder |
+| Final demo video and pitch deck | Assigned to teammates; final files/links are not present in this checklist | `docs/OPEN_QUESTIONS.md` |
 | HackIndia team repository / submission receipt | Team repository URL and completed submission have not been recorded | `docs/OPEN_QUESTIONS.md` |
 | License and authors | MIT, Aditya Arnav and Pallab Das | `LICENSE`, `README.md` |
 

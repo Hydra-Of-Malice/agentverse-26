@@ -3,12 +3,12 @@
 ## Information still to record
 
 1. **HackIndia team repository and final submission rules.** Record the organizer-provided repository URL, accepted
-   submission format, deadline, judging criteria and submission receipt. The event notes at the repository root
+   submission format, deadline, judging criteria and submission receipt. The [archived event notes](../../docs/EVENT_NOTES.md)
    distinguish published facts from items that still need organizer confirmation.
-2. **Team name.** Members are recorded as Aditya Arnav (`Hydra-Of-Malice`) and Pallab Das (`PDGamerSG`); the final
-   submission name has not been recorded here.
+2. **Team name.** The registered members are Aditya Arnav (`Hydra-Of-Malice`), Aditi Akansha 0213, Genziitian and
+   Pallab Das (`PDGamerSG`). A separate registered team name has not been recorded here.
 3. **Final video and pitch deck.** The shot list is `docs/DEMO_SCRIPT.md`. Teammates own the recording/deck; attach
-   their final files or links and replace the README's demo-video placeholder before submission.
+   their final files or links and add the demo-video link to the README before submission.
 4. **Hosted smoke check.** The README and deployment configuration already contain Vercel/Lightsail URLs. Verify
    those URLs and the current deployed revision before submission. Render is an alternative blueprint, not a
    required account or an assumed deployment blocker. This offline QA pass did not deploy or probe external hosts.

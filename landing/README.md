@@ -95,5 +95,5 @@ Khronos PBR Neutral view so the saffron keeps its hue.
 ## Facts on the page
 
 Numbers come from `project/README.md` and `project/evals/results/REPORT-scripted.md` (generated 2 Nov 2026). Event
-details come from the root `README.md`. The playground runs entirely in the browser and only illustrates the ideas;
+details come from [the archived event notes](../docs/EVENT_NOTES.md). The playground runs entirely in the browser and only illustrates the ideas;
 the real checks live in `project/kavach/`.

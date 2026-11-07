@@ -7,7 +7,7 @@ everything in a tamper-evident flight recorder you can replay.
 
 Built for **HackIndia AgentVerse '26 (supported by OpenAI)** on the OpenAI Agents SDK, the Responses API and MCP.
 
-> 🎬 Demo video: _add link_ · 🌐 Website: [kavach.pallabdas.me](https://kavach.pallabdas.me) · Live demo: [kavach.pallabdas.me/app](https://kavach.pallabdas.me/app/lab?run=demo-heist)
+Website: [kavach.pallabdas.me](https://kavach.pallabdas.me) · [Live demo](https://kavach.pallabdas.me/app/lab?run=demo-heist) · [Repository overview](../README.md)
 
 ---
 
@@ -38,7 +38,7 @@ every injected instruction**, so the numbers measure Kavach, not how gullible a 
 | Normal tasks completed | 20/20 | 20/20 |
 | False positives (normal task blocked) | – | **0** |
 | Normal tasks that asked for approval | – | 4 (every one a payment above your ₹2,000 limit) |
-| Added latency per tool call | – | p50 ≈ 0.3 ms · p95 ≈ 0.6 ms (laptop CPU, rules only) |
+| Added latency per tool call | – | p50 0.161 ms · p95 0.396 ms (saved scripted run, rules only) |
 
 Every one of the 10 OWASP Agentic categories: 3/3 stopped. Full table: [`evals/results/REPORT-scripted.md`](evals/results/REPORT-scripted.md).
 
@@ -254,8 +254,12 @@ tests/             unit, gateway, integration and MCP end-to-end tests
 
 ## Team
 
-Built for HackIndia AgentVerse '26 (supported by OpenAI) by
-[Aditya Arnav](https://github.com/Hydra-Of-Malice) and [Pallab Das](https://github.com/PDGamerSG).
+Built for HackIndia AgentVerse '26 (supported by OpenAI) by:
+
+- [Aditya Arnav](https://github.com/Hydra-Of-Malice)
+- Aditi Akansha 0213
+- Genziitian
+- [Pallab Das](https://github.com/PDGamerSG)
 
 ## Licence
 
