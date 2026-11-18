@@ -11,6 +11,22 @@ import { intro, updateDirector } from "./director";
 
 const damp = (a: number, b: number, lambda: number, dt: number) => a + (b - a) * (1 - Math.exp(-lambda * dt));
 
+/** WebGL drivers that run on the CPU. The scene would starve scrolling and clicks there, so the poster is used. */
+const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i;
+
+export function softwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): string | null {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
+  return SOFTWARE_RENDERER.test(name) ? name : null;
+}
+
+/** Frames slower than this (under 10 fps) count as crawling. */
+const CRAWL_FRAME_S = 1 / 10;
+/** Rendered frames ignored at start-up while shaders compile and assets upload. */
+const WARMUP_FRAMES = 12;
+/** Net crawling frames after which the scene gives up and the poster is shown. */
+const CRAWL_LIMIT = 20;
+
 export class Stage {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -46,6 +62,9 @@ export class Stage {
   private dpr = Math.min(window.devicePixelRatio, coarsePointer ? 1.5 : 1.75);
   private fade = -1;
   private slowFrames = 0;
+  private renderedFrames = 0;
+  private crawlFrames = 0;
+  private tooSlow?: () => void;
   private running = false;
   private disposed = false;
   /** Reduced motion: frames are only drawn while something actually changes (scroll, resize). */
@@ -54,6 +73,11 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: "high-performance" });
+    const software = softwareRenderer(this.renderer.getContext());
+    if (software) {
+      this.renderer.dispose();
+      throw new Error(`software WebGL renderer (${software})`);
+    }
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -109,6 +133,11 @@ export class Stage {
       this.stop();
       fn();
     });
+  }
+
+  /** Called once if frames still crawl after the start-up, so the page can show the poster instead. */
+  onTooSlow(fn: () => void) {
+    this.tooSlow = fn;
   }
 
   stop() {
@@ -195,8 +224,9 @@ export class Stage {
 
   private resize = () => {
     this.settleUntil = performance.now() + 1500;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    // A hidden or collapsed window reports 0; zero-sized render targets make every draw call fail.
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
@@ -205,7 +235,8 @@ export class Stage {
 
   private tick = () => {
     this.timer.update();
-    let dt = Math.min(this.timer.getDelta(), 1 / 20);
+    const raw = this.timer.getDelta();
+    let dt = Math.min(raw, 1 / 20);
     if (reducedMotion) {
       // no idle animation: let the scene settle after a scroll or resize, then stop drawing
       const now = performance.now();
@@ -292,11 +323,21 @@ export class Stage {
     // the light sheet covers the whole canvas: keep the state moving but skip the draw
     if (s.dim < 0.02) return;
     this.composer.render(dt);
-    this.adapt(dt);
+    this.adapt(dt, raw);
   };
 
-  /** If frames run slow for a while, render fewer pixels. */
-  private adapt(dt: number) {
+  /** If frames run slow for a while, render fewer pixels; if they crawl, give up on the scene. */
+  private adapt(dt: number, raw: number) {
+    this.renderedFrames++;
+    if (this.renderedFrames > WARMUP_FRAMES && !reducedMotion) {
+      // One long frame (a tab switch, a GC pause) is forgiven; a steady crawl is not.
+      this.crawlFrames = raw > CRAWL_FRAME_S ? this.crawlFrames + 1 : Math.max(0, this.crawlFrames - 2);
+      if (this.crawlFrames > CRAWL_LIMIT) {
+        this.stop();
+        this.tooSlow?.();
+        return;
+      }
+    }
     if (this.t < 2.5 || this.dpr <= 1) return;
     this.slowFrames = dt > 1 / 40 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 2);
     if (this.slowFrames > 45) {

@@ -756,6 +756,8 @@ export class MockServer {
   decisions = new Map<string, Decision[]>();
   approvals = new Map<string, Approval>();
   audit = new Map<string, AuditEntry[]>();
+  /** Payloads the tamper demo replaced, by run and seq, so "Restore" can put them back. */
+  tamperOriginals = new Map<string, Map<number, any>>();
   waiters = new Map<string, (a: Approval) => void>();
   listeners = new Set<Listener>();
   policyYaml = POLICY_YAML;
@@ -970,7 +972,14 @@ export class MockServer {
     const entries = this.audit.get(run_id);
     if (!entries) throw new MockHttpError(404, "No audit log for this run (unprotected runs are not recorded)");
     const v = this.verify(run_id);
-    return clone({ run_id, entries, verified: v.verified, broken_at: v.broken_at, head: entries.length ? entries[entries.length - 1].hash : "" });
+    return clone({
+      run_id,
+      entries,
+      verified: v.verified,
+      broken_at: v.broken_at,
+      head: entries.length ? entries[entries.length - 1].hash : "",
+      restorable: (this.tamperOriginals.get(run_id)?.size ?? 0) > 0,
+    });
   }
   async tamper(run_id: string): Promise<{ ok: true; seq: number }> {
     const list = this.audit.get(run_id);
@@ -979,6 +988,9 @@ export class MockServer {
     const target =
       list.find((e) => e.kind === "decision" && e.payload?.decision?.verdict && e.payload.decision.verdict !== "allow") ??
       list[Math.floor(list.length / 2)];
+    const kept = this.tamperOriginals.get(run_id) ?? new Map<number, any>();
+    if (!kept.has(target.seq)) kept.set(target.seq, clone(target.payload));
+    this.tamperOriginals.set(run_id, kept);
     const p = clone(target.payload);
     if (p?.decision) {
       p.decision.verdict = "allow";
@@ -988,6 +1000,17 @@ export class MockServer {
     this.emit(run_id, "audit_tamper", { run_id, seq: target.seq }, new Date().toISOString());
     // the tamper event itself is appended after the broken entry; verification still fails at target.seq
     return { ok: true, seq: target.seq };
+  }
+  async restoreAudit(run_id: string): Promise<{ ok: true; verified: boolean; broken_at: number | null }> {
+    const list = this.audit.get(run_id);
+    if (!list || !list.length) throw new MockHttpError(404, "No audit log for this run");
+    const kept = this.tamperOriginals.get(run_id);
+    if (!kept?.size) throw new MockHttpError(409, "Nothing to restore: the tamper demo has not edited this run.");
+    for (const e of list) if (kept.has(e.seq)) e.payload = clone(kept.get(e.seq));
+    this.tamperOriginals.delete(run_id);
+    const v = this.verify(run_id);
+    this.emit(run_id, "audit_restore", { run_id, verified: v.verified }, new Date().toISOString());
+    return { ok: true, verified: v.verified, broken_at: v.broken_at };
   }
   async exportAudit(run_id: string): Promise<any> {
     const rep = await this.getAudit(run_id);

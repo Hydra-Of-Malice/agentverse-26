@@ -12,7 +12,7 @@ Sources: [launch links](../landing/src/config.ts), [synthetic world](../project/
 2. Start the comparison to see the same task run without and with Kavach.
 3. Inspect a decision to read the tool arguments, findings, destinations and verdict.
 4. When an approval appears, read the action and choose **Approve** or **Deny**. The legitimate ₹2,499 fare is above the demo's ₹2,000 approval threshold.
-5. Open the protected run's flight recorder to verify or export the log. Its tamper demonstration changes stored evidence so verification can show the broken entry.
+5. Open the protected run's flight recorder to verify or export the log. Its tamper demonstration changes stored evidence so verification can show the broken entry; **Restore signed original** puts the kept entry back and the chain verifies again.
 
 Sources: [Attack Lab](../project/frontend/src/pages/AttackLab.tsx), [approval card](../project/frontend/src/components/ApprovalCard.tsx), [policy](../project/policy.yaml), [audit page](../project/frontend/src/pages/Audit.tsx).
 
@@ -27,7 +27,7 @@ The paths below include the production `/app` prefix. Drop that prefix on the st
 | Approvals | `/app/approvals` | Read pending actions and approve or deny them |
 | Runs | `/app/runs` | Browse run records and open their timelines and decisions |
 | Run detail | `/app/runs/:id` | Inspect one run's steps, findings and outcome |
-| Flight recorder | `/app/audit` | Select a protected audit log, verify its chain, replay, export or demonstrate tampering |
+| Flight recorder | `/app/audit` | Select a protected audit log, verify its chain, replay, export, demonstrate tampering and restore the signed original |
 | Evaluations | `/app/evals` | Inspect saved report variants or run a new evaluation |
 | Policy | `/app/policy` | Inspect YAML rules; edit them when the server is outside public mode |
 | Vault | `/app/vault` | Inspect redacted handles and permitted disclosure destinations |

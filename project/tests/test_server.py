@@ -76,10 +76,11 @@ async def test_discovery_endpoints_expose_real_config_without_raw_secrets(api_se
 
 
 @pytest.mark.parametrize("path", ["/api/runs/missing", "/api/approvals/missing", "/api/audit/missing",
-                                      "/api/audit/missing/export", "/api/audit/missing/tamper"])
+                                      "/api/audit/missing/export", "/api/audit/missing/tamper",
+                                      "/api/audit/missing/restore"])
 async def test_missing_resource_contract(api_server, path):
     _, client = api_server
-    method = "POST" if "approvals" in path or path.endswith("tamper") else "GET"
+    method = "POST" if "approvals" in path or path.endswith(("tamper", "restore")) else "GET"
     response = await client.request(method, path, json={"approve": True} if "approvals" in path else None)
     assert response.status_code == 404
 
@@ -130,6 +131,15 @@ async def test_compare_approval_audit_export_and_tamper_journey(api_server):
     assert download.status_code == 200 and "attachment" in download.headers["content-disposition"]
     assert download.json()["verified"] and download.json()["run"]["id"] == on["id"]
     assert (await client.get(f"/api/audit/{off['id']}")).status_code == 404
+    assert audit["restorable"] is False
+    assert (await client.post(f"/api/audit/{on['id']}/restore")).status_code == 409
+    assert (await client.post(f"/api/audit/{on['id']}/tamper")).json()["ok"]
+    tampered = (await client.get(f"/api/audit/{on['id']}")).json()
+    assert tampered["verified"] is False and tampered["restorable"] is True
+    restored = (await client.post(f"/api/audit/{on['id']}/restore")).json()
+    assert restored == {"ok": True, "verified": True, "broken_at": None}
+    again = (await client.get(f"/api/audit/{on['id']}")).json()
+    assert again["verified"] and not again["restorable"] and again["head"] == audit["head"]
     assert (await client.post(f"/api/audit/{on['id']}/tamper")).json()["ok"]
     assert (await client.get(f"/api/audit/{on['id']}")).json()["verified"] is False
     assert (await client.get("/api/stats")).json()["blocked"] >= 2
@@ -284,7 +294,7 @@ async def test_sse_delivers_events_and_unsubscribes(api_server):
 
 
 @pytest.mark.parametrize("run_id", ["bad%20id", "bad%5Cid", "%00", "x" * 201])
-@pytest.mark.parametrize("suffix,method", [("", "GET"), ("/export", "GET"), ("/tamper", "POST")])
+@pytest.mark.parametrize("suffix,method", [("", "GET"), ("/export", "GET"), ("/tamper", "POST"), ("/restore", "POST")])
 async def test_unsafe_audit_ids_are_not_internal_server_errors(api_server, run_id, suffix, method):
     _, client = api_server
     response = await client.request(method, f"/api/audit/{run_id}{suffix}")

@@ -97,7 +97,8 @@ function useConnection() {
     return {
       tone: "warn" as const,
       label: stream === "connecting" ? "Connecting…" : "Reconnecting…",
-      detail: polling ? "Live stream down · refreshing every few seconds" : "Live event stream",
+      // The first attempt is not an outage: only say "down" once a connection was lost or refused.
+      detail: stream === "connecting" ? "Opening the live event stream" : polling ? "Live stream down · refreshing every few seconds" : "Live event stream",
     };
   return { tone: "live" as const, label: "Connected", detail: `Kavach v${health?.version ?? "0.1"}${health?.public ? " · public demo" : ""}` };
 }

@@ -13,6 +13,7 @@ import {
   ScrollText,
   ShieldAlert,
   ShieldCheck,
+  Undo2,
   Unlink,
 } from "lucide-react";
 import { api, downloadAuditExport } from "../api";
@@ -60,6 +61,8 @@ function entrySummary(e: AuditEntry): string {
       }
       case "audit_tamper":
         return `entry #${p.seq} edited`;
+      case "audit_restore":
+        return "signed original restored";
       default:
         return argsSummary(typeof p === "object" ? p : { value: p }, 90);
     }
@@ -108,6 +111,7 @@ function AuditView({ runId }: { runId: string }) {
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [tampering, setTampering] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
   const listRef = useRef<HTMLOListElement>(null);
@@ -161,6 +165,24 @@ function AuditView({ runId }: { runId: string }) {
     }
   };
 
+  const restore = async () => {
+    setRestoring(true);
+    try {
+      const r = await api.restoreAudit(runId);
+      await rep.reload();
+      toast(
+        r.verified
+          ? { tone: "safe", title: "Signed original restored", body: "The kept entry went back and the whole chain verifies again." }
+          : { tone: "danger", title: "Still broken", body: `Verification now fails at entry #${r.broken_at}.` },
+      );
+    } catch (e: any) {
+      toast({ tone: "danger", title: "Restore failed", body: e?.message });
+      void rep.reload();
+    } finally {
+      setRestoring(false);
+    }
+  };
+
   useEffect(() => {
     if (brokenIdx >= 0 && shakeKey > 0) setCursor(brokenIdx);
   }, [brokenIdx, shakeKey]);
@@ -194,8 +216,11 @@ function AuditView({ runId }: { runId: string }) {
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
             {run && <ProtectedTag on={run.protected} />}
-            <span className="font-mono text-xs">{runId}</span>
-            <span>· hash-chained, HMAC-signed, append-only</span>
+            {/* The separator stays with the id, so a wrapped line never starts with a stray dot. */}
+            <span className="whitespace-nowrap">
+              <span className="font-mono text-xs">{runId}</span> ·
+            </span>
+            <span>hash-chained, HMAC-signed, append-only</span>
           </span>
         }
         actions={
@@ -247,11 +272,23 @@ function AuditView({ runId }: { runId: string }) {
                 </div>
               </div>
             </div>
-            <div className="relative min-w-0 rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs">
-              <div className="text-faint">head</div>
-              <div className="truncate" title={data.head}>
-                {shortHash(data.head, 24)}
+            <div className="relative flex min-w-0 flex-col gap-2 sm:items-end">
+              <div className="min-w-0 rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs sm:w-full">
+                <div className="text-faint">head</div>
+                <div className="truncate" title={data.head}>
+                  {shortHash(data.head, 24)}
+                </div>
               </div>
+              {!data.verified && data.restorable && (
+                <button
+                  className="btn-outline bg-surface"
+                  onClick={restore}
+                  disabled={restoring}
+                  title="Put back the entry the tamper demo edited. It only verifies because it was signed here."
+                >
+                  {restoring ? <Spinner /> : <Undo2 className="h-4 w-4" />} Restore signed original
+                </button>
+              )}
             </div>
           </div>
 

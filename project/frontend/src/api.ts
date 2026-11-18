@@ -100,6 +100,28 @@ async function fetchJson<T>(method: string, path: string, body?: unknown, timeou
   }
 }
 
+/** Per-attempt time limits for the startup health check. */
+export const BOOT_HEALTH_TIMEOUTS_MS = [6_000, 10_000];
+
+/**
+ * Startup health check. A cold edge or proxy can take several seconds to answer, and dropping a
+ * visitor into simulated data is far worse than a short wait, so time-outs and network errors are
+ * retried. A server that answers with an error status (or a static host without the API) is
+ * treated as down at once.
+ */
+async function bootHealth(): Promise<Health> {
+  for (let i = 0; ; i++) {
+    try {
+      const h = await fetchJson<Health>("GET", "/api/health", undefined, BOOT_HEALTH_TIMEOUTS_MS[i]);
+      if (!h || (h as any).ok !== true) throw new ApiError(500, "bad health");
+      return h;
+    } catch (e) {
+      const transient = e instanceof ApiError && e.status === 0;
+      if (!transient || i >= BOOT_HEALTH_TIMEOUTS_MS.length - 1) throw e;
+    }
+  }
+}
+
 /** Decide live vs mock once at startup. */
 export async function initApi(): Promise<{ mode: ApiMode; reason: ModeReason; health: Health | null }> {
   if (forcedMock()) {
@@ -109,8 +131,7 @@ export async function initApi(): Promise<{ mode: ApiMode; reason: ModeReason; he
     return { mode, reason, health: await m.health() };
   }
   try {
-    const h = await fetchJson<Health>("GET", "/api/health", undefined, 2500);
-    if (!h || (h as any).ok !== true) throw new Error("bad health");
+    const h = await bootHealth();
     mode = "live";
     reason = null;
     return { mode, reason, health: h };
@@ -125,7 +146,7 @@ export async function initApi(): Promise<{ mode: ApiMode; reason: ModeReason; he
 /** Probe the real backend regardless of the current mode (used to offer "switch to live"). */
 export async function probeLive(): Promise<Health | null> {
   try {
-    const h = await fetchJson<Health>("GET", "/api/health", undefined, 2500);
+    const h = await fetchJson<Health>("GET", "/api/health", undefined, 6_000);
     return h && (h as any).ok === true ? h : null;
   } catch {
     return null;
@@ -168,6 +189,11 @@ export const api = {
   audit: (runId: string) => call(() => fetchJson<AuditReport>("GET", `/api/audit/${enc(runId)}`), (m) => m.getAudit(runId)),
   tamper: (runId: string) =>
     call(() => fetchJson<{ ok: true; seq: number }>("POST", `/api/audit/${enc(runId)}/tamper`), (m) => m.tamper(runId)),
+  restoreAudit: (runId: string) =>
+    call(
+      () => fetchJson<{ ok: true; verified: boolean; broken_at: number | null }>("POST", `/api/audit/${enc(runId)}/restore`),
+      (m) => m.restoreAudit(runId),
+    ),
   policy: () => call(() => fetchJson<PolicyDoc>("GET", "/api/policy"), (m) => m.getPolicy()),
   savePolicy: (yaml: string) =>
     call(() => fetchJson<PolicySaveResult>("PUT", "/api/policy", { yaml }), (m) => m.putPolicy(yaml)),
