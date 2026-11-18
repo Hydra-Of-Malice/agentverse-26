@@ -151,6 +151,42 @@ def test_audit_chain_detects_tampering(tmp_path):
     assert seq == 2 and log.verify("r") == (False, 2)
 
 
+def test_tamper_demo_restores_the_signed_original_across_restarts(tmp_path):
+    log = AuditLog(b"k", tmp_path)
+    log.append("r", "decision", {"verdict": "allow"})
+    log.append("r", "decision", {"verdict": "block"})
+    assert not log.restorable("r")
+    log.tamper("r")
+    log.tamper("r")  # a second edit keeps the first signed original
+    assert log.restorable("r") and log.verify("r") == (False, 2)
+    reopened = AuditLog(b"k", tmp_path)  # the kept original survives a restart
+    assert reopened.restorable("r")
+    assert reopened.restore("r") == (True, None)
+    assert reopened.entries("r")[1]["payload"] == {"verdict": "block"}
+    assert not reopened.restorable("r") and not list(tmp_path.glob("*.originals.json"))
+    with pytest.raises(KeyError):
+        reopened.restore("r")
+
+
+def test_restore_keeps_entries_appended_after_the_tamper(tmp_path):
+    log = AuditLog(b"k", tmp_path)
+    log.append("r", "decision", {"verdict": "block"})
+    log.tamper("r")
+    log.append("r", "tool_result", {"ok": True})  # a run still going keeps writing
+    assert log.restore("r") == (True, None)
+    assert [e["kind"] for e in log.entries("r")] == ["decision", "tool_result"]
+
+
+def test_restore_never_accepts_originals_signed_with_another_key(tmp_path):
+    log = AuditLog(b"k", tmp_path)
+    log.append("r", "decision", {"verdict": "block"})
+    log.tamper("r")
+    forged = AuditLog(b"other", tmp_path)  # same files, different signing key
+    with pytest.raises(ValueError):
+        forged.restore("r")
+    assert forged.restorable("r") and log.verify("r") == (False, 1)
+
+
 # --- spend delegation ----------------------------------------------------------------------------------------------
 def test_delegation_narrows_and_holds_reserve_the_whole_path():
     g = SpendGuard(b"k")

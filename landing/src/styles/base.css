@@ -184,6 +184,10 @@ pre {
   pointer-events: none;
 }
 
+.stage[hidden] {
+  display: none;
+}
+
 .stage-fallback {
   position: fixed;
   inset: 0;

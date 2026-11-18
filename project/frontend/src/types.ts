@@ -120,7 +120,8 @@ export type EventType =
   | "injection_detected"
   | "spend"
   | "run_completed"
-  | "audit_tamper";
+  | "audit_tamper"
+  | "audit_restore";
 
 export interface KavachEvent {
   seq: number; // global, increasing
@@ -222,6 +223,8 @@ export interface AuditReport {
   verified: boolean;
   broken_at: number | null;
   head: string;
+  /** True when the tamper demo edited this run and its signed originals can be put back (older servers omit it). */
+  restorable?: boolean;
 }
 
 export interface PolicyDoc {

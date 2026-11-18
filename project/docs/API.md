@@ -81,16 +81,21 @@ and leaves the saved policy unchanged. A successful write applies to subsequent 
 
 | Method & path | Returns |
 |---|---|
-| `GET /api/audit/{run_id}` | `{ run_id, entries: AuditEntry[], verified, broken_at, head }` |
+| `GET /api/audit/{run_id}` | `{ run_id, entries: AuditEntry[], verified, broken_at, head, restorable }` |
 | `POST /api/audit/{run_id}/tamper` | `{ ok: true, seq }`; demo action that changes an entry without re-signing it |
+| `POST /api/audit/{run_id}/restore` | `{ ok: true, verified, broken_at }`; puts back the signed originals kept by the tamper demo |
 | `GET /api/audit/{run_id}/export` | JSON attachment named `kavach-audit-{run_id}.json` |
 
-All three endpoints return **404** for invalid audit IDs, missing logs, or unprotected runs. IDs must be 1–200 ASCII
+All four endpoints return **404** for invalid audit IDs, missing logs, or unprotected runs. IDs must be 1–200 ASCII
 letters/digits/underscores/dots/hyphens and begin with a letter or digit; invalid IDs cannot select filesystem paths.
 Verification reports `verified: false` and the first broken sequence for a damaged chain. It does not turn a broken
 log into an HTTP error. The export includes entries, verification result, algorithm, head, export time and public
 run metadata when that run is still in memory. Retaining a separately trusted head is necessary to detect removal
 of a valid final suffix. Tampering is available in public demo mode too and deliberately damages that run's record.
+The tamper demo keeps the signed original of each entry it edits (next to the log as `{run_id}.originals.json`
+when the recorder persists), and `restorable` says whether any are kept. Restore returns **409** when nothing is
+kept, or when the restored chain would still fail verification; the log is then left unchanged. A restored entry
+must verify with this instance's signing key, so restore cannot introduce entries that were not signed here.
 
 ## Evaluation endpoints
 
@@ -211,6 +216,7 @@ Event payloads use the following shapes:
 | `injection_detected` | `{ step, source, markers, excerpt }` |
 | `spend` | `{ step, stage: "authorized" \| "captured" \| "voided", amount_inr, merchant }` |
 | `audit_tamper` | `{ seq }` |
+| `audit_restore` | `{ verified }` |
 
 ## Error responses
 

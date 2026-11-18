@@ -58,6 +58,11 @@ export function App() {
           console.warn("[kavach] WebGL context lost, showing the poster instead.");
           if (!cancelled) setWebgl(false);
         });
+        stage.onTooSlow(() => {
+          contextLost = true;
+          console.warn("[kavach] The 3D scene is rendering too slowly here, showing the poster instead.");
+          if (!cancelled) setWebgl(false);
+        });
         await stage.load((value) => { if (!cancelled) setProgress(value); });
         if (!cancelled && !contextLost) {
           stage.start();
@@ -112,7 +117,8 @@ export function App() {
 
   return (
     <>
-      <canvas ref={canvas} className="stage" aria-hidden="true" />
+      {/* Hidden, not removed, when the poster takes over: a stopped scene would leave its last frame showing through. */}
+      <canvas ref={canvas} className="stage" aria-hidden="true" hidden={!webgl} />
       {!webgl && <div className="stage-fallback" aria-hidden="true" />}
       <Loader progress={progress} ready={ready} onReveal={reveal} />
       <Nav visible={entered} />

@@ -102,6 +102,9 @@ def test_hero_compare_approval_reload_run_audit_replay_export_and_tamper(page):
     assert bundle["verified"] and bundle["run"]["id"] == guarded["id"]
     page.get_by_role("button", name="Tamper demo", exact=True).click()
     expect(page.get_by_text(re.compile("Tampered at entry #"))).to_be_visible()
+    page.get_by_role("button", name="Restore signed original", exact=True).click()
+    expect(page.get_by_text("Chain verified", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Restore signed original", exact=True)).to_have_count(0)
 
 
 def test_denial_via_approvals_page_preserves_money(page):

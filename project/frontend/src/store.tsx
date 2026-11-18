@@ -264,7 +264,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     };
     const t = setInterval(tick, 10_000);
-    return () => clearInterval(t);
+    // After an automatic fallback, look for the real server again soon instead of after a full interval.
+    const first = mode === "mock" && reason === "auto" ? setTimeout(tick, 3_000) : undefined;
+    return () => {
+      clearInterval(t);
+      clearTimeout(first);
+    };
   }, [ready, mode, reason]);
 
   // drop expired approvals locally (server will also emit approval_resolved)

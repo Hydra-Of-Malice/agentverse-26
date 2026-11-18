@@ -65,6 +65,8 @@ class AuditLog:
         if self._dir:
             self._dir.mkdir(parents=True, exist_ok=True)
         self._mem: dict[str, list[dict[str, Any]]] = {}
+        #: Signed originals of entries edited by the tamper demo, by run and seq (on disk too when persisted).
+        self._kept: dict[str, dict[str, dict[str, Any]]] = {}
         self._lock = threading.Lock()
 
     def _path(self, run_id: str) -> Path | None:
@@ -139,6 +141,10 @@ class AuditLog:
 
     def tamper(self, run_id: str) -> int:
         """Demo only: quietly edit one stored entry, the way an attacker covering their tracks would."""
+        with self._lock:  # never interleave the rewrite with an append
+            return self._tamper(run_id)
+
+    def _tamper(self, run_id: str) -> int:
         entries = self.entries(run_id)
         if not entries:
             raise KeyError(run_id)
@@ -146,16 +152,74 @@ class AuditLog:
         target = (next((e for e in decisions if e["payload"].get("verdict") == "block"), None)
                   or next((e for e in decisions if e["payload"].get("verdict") != "allow"), None)
                   or entries[len(entries) // 2])
+        # Keep the signed original, so the demo can be undone. Only the first edit of an entry is kept.
+        originals = self._originals(run_id)
+        originals.setdefault(str(target["seq"]), deepcopy(target))
         payload = target["payload"]
         if isinstance(payload, dict) and payload.get("verdict") not in (None, "allow"):
             payload["verdict"] = "allow"   # the cover-up: pretend the blocked action was fine
         else:
             target["payload"] = {"edited": True, "original": payload}
+        self._write_originals(run_id, originals)
+        self._write(run_id, entries)
+        return target["seq"]
+
+    def restorable(self, run_id: str) -> bool:
+        """True when a tamper demo edited this run and its signed originals are still kept."""
+        return bool(self._originals(run_id))
+
+    def restore(self, run_id: str) -> tuple[bool, int | None]:
+        """Undo the tamper demo by putting the kept originals back.
+
+        The restored chain must verify with this instance's key, so this cannot be used to forge history: it only
+        brings back entries that were signed here in the first place. Raises KeyError when nothing is kept and
+        ValueError when the chain would still not verify (it is then left as it was).
+        """
+        with self._lock:
+            return self._restore(run_id)
+
+    def _restore(self, run_id: str) -> tuple[bool, int | None]:
+        originals = self._originals(run_id)
+        if not originals:
+            raise KeyError(run_id)
+        entries = self.entries(run_id)
+        restored = [originals.get(str(e.get("seq")), e) for e in entries]
+        verified, broken = self._verify_entries(run_id, restored)
+        if not verified:
+            raise ValueError(f"the chain would still be broken at entry #{broken}")
+        self._write(run_id, restored)
+        self._write_originals(run_id, {})
+        return verified, broken
+
+    def _write(self, run_id: str, entries: list[dict[str, Any]]) -> None:
         self._mem[run_id] = entries
         path = self._path(run_id)
         if path:
             path.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries), encoding="utf-8")
-        return target["seq"]
+
+    def _originals_path(self, run_id: str) -> Path | None:
+        path = self._path(run_id)
+        return path.with_suffix(".originals.json") if path else None
+
+    def _originals(self, run_id: str) -> dict[str, dict[str, Any]]:
+        path = self._originals_path(run_id)
+        if path and path.exists() and not path.is_symlink():
+            try:
+                kept = json.loads(path.read_text(encoding="utf-8"))
+            except (ValueError, OSError):
+                kept = {}
+            return kept if isinstance(kept, dict) else {}
+        return deepcopy(self._kept.get(run_id, {}))
+
+    def _write_originals(self, run_id: str, originals: dict[str, dict[str, Any]]) -> None:
+        self._kept[run_id] = deepcopy(originals)
+        path = self._originals_path(run_id)
+        if not path:
+            return
+        if originals:
+            path.write_text(json.dumps(originals, ensure_ascii=False), encoding="utf-8")
+        else:
+            path.unlink(missing_ok=True)
 
     def export(self, run_id: str) -> dict[str, Any]:
         verified, broken = self.verify(run_id)

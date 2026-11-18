@@ -247,7 +247,7 @@ async def audit(run_id: str) -> dict[str, Any]:
         raise HTTPException(404, "no audit log for this run (unprotected runs are not recorded)")
     verified, broken = kavach.audit.verify(run_id)
     return {"run_id": run_id, "entries": entries, "verified": verified, "broken_at": broken,
-            "head": kavach.audit.head(run_id)}
+            "head": kavach.audit.head(run_id), "restorable": kavach.audit.restorable(run_id)}
 
 
 @app.post("/api/audit/{run_id}/tamper")
@@ -258,6 +258,25 @@ async def tamper(run_id: str) -> dict[str, Any]:
         raise HTTPException(404, "no audit log for this run")
     kavach.events.publish(run_id, "audit_tamper", {"seq": seq})
     return {"ok": True, "seq": seq}
+
+
+@app.post("/api/audit/{run_id}/restore")
+async def restore(run_id: str) -> dict[str, Any]:
+    """Undo the tamper demo: the kept, signed originals go back and must verify again."""
+    try:
+        if not _audit_entries(run_id):
+            raise KeyError(run_id)
+        restorable = kavach.audit.restorable(run_id)
+    except (KeyError, ValueError):
+        raise HTTPException(404, "no audit log for this run")
+    if not restorable:
+        raise HTTPException(409, "Nothing to restore: the tamper demo has not edited this run.")
+    try:
+        verified, broken = kavach.audit.restore(run_id)
+    except ValueError as error:
+        raise HTTPException(409, f"Could not restore the signed original: {error}")
+    kavach.events.publish(run_id, "audit_restore", {"verified": verified})
+    return {"ok": True, "verified": verified, "broken_at": broken}
 
 
 @app.get("/api/audit/{run_id}/export")
