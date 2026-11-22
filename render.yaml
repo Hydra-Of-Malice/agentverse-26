@@ -5,6 +5,7 @@ services:
     name: kavach
     runtime: docker
     plan: free
+    region: singapore
     dockerfilePath: ./project/Dockerfile
     dockerContext: ./project
     healthCheckPath: /api/health
@@ -14,3 +15,7 @@ services:
         value: "1"
       - key: KAVACH_SECRET
         generateValue: true
+      # The website reads the live event stream from this service directly (VITE_STREAM_ORIGIN), so it must be
+      # allowed as a browser origin here. Add your own domain if you host the dashboard elsewhere.
+      - key: KAVACH_CORS_ORIGINS
+        value: "https://kavach.pallabdas.me,https://agentverse26.vercel.app"
