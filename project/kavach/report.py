@@ -10,7 +10,8 @@ from typing import Any
 
 from .catalog import RULES
 from .models import OWASP_NAMES, SEVERITY_ORDER
-from .vault import Vault
+from .pii import SENSITIVE, find_pii, mask
+from .vault import HANDLE_RE, Vault
 
 SARIF_SCHEMA = "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json"
 LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
@@ -26,9 +27,16 @@ def _inr(x: Any) -> str:
 
 
 def _clean(text: Any, vault: Vault | None) -> str:
+    """Report-safe text: known vault values become handles, any other sensitive identifier is masked in place.
+    Rendering a report never changes the vault (no new handles are registered)."""
     s = text if isinstance(text, str) else json.dumps(text, ensure_ascii=False, default=str)
     s = s.replace("\n", " ").replace("|", "\\|")
-    return vault.tokenize(s)[0] if vault is not None else s
+    if vault is not None:
+        s = vault.tokenize(s, register_unknown=False)[0]
+    for m in reversed(find_pii(s)):
+        if m.kind in SENSITIVE and not HANDLE_RE.fullmatch(m.value):
+            s = s[: m.start] + mask(m.kind, m.value) + s[m.end:]
+    return s
 
 
 def _top(decision: dict[str, Any]) -> dict[str, Any] | None:
@@ -36,13 +44,6 @@ def _top(decision: dict[str, Any]) -> dict[str, Any] | None:
     return findings[0] if findings else None
 
 
-def _cite(finding: dict[str, Any] | None) -> str:
-    if not finding:
-        return ""
-    ref, line = finding.get("policy_ref"), finding.get("policy_line")
-    if line:
-        return f" (`policy.yaml:L{line}` {ref})"
-    return f" ({ref})" if ref else ""
 
 
 def markdown_report(run: dict[str, Any], decisions: list[dict[str, Any]], events: list[dict[str, Any]],
