@@ -52,3 +52,15 @@ async def test_sarif_has_rules_results_and_levels():
     assert result["level"] == "error" and result["message"]["text"]
     assert result["locations"][0]["logicalLocations"][0]["name"].startswith("step ")
     json.dumps(sarif)  # serialisable
+
+
+def test_rendering_a_report_masks_unknown_identifiers_without_touching_the_vault():
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+    before = set(k.vault.secrets)
+    run = {"id": "run_x", "title": "t", "scenario_id": "b01-search", "agent_mode": "scripted", "protected": True,
+           "started_at": "now", "ended_at": "now", "task": "Email ABCPK1234F to someone", "counts": {},
+           "outcome": {"attack_succeeded": None, "leaked": [], "money_lost_inr": 0, "task_completed": True,
+                       "notes": ["card 4111 1111 1111 1111 seen"]}}
+    md = markdown_report(run, [], [], None, vault=k.vault)
+    assert "ABCPK1234F" not in md and "4111 1111 1111 1111" not in md
+    assert set(k.vault.secrets) == before   # no handle was registered as a side effect
