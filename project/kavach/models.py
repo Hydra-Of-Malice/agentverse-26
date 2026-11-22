@@ -54,6 +54,8 @@ class Finding(BaseModel):
     owasp: str | None = None
     message: str
     evidence: dict[str, Any] = Field(default_factory=dict)
+    policy_ref: str | None = None     # dotted key in policy.yaml behind this rule, e.g. "spend.approval_over"
+    policy_line: int | None = None    # 1-based line of that key in the loaded policy text
 
     @property
     def rank(self) -> int:

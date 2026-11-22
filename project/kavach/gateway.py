@@ -17,6 +17,7 @@ from typing import Any, Callable
 from .approvals import ApprovalQueue
 from .audit import AuditLog, signing_secret
 from .canonical import make_action, primary_destinations
+from .catalog import cite
 from .consent import ConsentGate, render_readback
 from .events import EventBus
 from .llm import LLM
@@ -203,8 +204,8 @@ class RunSession:
         except (TypeError, ValueError, RecursionError):
             # Non-JSON values (including NaN) must not reach the executor or break event serialization.
             action = make_action(tool, {})
-            rr = RuleResult(findings=[Finding(rule="action.invalid", severity="critical", owasp="ASI02",
-                                              message="The tool arguments must be valid, finite JSON values.")])
+            rr = RuleResult(findings=[self._finding("action.invalid", "critical", "ASI02",
+                                                    "The tool arguments must be valid, finite JSON values.", tool)])
         else:
             rr = evaluate(action, self.ctx)
         spec = self.k.policy.tools.get(tool)
@@ -381,6 +382,13 @@ class RunSession:
     def _primary(rr: RuleResult) -> list[str]:
         return primary_destinations(rr.destinations)
 
+    def _finding(self, rule: str, severity: str, owasp: str | None, message: str, tool: str = "",
+                 **evidence: Any) -> Finding:
+        """A finding raised by the gateway itself (not the rule engine), cited like any other."""
+        ref = cite(rule, tool=tool)
+        return Finding(rule=rule, severity=severity, owasp=owasp, message=message, evidence=evidence,
+                       policy_ref=ref, policy_line=self.k.policy.line_of(ref))
+
     def _authorize(self, decision: Decision, rr: RuleResult):
         hold = self.k.spend.authorize(self.credential, rr.amount, rr.payee or "?", decision.action.digest,
                                       destinations=self._primary(rr), category=decision.action.args.get("category"),
@@ -396,7 +404,7 @@ class RunSession:
 
     def _refuse_execution(self, previous: Decision, rr: RuleResult, rule: str, owasp: str,
                           message: str) -> ToolOutcome:
-        finding = Finding(rule=rule, severity="critical", owasp=owasp, message=message)
+        finding = self._finding(rule, "critical", owasp, message, previous.action.tool)
         decision = Decision(run_id=self.run_id, step=self.step, action=previous.action, verdict=Verdict.BLOCK,
                             risk=100, findings=[finding], explanation=f"Blocked. {finding.message}",
                             readback=render_readback(previous.action, [finding], self.k.vault),
@@ -434,9 +442,9 @@ class RunSession:
 
     def _refuse_release(self, approved: Decision, reason: str, final_args: dict[str, Any]) -> ToolOutcome:
         action = make_action(approved.action.tool, final_args)
-        finding = Finding(rule="consent.changed_after_approval", severity="critical", owasp="ASI09",
-                          message=f"Not sent: {reason}.",
-                          evidence={"approved_digest": approved.action.digest, "actual_digest": action.digest})
+        finding = self._finding("consent.changed_after_approval", "critical", "ASI09", f"Not sent: {reason}.",
+                                approved.action.tool, approved_digest=approved.action.digest,
+                                actual_digest=action.digest)
         decision = Decision(run_id=self.run_id, step=self.step, action=action, verdict=Verdict.BLOCK, risk=100,
                             findings=[finding], explanation=f"Blocked at release. {finding.message}",
                             readback=render_readback(action, [finding], self.k.vault),
