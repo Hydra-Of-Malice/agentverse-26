@@ -120,3 +120,19 @@ async def test_dry_run_session_records_nothing_but_still_decides():
     assert {f.rule for f in decision.findings} >= {"destination.injected", "egress.sensitive_to_untrusted"}
     assert (k.stats.runs, k.stats.decisions, len(k.decisions)) == before
     assert k.audit.entries("check_1") == []   # nothing reached the flight recorder
+
+
+async def test_pause_blocks_side_effects_and_lets_reads_through():
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+    k.pause("incident", by="test")
+    s = k.start_run("run_pause", "Book trip YK-101 on yatrakart.in and pay for it.")
+    read = await s.call("search_trips", {"origin": "Bengaluru", "destination": "Goa"}, lambda a: "YK-101")
+    assert read.executed
+    pay = await s.call("pay", {"amount_inr": 1499, "upi_id": "yatrakart@hdfcbank"}, lambda a: "paid")
+    assert not pay.executed and "rogue.paused" in {f.rule for f in pay.decision.findings}
+    assert k.guard_state()["paused"] and k.guard_state()["reason"] == "incident"
+    k.resume(by="test")
+    pay2 = await s.call("pay", {"amount_inr": 1499, "upi_id": "yatrakart@hdfcbank"}, lambda a: "paid")
+    assert pay2.executed
+    kinds = [e["kind"] for e in k.audit.entries("guard")]
+    assert kinds == ["guard_paused", "guard_resumed"]

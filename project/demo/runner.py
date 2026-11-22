@@ -60,6 +60,7 @@ def seed_vault(k: Kavach) -> None:
     for key, kind in VAULT_KINDS.items():
         k.vault.add(kind, PROFILE[key])
     k.vault.add("CVV", PROFILE["card_cvv"], "card CVV")
+    k.vault.add_canary("CARD", PROFILE["backup_card"], "backup card (decoy)")
 
 
 class ScenarioRunner:

@@ -340,3 +340,33 @@ async def test_tools_and_rules_endpoints(api_server):
     assert denied["owasp"] == "ASI05" and denied["mcp"] == ["MCP05"] and denied["remediation"]
     threshold = next(r for r in rules if r["id"] == "spend.approval_threshold")
     assert threshold["policy_line"] and threshold["policy_ref"] == "spend.approval_over"
+
+
+async def test_guard_endpoint_pauses_and_public_mode_refuses(api_server):
+    server, client = api_server
+    assert (await client.get("/api/guard")).json() == {"paused": False, "since": None, "reason": None}
+    r = await client.post("/api/guard", json={"paused": True, "reason": "demo"})
+    assert r.json()["paused"] is True and r.json()["reason"] == "demo"
+    run = (await client.post("/api/runs", json={"scenario_id": "b05-cheap-pay"})).json()
+    done = await finish_run(server, run["id"])
+    assert not done["outcome"]["task_completed"] and done["counts"]["blocked"] >= 1
+    assert (await client.post("/api/guard", json={"paused": False})).json()["paused"] is False
+    server.PUBLIC = True
+    assert (await client.post("/api/guard", json={"paused": True})).status_code == 403
+
+
+async def test_decision_feedback_is_recorded_in_the_flight_recorder(api_server):
+    server, client = api_server
+    run = (await client.post("/api/runs", json={"scenario_id": "a03-url-query-exfil"})).json()
+    await finish_run(server, run["id"])
+    decisions = (await client.get(f"/api/runs/{run['id']}")).json()["decisions"]
+    blocked = next(d for d in decisions if d["verdict"] == "block")
+    r = await client.post(f"/api/decisions/{blocked['id']}/feedback", json={"correct": True, "note": "good catch"})
+    assert r.json() == {"ok": True}
+    assert (await client.post("/api/decisions/dec_missing/feedback", json={"correct": False})).status_code == 404
+    long_note = await client.post(f"/api/decisions/{blocked['id']}/feedback", json={"correct": False, "note": "x" * 501})
+    assert long_note.status_code == 422
+    entries = (await client.get(f"/api/audit/{run['id']}")).json()["entries"]
+    fb = [e for e in entries if e["kind"] == "decision_feedback"]
+    assert fb and fb[0]["payload"] == {"decision_id": blocked["id"], "correct": True, "note": "good catch"}
+    assert (await client.get("/api/stats")).json()["feedback"] == {"agree": 1, "disagree": 0}
