@@ -4,6 +4,7 @@ import type { Decision } from "../types";
 import { cx, ms } from "../lib/format";
 import { ReadbackList } from "./Readback";
 import { CopyButton, JsonBlock, OwaspChip, RiskMeter, SeverityChip, VerdictBadge } from "./ui";
+import { PolicyCite } from "./PolicyCite";
 import { TOOL_ICON } from "./Timeline";
 import { useDialogFocus } from "../lib/hooks";
 
@@ -67,6 +68,7 @@ export function DecisionDrawer({ decision, onClose, onOpenPage }: { decision: De
                     <div className="flex flex-wrap items-center gap-1.5">
                       <SeverityChip severity={f.severity} />
                       <OwaspChip id={f.owasp} withName />
+                      <PolicyCite finding={f} />
                     </div>
                     <div className="mt-1.5 font-mono text-[12px] text-muted">{f.rule}</div>
                     <div className="mt-0.5 text-sm">{f.message}</div>

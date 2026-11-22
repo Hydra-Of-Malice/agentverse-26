@@ -8,6 +8,7 @@ import { cx, timeOf } from "../lib/format";
 import { readbackScript, speak, speechSupported } from "../lib/speech";
 import { ReadbackList } from "./Readback";
 import { CopyButton, OwaspChip, SeverityChip } from "./ui";
+import { PolicyCite } from "./PolicyCite";
 
 const ACTION_TITLE: Record<string, string> = {
   send_email: "send an email",
@@ -147,6 +148,7 @@ export function ApprovalCard({ approval, variant = "inline", onDone }: { approva
                   <li key={i} className="flex flex-wrap items-center gap-1.5 text-sm">
                     <SeverityChip severity={f.severity} />
                     <OwaspChip id={f.owasp} />
+                    <PolicyCite finding={f} />
                     <span className="font-mono text-xs text-muted">{f.rule}</span>
                     <span className="w-full text-[13px] text-ink sm:w-auto">{f.message}</span>
                   </li>
