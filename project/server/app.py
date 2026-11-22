@@ -24,10 +24,13 @@ from demo.world import World, tool_catalog
 from kavach import Kavach, __version__
 from kavach.catalog import public as rule_catalogue
 from kavach.integrations.telegram import TelegramApprover
+from kavach.integrations.webhook import WebhookAlerter
+from kavach.lint import lint_policy
 from kavach.llm import LLM, agent_model, load_env
 from kavach.models import Verdict
 from kavach.policy import load_policy, validate_policy
 from kavach.provenance import hidden_html
+from kavach.report import markdown_report, sarif_report
 
 ROOT = Path(__file__).resolve().parents[1]
 load_env(ROOT / ".env")
@@ -45,6 +48,7 @@ llm = LLM()
 kavach = Kavach.from_file(POLICY_PATH, audit_dir=DATA / "audit", llm=llm, use_llm_judge=llm.enabled)
 runner = ScenarioRunner(kavach)
 telegram = None if PUBLIC else TelegramApprover.from_env(kavach, DATA)
+webhook = WebhookAlerter.from_env(kavach)   # one-way alerts; fine in public mode when the operator set a URL
 _tasks: set[asyncio.Task] = set()
 MAX_ACTIVE_RUNS = max(2, int(os.getenv("KAVACH_MAX_ACTIVE_RUNS", "8")))
 _eval_running = False
@@ -55,6 +59,8 @@ async def lifespan(_: FastAPI):
     await llm.probe()
     if telegram:
         _spawn(telegram.run())
+    if webhook:
+        _spawn(webhook.run())
     try:
         yield
     finally:
@@ -320,6 +326,7 @@ async def resolve_approval(approval_id: str, req: ApprovalRequest) -> dict[str, 
 @app.get("/api/integrations")
 async def integrations() -> dict[str, Any]:
     return {"telegram": telegram.status() if telegram else {"enabled": False},
+            "webhook": webhook.status() if webhook else {"enabled": False},
             "openai": llm.enabled, "mcp_proxy": True, "agents_sdk": True, "public": PUBLIC}
 
 
@@ -401,6 +408,43 @@ async def put_policy(req: PolicyRequest) -> dict[str, Any]:
     _atomic_write(POLICY_PATH, req.yaml)
     kavach.policy = policy
     return {"ok": True, "errors": []}
+
+
+@app.get("/api/policy/lint")
+async def lint_saved_policy() -> dict[str, Any]:
+    """Deterministic lint of the saved policy (KP001..KP014). Read-only, so it works in public mode too."""
+    return {"findings": [f.public() for f in lint_policy(POLICY_PATH.read_text(encoding="utf-8"))]}
+
+
+@app.post("/api/policy/lint")
+async def lint_draft_policy(req: PolicyRequest) -> dict[str, Any]:
+    return {"findings": [f.public() for f in lint_policy(req.yaml)]}
+
+
+@app.get("/api/runs/{run_id}/report")
+async def run_report(run_id: str, format: str = "markdown") -> Response:
+    """An incident report a person can keep (Markdown) or a scanner can load (SARIF 2.1.0)."""
+    run = runner.runs.get(run_id)
+    if run is None:
+        raise HTTPException(404, "unknown run")
+    decisions = runner.decisions_for(run_id)
+    if format == "sarif":
+        body = json.dumps(sarif_report(run, decisions, __version__), indent=2, ensure_ascii=False)
+        return Response(body, media_type="application/sarif+json",
+                        headers={"Content-Disposition": f'attachment; filename="kavach-report-{run_id}.sarif"'})
+    if format != "markdown":
+        raise HTTPException(400, "format must be markdown or sarif")
+    audit = None
+    if run["protected"]:
+        try:
+            entries = kavach.audit.entries(run_id)
+            verified, broken = kavach.audit.verify(run_id)
+            audit = {"entries": entries, "verified": verified, "broken_at": broken, "head": kavach.audit.head(run_id)}
+        except ValueError:
+            audit = None
+    body = markdown_report(run, decisions, kavach.events.for_run(run_id), audit, vault=kavach.vault)
+    return Response(body, media_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="kavach-report-{run_id}.md"'})
 
 
 @app.get("/api/vault")

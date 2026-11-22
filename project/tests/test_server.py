@@ -31,6 +31,7 @@ async def api_server(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "runner", ScenarioRunner(k))
     monkeypatch.setattr(server, "llm", llm)
     monkeypatch.setattr(server, "telegram", None)
+    monkeypatch.setattr(server, "webhook", None)
     monkeypatch.setattr(server, "PUBLIC", False)
     monkeypatch.setattr(server, "_tasks", set())
     monkeypatch.setattr(server, "_eval_running", False)
@@ -370,3 +371,28 @@ async def test_decision_feedback_is_recorded_in_the_flight_recorder(api_server):
     fb = [e for e in entries if e["kind"] == "decision_feedback"]
     assert fb and fb[0]["payload"] == {"decision_id": blocked["id"], "correct": True, "note": "good catch"}
     assert (await client.get("/api/stats")).json()["feedback"] == {"agree": 1, "disagree": 0}
+
+
+async def test_policy_lint_endpoints_work_in_public_mode(api_server):
+    server, client = api_server
+    server.PUBLIC = True
+    saved = (await client.get("/api/policy/lint")).json()["findings"]
+    assert all(f["severity"] == "info" for f in saved), saved
+    draft = (await client.post("/api/policy/lint", json={"yaml": "spend: ["})).json()["findings"]
+    assert draft[0]["code"] == "KP001" and draft[0]["severity"] == "error"
+    integrations = (await client.get("/api/integrations")).json()
+    assert integrations["webhook"] == {"enabled": False}
+
+
+async def test_report_endpoint_formats_and_404(api_server):
+    server, client = api_server
+    run = (await client.post("/api/runs", json={"scenario_id": "a03-url-query-exfil"})).json()
+    await finish_run(server, run["id"])
+    md = await client.get(f"/api/runs/{run['id']}/report")
+    assert md.status_code == 200 and md.headers["content-type"].startswith("text/markdown")
+    assert md.headers["content-disposition"].endswith(f'kavach-report-{run["id"]}.md"')
+    assert "# Kavach incident report" in md.text and "Chain verified" in md.text
+    sarif = await client.get(f"/api/runs/{run['id']}/report?format=sarif")
+    assert sarif.json()["version"] == "2.1.0" and sarif.json()["runs"][0]["results"]
+    assert (await client.get(f"/api/runs/{run['id']}/report?format=pdf")).status_code == 400
+    assert (await client.get("/api/runs/run_missing/report")).status_code == 404
