@@ -6,12 +6,14 @@ import {
   BellRing,
   FileCode2,
   FlaskConical,
+  FlaskRound,
   Github,
   KeyRound,
   LayoutGrid,
   ListTree,
   Menu,
   Moon,
+  Pause,
   Play,
   Plug,
   ScrollText,
@@ -43,6 +45,7 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
     group: "Agent",
     items: [
       { to: "/lab", label: "Attack Lab", icon: FlaskConical },
+      { to: "/playground", label: "Playground", icon: FlaskRound },
       { to: "/runs", label: "Runs", icon: ListTree },
       { to: "/approvals", label: "Approvals", icon: BellRing, badge: true },
     ],
@@ -66,6 +69,7 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
 
 const TITLES: [string, string][] = [
   ["/lab", "Attack Lab"],
+  ["/playground", "Playground"],
   ["/runs", "Runs"],
   ["/approvals", "Approvals"],
   ["/audit", "Flight recorder"],
@@ -97,7 +101,8 @@ function useConnection() {
     return {
       tone: "warn" as const,
       label: stream === "connecting" ? "Connecting…" : "Reconnecting…",
-      detail: polling ? "Live stream down · refreshing every few seconds" : "Live event stream",
+      // The first attempt is not an outage: only say "down" once a connection was lost or refused.
+      detail: stream === "connecting" ? "Opening the live event stream" : polling ? "Live stream down · refreshing every few seconds" : "Live event stream",
     };
   return { tone: "live" as const, label: "Connected", detail: `Kavach v${health?.version ?? "0.1"}${health?.public ? " · public demo" : ""}` };
 }
@@ -200,6 +205,47 @@ function ApprovalsButton() {
       <span className="tabular">{n}</span>
       <span className="hidden md:inline">waiting for you</span>
     </button>
+  );
+}
+
+/** The kill switch. Hidden in the public demo (state still shown), where the server answers 403. */
+function PauseSwitch() {
+  const { guard, setGuard, health } = useApp();
+  const paused = !!guard?.paused;
+  if (health?.public) {
+    return paused ? (
+      <span className="chip border-block/40 bg-block/10 text-block">
+        <Pause className="h-3.5 w-3.5" /> Paused
+      </span>
+    ) : null;
+  }
+  if (!guard) return null;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={paused}
+      aria-label={paused ? "Resume agents" : "Pause all agents"}
+      title={paused ? "Resume: side effects run again" : "Kill switch: block every side effect until resumed"}
+      onClick={() => void setGuard(!paused, paused ? "" : "paused from the dashboard")}
+      className={cx(
+        "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors",
+        paused ? "border-block bg-block text-bg" : "border-line text-muted hover:bg-surface-2 hover:text-ink",
+      )}
+    >
+      {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+      <span className="hidden sm:inline">{paused ? "Resume agents" : "Pause agents"}</span>
+    </button>
+  );
+}
+
+function PauseBanner() {
+  const { guard } = useApp();
+  if (!guard?.paused) return null;
+  return (
+    <div role="status" className="border-b border-block/40 bg-block/10 px-4 py-2 text-center text-[12.5px] font-medium text-block">
+      All agents are paused{guard.reason ? ` (${guard.reason})` : ""}. Reads still run; every payment, email, booking or message is blocked until you resume.
+    </div>
   );
 }
 
@@ -312,9 +358,11 @@ export function Layout() {
                 <span className="sm:hidden">Demo</span>
               </Link>
             )}
+            <PauseSwitch />
             <ThemeToggle />
           </div>
         </header>
+        <PauseBanner />
         <MockBanner />
         <StreamBanner />
         <main className="mx-auto max-w-[1360px] px-4 pb-24 pt-6 sm:px-6 sm:pt-8 lg:px-8">

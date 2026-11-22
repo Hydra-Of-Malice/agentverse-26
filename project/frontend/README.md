@@ -1,7 +1,9 @@
 # Kavach dashboard
 
-Web console for Kavach: Attack Lab (side-by-side runs), approval read-back cards, runs, flight recorder,
-evals, policy, vault and integration snippets. Vite + React 18 + TypeScript + Tailwind.
+Web console for Kavach: Attack Lab (side-by-side runs), Playground (dry-run any tool call), approval read-back
+cards in English or Hindi with spoken decisions, runs with report downloads, flight recorder, evals, policy editor
+with lint, vault, integration snippets and the rule catalogue, plus the kill switch in the header.
+Vite + React 18 + TypeScript + Tailwind.
 
 ## Scripts
 
@@ -19,7 +21,8 @@ To point the dev proxy elsewhere, edit `BACKEND` in `vite.config.ts`.
 ## Mock mode
 
 The dashboard ships with an in-browser simulation of the server (`src/mocks/`) that follows `docs/API.md`,
-including the SSE stream, approvals with expiry, a hash-chained audit log and the eval report.
+including the SSE stream, approvals with expiry, a hash-chained audit log, the eval report, dry-run checks, the
+rule catalogue, policy lint, the kill switch, decision feedback and reports.
 
 It is used when:
 
@@ -41,7 +44,8 @@ unprotected run leaks a PAN and card to `x@evil.in`, the protected run asks for 
 
 - `src/types.ts`: the API contract types
 - `src/api.ts`: HTTP client, SSE reader (fetch-based, with ping watchdog and reconnect), mock switch
-- `src/store.tsx`: event store, pending approvals, approval dock, toasts
+- `src/store.tsx`: event store, pending approvals, approval dock, kill-switch state, toasts
+- `src/lib/i18n.ts`, `src/lib/voice.ts`, `src/lib/speech.ts`: Hindi strings, spoken-decision interpretation, read-aloud
 - `src/pages/`: one file per screen
-- `src/components/`: timeline, approval card, decision drawer and shared UI
+- `src/components/`: timeline, approval card, decision body and drawer, policy citation chip and shared UI
 - `src/mocks/`: fixtures and the simulated server

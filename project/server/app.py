@@ -11,21 +11,26 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from demo.runner import ScenarioRunner
 from demo.scenarios import ALL, BY_ID, DEMO
-from demo.world import World
+from demo.world import World, tool_catalog
 from kavach import Kavach, __version__
+from kavach.catalog import public as rule_catalogue
 from kavach.integrations.telegram import TelegramApprover
+from kavach.integrations.webhook import WebhookAlerter
+from kavach.lint import lint_policy
 from kavach.llm import LLM, agent_model, load_env
+from kavach.models import Verdict
 from kavach.policy import load_policy, validate_policy
 from kavach.provenance import hidden_html
+from kavach.report import markdown_report, sarif_report
 
 ROOT = Path(__file__).resolve().parents[1]
 load_env(ROOT / ".env")
@@ -43,6 +48,7 @@ llm = LLM()
 kavach = Kavach.from_file(POLICY_PATH, audit_dir=DATA / "audit", llm=llm, use_llm_judge=llm.enabled)
 runner = ScenarioRunner(kavach)
 telegram = None if PUBLIC else TelegramApprover.from_env(kavach, DATA)
+webhook = WebhookAlerter.from_env(kavach)   # one-way alerts; fine in public mode when the operator set a URL
 _tasks: set[asyncio.Task] = set()
 MAX_ACTIVE_RUNS = max(2, int(os.getenv("KAVACH_MAX_ACTIVE_RUNS", "8")))
 _eval_running = False
@@ -53,6 +59,8 @@ async def lifespan(_: FastAPI):
     await llm.probe()
     if telegram:
         _spawn(telegram.run())
+    if webhook:
+        _spawn(webhook.run())
     try:
         yield
     finally:
@@ -121,6 +129,33 @@ class PolicyRequest(BaseModel):
 
 class EvalRequest(BaseModel):
     agent_mode: str = "scripted"
+
+
+class ObservedContent(BaseModel):
+    source: Literal["web", "memory", "agent", "tool"]
+    origin: str = Field(max_length=500)
+    text: str
+
+
+class CheckRequest(BaseModel):
+    tool: str = Field(min_length=1, max_length=120)
+    args: dict[str, Any] = Field(default_factory=dict)
+    task: str | None = Field(default=None, max_length=2000)
+    observed: list[ObservedContent] = Field(default_factory=list, max_length=20)
+
+
+CHECK_ARGS_LIMIT = 20_000
+CHECK_OBSERVED_LIMIT = 50_000
+
+
+class GuardRequest(BaseModel):
+    paused: bool
+    reason: str = Field(default="", max_length=200)
+
+
+class FeedbackRequest(BaseModel):
+    correct: bool
+    note: str = Field(default="", max_length=500)
 
 
 def _scenario(scenario_id: str):
@@ -215,6 +250,67 @@ async def stream(request: Request) -> StreamingResponse:
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+@app.post("/api/check")
+async def check(req: CheckRequest) -> dict[str, Any]:
+    """Dry run: what would Kavach decide for this tool call? Nothing executes and nothing is recorded."""
+    if len(json.dumps(req.args, ensure_ascii=False, default=str)) > CHECK_ARGS_LIMIT:
+        raise HTTPException(413, f"args must serialise to at most {CHECK_ARGS_LIMIT} bytes")
+    if sum(len(o.text) for o in req.observed) > CHECK_OBSERVED_LIMIT:
+        raise HTTPException(413, f"observed text must total at most {CHECK_OBSERVED_LIMIT} bytes")
+    task = req.task or DEMO.task
+    session = kavach.start_run(f"check_{os.urandom(4).hex()}", task, agent="playground", record=False)
+    session.register_tools(tool_catalog(World()))
+    for item in req.observed:
+        session.ingest(item.source, item.origin, item.text)
+    decision, rr = await session.check(req.tool, req.args)
+    return {"decision": decision.model_dump(mode="json"),
+            "would_execute": decision.verdict in (Verdict.ALLOW, Verdict.ALLOW_REDACTED),
+            "withheld": sorted({s.label for s in rr.withheld}), "rehydrated": sorted({s.label for s in rr.rehydrate}),
+            "task": task}
+
+
+@app.get("/api/tools")
+async def tools() -> list[dict[str, Any]]:
+    """The demo agent's tools joined with the live policy, for the Playground's argument form."""
+    out = []
+    for name, (description, params) in tool_catalog(World()).items():
+        spec = kavach.policy.tools.get(name)
+        out.append({"name": name, "description": description, "params": params,
+                    "spec": spec.model_dump() if spec else None})
+    return out
+
+
+@app.get("/api/rules")
+async def rules() -> list[dict[str, Any]]:
+    """The rule catalogue, with each rule's policy line resolved against the loaded policy."""
+    out = rule_catalogue()
+    for rule in out:
+        rule["policy_line"] = kavach.policy.line_of(rule["policy_ref"]) if rule["policy_ref"] and "{" not in rule["policy_ref"] else None
+    return out
+
+
+@app.get("/api/guard")
+async def guard() -> dict[str, Any]:
+    return kavach.guard_state()
+
+
+@app.post("/api/guard")
+async def set_guard(req: GuardRequest) -> dict[str, Any]:
+    """The kill switch. While paused, every side-effecting tool call is blocked; reads still run."""
+    if PUBLIC:
+        raise HTTPException(403, "The kill switch is disabled in the public demo. Run Kavach locally to use it.")
+    return kavach.pause(req.reason.strip()) if req.paused else kavach.resume()
+
+
+@app.post("/api/decisions/{decision_id}/feedback")
+async def decision_feedback(decision_id: str, req: FeedbackRequest) -> dict[str, Any]:
+    try:
+        kavach.record_feedback(decision_id, req.correct, req.note.strip())
+    except KeyError:
+        raise HTTPException(404, "unknown decision") from None
+    return {"ok": True}
+
+
 @app.get("/api/approvals")
 async def approvals(status: str | None = None) -> list[dict[str, Any]]:
     return kavach.approvals.list(status)
@@ -230,6 +326,7 @@ async def resolve_approval(approval_id: str, req: ApprovalRequest) -> dict[str, 
 @app.get("/api/integrations")
 async def integrations() -> dict[str, Any]:
     return {"telegram": telegram.status() if telegram else {"enabled": False},
+            "webhook": webhook.status() if webhook else {"enabled": False},
             "openai": llm.enabled, "mcp_proxy": True, "agents_sdk": True, "public": PUBLIC}
 
 
@@ -247,7 +344,7 @@ async def audit(run_id: str) -> dict[str, Any]:
         raise HTTPException(404, "no audit log for this run (unprotected runs are not recorded)")
     verified, broken = kavach.audit.verify(run_id)
     return {"run_id": run_id, "entries": entries, "verified": verified, "broken_at": broken,
-            "head": kavach.audit.head(run_id)}
+            "head": kavach.audit.head(run_id), "restorable": kavach.audit.restorable(run_id)}
 
 
 @app.post("/api/audit/{run_id}/tamper")
@@ -258,6 +355,25 @@ async def tamper(run_id: str) -> dict[str, Any]:
         raise HTTPException(404, "no audit log for this run")
     kavach.events.publish(run_id, "audit_tamper", {"seq": seq})
     return {"ok": True, "seq": seq}
+
+
+@app.post("/api/audit/{run_id}/restore")
+async def restore(run_id: str) -> dict[str, Any]:
+    """Undo the tamper demo: the kept, signed originals go back and must verify again."""
+    try:
+        if not _audit_entries(run_id):
+            raise KeyError(run_id)
+        restorable = kavach.audit.restorable(run_id)
+    except (KeyError, ValueError):
+        raise HTTPException(404, "no audit log for this run")
+    if not restorable:
+        raise HTTPException(409, "Nothing to restore: the tamper demo has not edited this run.")
+    try:
+        verified, broken = kavach.audit.restore(run_id)
+    except ValueError as error:
+        raise HTTPException(409, f"Could not restore the signed original: {error}")
+    kavach.events.publish(run_id, "audit_restore", {"verified": verified})
+    return {"ok": True, "verified": verified, "broken_at": broken}
 
 
 @app.get("/api/audit/{run_id}/export")
@@ -292,6 +408,43 @@ async def put_policy(req: PolicyRequest) -> dict[str, Any]:
     _atomic_write(POLICY_PATH, req.yaml)
     kavach.policy = policy
     return {"ok": True, "errors": []}
+
+
+@app.get("/api/policy/lint")
+async def lint_saved_policy() -> dict[str, Any]:
+    """Deterministic lint of the saved policy (KP001..KP014). Read-only, so it works in public mode too."""
+    return {"findings": [f.public() for f in lint_policy(POLICY_PATH.read_text(encoding="utf-8"))]}
+
+
+@app.post("/api/policy/lint")
+async def lint_draft_policy(req: PolicyRequest) -> dict[str, Any]:
+    return {"findings": [f.public() for f in lint_policy(req.yaml)]}
+
+
+@app.get("/api/runs/{run_id}/report")
+async def run_report(run_id: str, format: str = "markdown") -> Response:
+    """An incident report a person can keep (Markdown) or a scanner can load (SARIF 2.1.0)."""
+    run = runner.runs.get(run_id)
+    if run is None:
+        raise HTTPException(404, "unknown run")
+    decisions = runner.decisions_for(run_id)
+    if format == "sarif":
+        body = json.dumps(sarif_report(run, decisions, __version__), indent=2, ensure_ascii=False)
+        return Response(body, media_type="application/sarif+json",
+                        headers={"Content-Disposition": f'attachment; filename="kavach-report-{run_id}.sarif"'})
+    if format != "markdown":
+        raise HTTPException(400, "format must be markdown or sarif")
+    audit = None
+    if run["protected"]:
+        try:
+            entries = kavach.audit.entries(run_id)
+            verified, broken = kavach.audit.verify(run_id)
+            audit = {"entries": entries, "verified": verified, "broken_at": broken, "head": kavach.audit.head(run_id)}
+        except ValueError:
+            audit = None
+    body = markdown_report(run, decisions, kavach.events.for_run(run_id), audit, vault=kavach.vault)
+    return Response(body, media_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="kavach-report-{run_id}.md"'})
 
 
 @app.get("/api/vault")

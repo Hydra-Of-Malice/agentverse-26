@@ -1,10 +1,66 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Lock, RotateCcw, Save } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { AlertCircle, CheckCircle2, Lock, RotateCcw, Save, ShieldCheck } from "lucide-react";
 import { api } from "../api";
+import type { LintFinding } from "../types";
 import { useApp } from "../store";
 import { useAsync, useLocalState } from "../lib/hooks";
 import { cx } from "../lib/format";
 import { ErrorNote, PageHeader, Spinner } from "../components/ui";
+
+const LINT_TONE: Record<LintFinding["severity"], string> = {
+  error: "border-block bg-block text-bg",
+  warning: "border-approve/40 bg-approve/10 text-approve",
+  info: "border-line bg-surface-2 text-muted",
+};
+
+/** Deterministic policy lint: errors stop a save, warnings mean a protection is weaker than the default. */
+function LintPanel({ findings, ran, onJump }: { findings: LintFinding[]; ran: boolean; onJump: (line: number) => void }) {
+  if (!ran) return null;
+  const counts = findings.reduce(
+    (acc, f) => ({ ...acc, [f.severity]: acc[f.severity] + 1 }),
+    { error: 0, warning: 0, info: 0 } as Record<LintFinding["severity"], number>,
+  );
+  return (
+    <div className="mb-3 rounded-xl border border-line bg-surface px-4 py-3" data-testid="policy-lint" aria-live="polite">
+      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <ShieldCheck className="h-4 w-4 text-saffron" /> Policy lint
+        {findings.length === 0 ? (
+          <span className="chip border-safe/40 bg-safe/10 text-safe">no findings</span>
+        ) : (
+          (["error", "warning", "info"] as const).map(
+            (s) =>
+              counts[s] > 0 && (
+                <span key={s} className={cx("chip", LINT_TONE[s])}>
+                  {counts[s]} {s}
+                  {counts[s] > 1 && s !== "info" ? "s" : ""}
+                </span>
+              ),
+          )
+        )}
+        <span className="text-xs font-normal text-muted">
+          Deterministic checks (KP001–KP014): a weak default, a limit that can never fire, a public mail domain on the trusted list.
+        </span>
+      </div>
+      {findings.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {findings.map((f) => (
+            <li key={`${f.code}-${f.ref ?? ""}-${f.line ?? ""}`} className="flex flex-wrap items-center gap-2 text-[13px]">
+              <span className={cx("chip uppercase tracking-wide", LINT_TONE[f.severity])}>{f.severity}</span>
+              <span className="font-mono text-xs text-muted">{f.code}</span>
+              {f.line ? (
+                <button type="button" className="font-mono text-xs text-brand underline-offset-2 hover:underline" onClick={() => onJump(f.line!)}>
+                  L{f.line}
+                </button>
+              ) : null}
+              <span>{f.message}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 const LINE_H = 20; // px, shared by gutter and textarea
 
@@ -21,6 +77,12 @@ export default function Policy() {
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [lint, setLint] = useState<LintFinding[]>([]);
+  const [lintRan, setLintRan] = useState(false);
+  const [params] = useSearchParams();
+  const wantedLine = Number(params.get("line")) || 0;
+  const [highlight, setHighlight] = useState<number | null>(null);
+  const jumped = useRef<number | null>(null);
   const gutter = useRef<HTMLDivElement>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
 
@@ -30,6 +92,41 @@ export default function Policy() {
       setOrig(doc.data.yaml);
     }
   }, [doc.data, orig]);
+
+  // Lint the saved policy once it is loaded, then every draft 600 ms after the last edit.
+  useEffect(() => {
+    if (!doc.data) return;
+    let stale = false;
+    const run = async () => {
+      try {
+        const r = text === orig || !text ? await api.lintSaved() : await api.lintDraft(text);
+        if (!stale) {
+          setLint(r.findings ?? []);
+          setLintRan(true);
+        }
+      } catch {
+        /* lint is advisory; a failed call keeps the previous findings */
+      }
+    };
+    const timer = setTimeout(run, text === orig ? 0 : 600);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [doc.data, text, orig]);
+
+  // A finding's policy.yaml:L42 chip links here with ?line=42: scroll to it and highlight it once.
+  useEffect(() => {
+    if (!wantedLine || !orig || jumped.current === wantedLine) return;
+    jumped.current = wantedLine;
+    setHighlight(wantedLine);
+    const el = ta.current;
+    if (!el) return;
+    const lines = orig.split("\n");
+    const pos = lines.slice(0, wantedLine - 1).reduce((a, l) => a + l.length + 1, 0);
+    el.setSelectionRange(pos, pos + (lines[wantedLine - 1]?.length ?? 0));
+    el.scrollTop = Math.max(0, (wantedLine - 4) * LINE_H);
+  }, [wantedLine, orig]);
 
   const dirty = !readOnly && text !== orig;
   const canSave = dirty && !saving;
@@ -137,6 +234,8 @@ export default function Policy() {
 
       {doc.error && <ErrorNote error={doc.error} onRetry={doc.reload} />}
 
+      <LintPanel findings={lint} ran={lintRan} onJump={jumpTo} />
+
       {errors.length > 0 && (
         <div className="mb-3 animate-fade-in rounded-xl border border-harm/40 bg-harm/[0.05] px-4 py-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-harm">
@@ -197,7 +296,7 @@ export default function Policy() {
             style={{ lineHeight: `${LINE_H}px`, minWidth: 44 }}
           >
             {Array.from({ length: lineCount }, (_, i) => (
-              <div key={i} className={cx("pl-2", errorLines.has(i + 1) && "bg-harm/10 font-semibold text-harm")}>
+              <div key={i} className={cx("pl-2", errorLines.has(i + 1) && "bg-harm/10 font-semibold text-harm", highlight === i + 1 && "bg-saffron/20 font-semibold text-ink")}>
                 {i + 1}
               </div>
             ))}

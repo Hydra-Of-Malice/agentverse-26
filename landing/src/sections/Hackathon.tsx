@@ -9,11 +9,12 @@ const DAY = 86_400_000;
 
 const MILESTONES = [
   { date: "22 Sep", title: "Registration opens", note: "₹100 per builder" },
-  { date: "26 Oct", title: "Registration closes", note: "1,040 teams · 1,156 builders" },
   { date: "30 Oct", title: "Hacking begins", note: "a month to build real agents" },
-  { date: "30 Nov", title: "Submissions close", note: "repo, demo video, live link" },
+  { date: "5 Nov", title: "Registration closes", note: "1,040 teams · 1,157 builders" },
+  { date: "5 Dec", title: "Submissions close", note: "repo, demo video, live link" },
   { date: "Then", title: "National Finale", note: "top teams, Delhi NCR" },
 ];
+const REGISTRATION_CLOSED = new Date("2026-11-05T17:55:00+05:30");
 
 function hackClock() {
   const now = Date.now();
@@ -27,8 +28,9 @@ function hackClock() {
 export function Hackathon() {
   const root = useRef<HTMLElement>(null);
   const clock = hackClock();
-  // milestone i sits at i/5 of the rail; "now" moves between "Hacking begins" (2) and "Submissions close" (3)
-  const at = (2 + clock.progress) / MILESTONES.length;
+  // milestone i sits at i/5 of the rail; "now" moves between "Hacking begins" (1) and "Submissions close" (3)
+  const at = (1 + 2 * clock.progress) / MILESTONES.length;
+  const past = (i: number) => i <= 1 || (i === 2 && Date.now() >= REGISTRATION_CLOSED.getTime()) || (i === 3 && clock.progress >= 1);
 
   useGSAP(
     () => {
@@ -58,7 +60,7 @@ export function Hackathon() {
           <div className="timeline__head">
             <span className="pill__dot" />
             <b>{clock.label}</b>
-            <span className="timeline__count">1,040 teams · 1,156 builders</span>
+            <span className="timeline__count">1,040 teams · 1,157 builders</span>
           </div>
           <div className="timeline__rail">
             <i className="timeline__fill" />
@@ -66,7 +68,7 @@ export function Hackathon() {
           </div>
           <ol className="timeline__list">
             {MILESTONES.map((m, i) => (
-              <li className={`milestone${i <= 2 ? " is-past" : ""}`} key={m.title}>
+              <li className={`milestone${past(i) ? " is-past" : ""}`} key={m.title}>
                 <span className="milestone__date">{m.date}</span>
                 <b>{m.title}</b>
                 <span>{m.note}</span>

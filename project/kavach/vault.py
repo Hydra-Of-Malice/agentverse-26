@@ -37,6 +37,7 @@ class Secret:
     label: str
     value: str
     allowed_destinations: list[str] = field(default_factory=list)
+    canary: bool = False   # a decoy: tokenised like a real secret, never rehydrated, any egress is an alarm
 
     @property
     def normalized(self) -> str:
@@ -48,7 +49,7 @@ class Secret:
 
     def public(self) -> dict[str, Any]:
         return {"handle": self.handle, "kind": self.kind, "label": self.label, "masked": self.masked,
-                "allowed_destinations": self.allowed_destinations}
+                "allowed_destinations": self.allowed_destinations, "canary": self.canary}
 
 
 def destination_matches(pattern: str, destination: str) -> bool:
@@ -181,6 +182,24 @@ class Vault:
         secret = Secret(handle, kind, label or LABELS.get(kind, kind), value, list(allowed_destinations or []))
         self.secrets[handle] = secret
         return secret
+
+    def add_canary(self, kind: str, value: str, label: str | None = None) -> Secret:
+        """A decoy that looks like a real secret, is tokenised like one, and is never rehydrated."""
+        secret = self.add(kind, value, label or f"{LABELS.get(kind, kind)} (decoy)")
+        secret.canary = True
+        secret.allowed_destinations = []
+        return secret
+
+    def canaries_in(self, obj: Any) -> list[tuple[Secret, str]]:
+        """Canaries present in `obj` as handles ("handle") or as raw/encoded values (the encoding name)."""
+        found: list[tuple[Secret, str]] = []
+        for s in self.handles_in(obj):
+            if s.canary and all(f is not s for f, _ in found):
+                found.append((s, "handle"))
+        for s, how in self.laundered_in(obj):
+            if s.canary and all(f is not s for f, _ in found):
+                found.append((s, how))
+        return found
 
     def public(self) -> list[dict[str, Any]]:
         return [s.public() for s in self.secrets.values()]

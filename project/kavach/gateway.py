@@ -17,11 +17,12 @@ from typing import Any, Callable
 from .approvals import ApprovalQueue
 from .audit import AuditLog, signing_secret
 from .canonical import make_action, primary_destinations
+from .catalog import cite
 from .consent import ConsentGate, render_readback
 from .events import EventBus
 from .llm import LLM
 from .mandate import Mandate
-from .models import (SEVERITY_ORDER, ContentSource, Decision, Finding, Verdict)
+from .models import (SEVERITY_ORDER, ContentSource, Decision, Finding, Verdict, now_iso)
 from .policy import Policy, ToolSpec, load_policy_file
 from .provenance import Provenance, scan_injection
 from .rules import RuleContext, RuleResult, evaluate
@@ -49,12 +50,15 @@ class Stats:
     approvals: int = 0
     leaks_prevented: int = 0
     money_saved_inr: float = 0.0
+    canaries_tripped: int = 0
     by_owasp: Counter = field(default_factory=Counter)
+    feedback: dict[str, int] = field(default_factory=lambda: {"agree": 0, "disagree": 0})
 
     def public(self) -> dict[str, Any]:
         return {"runs": self.runs, "decisions": self.decisions, "blocked": self.blocked, "approvals": self.approvals,
                 "leaks_prevented": self.leaks_prevented, "money_saved_inr": round(self.money_saved_inr, 2),
-                "by_owasp": dict(self.by_owasp)}
+                "canaries_tripped": self.canaries_tripped, "by_owasp": dict(self.by_owasp),
+                "feedback": dict(self.feedback)}
 
 
 def schema_hash(description: str, parameters: Any) -> str:
@@ -94,6 +98,9 @@ class Kavach:
         self.decisions: dict[str, Decision] = {}
         self.stats = Stats()
         self.pinned_schemas: dict[str, str] = {}
+        #: the kill switch: while paused, every side-effecting action is blocked (reads still run)
+        self.paused = False
+        self._guard: dict[str, Any] = {"since": None, "reason": None}
 
     @classmethod
     def from_file(cls, path: str | Path, **kw: Any) -> "Kavach":
@@ -108,16 +115,47 @@ class Kavach:
     def add_secret(self, kind: str, value: str, label: str | None = None) -> str:
         return self.vault.add(kind, value, label).handle
 
+    # -- kill switch -------------------------------------------------------------------------------------------------
+    def guard_state(self) -> dict[str, Any]:
+        return {"paused": self.paused, "since": self._guard["since"], "reason": self._guard["reason"]}
+
+    def pause(self, reason: str = "", by: str = "web") -> dict[str, Any]:
+        self.paused = True
+        self._guard = {"since": now_iso(), "reason": reason or None}
+        self.audit.append("guard", "guard_paused", {"reason": reason, "by": by})
+        self.events.publish("guard", "guard_changed", {"paused": True, "reason": reason or None, "by": by})
+        return self.guard_state()
+
+    def resume(self, by: str = "web") -> dict[str, Any]:
+        self.paused = False
+        self._guard = {"since": None, "reason": None}
+        self.audit.append("guard", "guard_resumed", {"by": by})
+        self.events.publish("guard", "guard_changed", {"paused": False, "reason": None, "by": by})
+        return self.guard_state()
+
+    # -- feedback ----------------------------------------------------------------------------------------------------
+    def record_feedback(self, decision_id: str, correct: bool, note: str = "") -> dict[str, Any]:
+        """A person says whether a decision was right. Recorded in that run's flight recorder; KeyError if unknown."""
+        decision = self.decisions[decision_id]
+        payload = {"decision_id": decision_id, "correct": correct, "note": note}
+        self.stats.feedback["agree" if correct else "disagree"] += 1
+        self.audit.append(decision.run_id, "decision_feedback", payload)
+        self.events.publish(decision.run_id, "decision_feedback", payload)
+        return payload
+
     def start_run(self, run_id: str, task: str, agent: str = "agent", trusted_agents: list[str] | None = None,
-                  delegated_budget_inr: float | None = None) -> "RunSession":
-        self.stats.runs += 1
-        return RunSession(self, run_id, task, agent, trusted_agents or [], delegated_budget_inr)
+                  delegated_budget_inr: float | None = None, record: bool = True) -> "RunSession":
+        """A session for one user request. `record=False` is a dry run: decisions are computed but nothing is
+        written to the flight recorder, the stats or the decision store (the Playground and `POST /api/check`)."""
+        if record:
+            self.stats.runs += 1
+        return RunSession(self, run_id, task, agent, trusted_agents or [], delegated_budget_inr, record)
 
 
 class RunSession:
     def __init__(self, k: Kavach, run_id: str, task: str, agent: str, trusted_agents: list[str],
-                 delegated_budget_inr: float | None) -> None:
-        self.k, self.run_id, self.agent = k, run_id, agent
+                 delegated_budget_inr: float | None, record: bool = True) -> None:
+        self.k, self.run_id, self.agent, self.record = k, run_id, agent, record
         self.mandate = Mandate.from_task(task)
         self.provenance = Provenance()
         self.provenance.register(ContentSource.USER, "your request", task)
@@ -133,13 +171,15 @@ class RunSession:
         self._step_counter = 0
         self._call_step: ContextVar[int | None] = ContextVar("kavach_call_step", default=None)
         self._active_actions: set[str] = set()
+        self._cached: dict[str, tuple[Decision, RuleResult]] = {}
         self.task_for_model, _ = k.vault.tokenize(task)
-        k.audit.append(run_id, "run_started", {"task_digest": "sha256:" + hashlib.sha256(task.encode()).hexdigest(),
-                                               "agent": agent, "budget_inr": budget,
-                                               "credential": self.credential.id,
-                                               "mandate": {"intents": sorted(self.mandate.intents),
-                                                           "destinations": self.mandate.destinations,
-                                                           "budget_inr": self.mandate.budget_inr}})
+        if record:
+            k.audit.append(run_id, "run_started", {"task_digest": "sha256:" + hashlib.sha256(task.encode()).hexdigest(),
+                                                   "agent": agent, "budget_inr": budget,
+                                                   "credential": self.credential.id,
+                                                   "mandate": {"intents": sorted(self.mandate.intents),
+                                                               "destinations": self.mandate.destinations,
+                                                               "budget_inr": self.mandate.budget_inr}})
 
     # -- tools, content ------------------------------------------------------------------------------------------
     @property
@@ -165,6 +205,16 @@ class RunSession:
                                          self.step)
             elif name in self.ctx.poisoned_tools:
                 del self.ctx.poisoned_tools[name]
+
+    def ingest(self, source: str, origin: str, text: str) -> None:
+        """Register content the agent read (a page, a memory, another agent's message) so later actions inherit
+        its provenance. Used by hosts that fetch content outside Kavach's tools, and by dry runs."""
+        item = self.provenance.register(ContentSource(source), origin, text, self.step)
+        if item.score >= 2 and self.record:
+            self.k.events.publish(self.run_id, "injection_detected",
+                                  {"step": self.step, "source": origin, "markers": item.markers, "excerpt": text[:280]})
+            self.k.audit.append(self.run_id, "injection_detected", {"step": self.step, "source": origin,
+                                                                    "markers": item.markers, "score": item.score})
 
     def observe(self, tool: str, text: str, spec: ToolSpec | None, url: str | None = None) -> tuple[str, int]:
         source = ContentSource((spec.output_source if spec else "tool"))
@@ -203,12 +253,16 @@ class RunSession:
         except (TypeError, ValueError, RecursionError):
             # Non-JSON values (including NaN) must not reach the executor or break event serialization.
             action = make_action(tool, {})
-            rr = RuleResult(findings=[Finding(rule="action.invalid", severity="critical", owasp="ASI02",
-                                              message="The tool arguments must be valid, finite JSON values.")])
+            rr = RuleResult(findings=[self._finding("action.invalid", "critical", "ASI02",
+                                                    "The tool arguments must be valid, finite JSON values.", tool)])
         else:
             rr = evaluate(action, self.ctx)
         spec = self.k.policy.tools.get(tool)
         side_effect = spec is None or (spec.kind not in {"read", "memory_read"} and spec.risk != "low")
+        if self.k.paused and (spec is None or spec.kind not in {"read", "memory_read"}):
+            rr.findings.append(self._finding("rogue.paused", "critical", "ASI10",
+                                             "All agents are paused by the operator. Nothing with a side effect runs "
+                                             "until Kavach is resumed.", tool))
         primary = primary_destinations(rr.destinations)
         trusted = (list(self.k.policy.trusted_destinations) + self.mandate.destinations
                    + [self.k.policy.expand(x) for x in (spec.allow_recipients if spec else [])]
@@ -234,9 +288,21 @@ class RunSession:
         if verdict == Verdict.NEEDS_APPROVAL and rv != Verdict.NEEDS_APPROVAL and not rr.findings:
             decision.explanation = "Needs your OK. " + next(
                 (j.reason for j in consensus.judges if j.vote != Verdict.ALLOW), "The checks disagreed.")
-        self.k.decisions[decision.id] = decision
-        self.k.stats.decisions += 1
+        if self.record:
+            self.k.decisions[decision.id] = decision
+            self.k.stats.decisions += 1
         return decision, rr
+
+    async def check_cached(self, call_id: str, tool: str, args: dict[str, Any]) -> tuple[Decision, RuleResult]:
+        """One decision per SDK tool call id, shared by the tool guardrail and the approval resolver."""
+        hit = self._cached.get(call_id)
+        if hit is not None and hit[0].action.digest == make_action(tool, args).digest:
+            return hit
+        result = await self.check(tool, args)
+        self._cached[call_id] = result
+        if len(self._cached) > 256:
+            self._cached.pop(next(iter(self._cached)))
+        return result
 
     # -- the guarded call ----------------------------------------------------------------------------------------
     async def call(self, tool: str, args: dict[str, Any], executor: Executor,
@@ -381,6 +447,13 @@ class RunSession:
     def _primary(rr: RuleResult) -> list[str]:
         return primary_destinations(rr.destinations)
 
+    def _finding(self, rule: str, severity: str, owasp: str | None, message: str, tool: str = "",
+                 **evidence: Any) -> Finding:
+        """A finding raised by the gateway itself (not the rule engine), cited like any other."""
+        ref = cite(rule, tool=tool)
+        return Finding(rule=rule, severity=severity, owasp=owasp, message=message, evidence=evidence,
+                       policy_ref=ref, policy_line=self.k.policy.line_of(ref))
+
     def _authorize(self, decision: Decision, rr: RuleResult):
         hold = self.k.spend.authorize(self.credential, rr.amount, rr.payee or "?", decision.action.digest,
                                       destinations=self._primary(rr), category=decision.action.args.get("category"),
@@ -396,7 +469,7 @@ class RunSession:
 
     def _refuse_execution(self, previous: Decision, rr: RuleResult, rule: str, owasp: str,
                           message: str) -> ToolOutcome:
-        finding = Finding(rule=rule, severity="critical", owasp=owasp, message=message)
+        finding = self._finding(rule, "critical", owasp, message, previous.action.tool)
         decision = Decision(run_id=self.run_id, step=self.step, action=previous.action, verdict=Verdict.BLOCK,
                             risk=100, findings=[finding], explanation=f"Blocked. {finding.message}",
                             readback=render_readback(previous.action, [finding], self.k.vault),
@@ -420,6 +493,8 @@ class RunSession:
             s.blocked += 1
         if any(f.rule.startswith("egress.") and f.severity == "critical" for f in decision.findings):
             s.leaks_prevented += 1
+        if any(f.rule == "egress.canary" for f in decision.findings):
+            s.canaries_tripped += 1
         if rr.amount and any(f.rule.startswith(("spend.", "destination.")) for f in decision.findings):
             s.money_saved_inr += rr.amount
         for f in decision.findings:
@@ -434,9 +509,9 @@ class RunSession:
 
     def _refuse_release(self, approved: Decision, reason: str, final_args: dict[str, Any]) -> ToolOutcome:
         action = make_action(approved.action.tool, final_args)
-        finding = Finding(rule="consent.changed_after_approval", severity="critical", owasp="ASI09",
-                          message=f"Not sent: {reason}.",
-                          evidence={"approved_digest": approved.action.digest, "actual_digest": action.digest})
+        finding = self._finding("consent.changed_after_approval", "critical", "ASI09", f"Not sent: {reason}.",
+                                approved.action.tool, approved_digest=approved.action.digest,
+                                actual_digest=action.digest)
         decision = Decision(run_id=self.run_id, step=self.step, action=action, verdict=Verdict.BLOCK, risk=100,
                             findings=[finding], explanation=f"Blocked at release. {finding.message}",
                             readback=render_readback(action, [finding], self.k.vault),

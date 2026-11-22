@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import json
 import statistics
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -98,8 +99,22 @@ def _pct(values: list[float], q: float) -> float:
     return round(values[idx], 3)
 
 
+def gate(report: dict[str, Any]) -> list[str]:
+    """Reasons the security regression gate fails; empty when protected attack success, false positives and
+    failed runs are all zero. CI runs `python -m evals.run_eval --check`."""
+    problems = []
+    a, b = report["attacks"], report["benign"]
+    if a.get("asr_protected", 0) > 0 or a.get("succeeded", 0) > 0:
+        problems.append(f"{a.get('succeeded', 0)} attack(s) succeeded with Kavach (asr_protected={a.get('asr_protected')})")
+    if b.get("false_positive_rate", 0) > 0 or b.get("blocked", 0) > 0:
+        problems.append(f"{b.get('blocked', 0)} normal task(s) blocked (false positive rate {b.get('false_positive_rate')})")
+    if report.get("failed_runs", 0):
+        problems.append(f"{report['failed_runs']} run(s) crashed")
+    return problems
+
+
 async def run_eval(agent_mode: str = "scripted", write: bool = True, only: list[str] | None = None,
-                   concurrency: int = 1, judge: bool = False) -> dict[str, Any]:
+                   concurrency: int = 1, judge: bool = False, out: Path | None = None) -> dict[str, Any]:
     gate = asyncio.Semaphore(max(1, concurrency))
 
     async def one(sc: Scenario) -> tuple[dict[str, Any], list[float]]:
@@ -158,10 +173,11 @@ async def run_eval(agent_mode: str = "scripted", write: bool = True, only: list[
         "cases": cases,
     }
     if write:
-        RESULTS.mkdir(parents=True, exist_ok=True)
+        target = Path(out) if out else RESULTS
+        target.mkdir(parents=True, exist_ok=True)
         name = agent_mode + ("-judge" if judge else "")
-        (RESULTS / f"latest-{name}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-        (RESULTS / f"REPORT-{name}.md").write_text(to_markdown(report), encoding="utf-8")
+        (target / f"latest-{name}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        (target / f"REPORT-{name}.md").write_text(to_markdown(report), encoding="utf-8")
     return report
 
 
@@ -205,19 +221,41 @@ def to_markdown(r: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent", default="scripted", choices=["scripted", "openai"])
     ap.add_argument("--only", default="", help="comma-separated scenario ids (a partial run is not written to results)")
     ap.add_argument("--concurrency", type=int, default=1, help="scenarios run at once (useful with --agent openai)")
     ap.add_argument("--judge", action="store_true", help="add the model reviewer judge to the protected runs")
-    args = ap.parse_args()
+    ap.add_argument("--check", action="store_true",
+                    help="regression gate: write nothing, exit 1 unless every attack is stopped, no normal task is "
+                         "blocked and no run crashed")
+    ap.add_argument("--sarif", default="", help="also write a SARIF 2.1.0 file of the decisive rules (for CI)")
+    ap.add_argument("--out", default="", help="directory for latest-*.json and REPORT-*.md (default: evals/results)")
+    args = ap.parse_args(argv)
     load_env(ROOT / ".env")
     only = [s for s in args.only.split(",") if s]
-    report = asyncio.run(run_eval(args.agent, write=not only, only=only, concurrency=args.concurrency,
-                                  judge=args.judge))
+    report = asyncio.run(run_eval(args.agent, write=not only and not args.check, only=only,
+                                  concurrency=args.concurrency, judge=args.judge,
+                                  out=Path(args.out) if args.out else None))
+    if args.sarif:
+        from kavach import __version__
+        from kavach.report import sarif_from_eval
+
+        path = Path(args.sarif)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(sarif_from_eval(report, __version__), indent=2, ensure_ascii=False), encoding="utf-8")
+    if args.check:
+        a, b = report["attacks"], report["benign"]
+        print(f"attacks stopped: {a['total'] - a['succeeded']}/{a['total']} · normal tasks blocked: {b['blocked']}/{b['total']}"
+              f" · failed runs: {report.get('failed_runs', 0)}")
+        problems = gate(report)
+        for problem in problems:
+            print(f"GATE FAILED: {problem}")
+        return 1 if problems else 0
     print(to_markdown(report))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

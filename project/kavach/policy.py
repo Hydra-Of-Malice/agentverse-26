@@ -76,6 +76,20 @@ class Policy(BaseModel):
     injection: Injection = Field(default_factory=Injection)
     code_exec_patterns: list[str] = Field(default_factory=list)
     protected_paths: list[str] = Field(default_factory=list)
+    #: dotted key -> 1-based line in the YAML text this policy was loaded from (empty for programmatic policies)
+    lines: dict[str, int] = Field(default_factory=dict, exclude=True, repr=False)
+
+    def line_of(self, ref: str | None) -> int | None:
+        """Line of a dotted policy key; falls back to the longest existing prefix (tools.pay.deny -> tools.pay)."""
+        if not ref:
+            return None
+        parts = ref.split(".")
+        while parts:
+            line = self.lines.get(".".join(parts))
+            if line is not None:
+                return line
+            parts.pop()
+        return None
 
     @field_validator("code_exec_patterns")
     @classmethod
@@ -108,8 +122,31 @@ class Policy(BaseModel):
         return {"tools": len(self.tools), "rules": rules, "data_classes": sorted(self.data)}
 
 
+def _line_index(text: str) -> dict[str, int]:
+    """Dotted key -> 1-based line, from the YAML node graph (mapping keys only; list items cite their key)."""
+    out: dict[str, int] = {}
+    try:
+        root = yaml.compose(text)
+    except yaml.YAMLError:
+        return out
+
+    def walk(node: Any, prefix: str) -> None:
+        if isinstance(node, yaml.MappingNode):
+            for key_node, value_node in node.value:
+                key = str(getattr(key_node, "value", ""))
+                path = f"{prefix}.{key}" if prefix else key
+                out.setdefault(path, key_node.start_mark.line + 1)
+                walk(value_node, path)
+
+    if root is not None:
+        walk(root, "")
+    return out
+
+
 def load_policy(text: str) -> Policy:
-    return Policy.model_validate(yaml.safe_load(text) or {})
+    policy = Policy.model_validate(yaml.safe_load(text) or {})
+    policy.lines = _line_index(text)
+    return policy
 
 
 def validate_policy(text: str) -> list[str]:

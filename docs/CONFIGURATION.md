@@ -55,6 +55,26 @@ Create a bot through Telegram's BotFather, set its token in the server environme
 
 Sources: [Telegram configuration and pairing](../project/kavach/integrations/telegram.py), [integration status API](../project/server/app.py#L230).
 
+## Webhook settings
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `KAVACH_WEBHOOK_URL` | Unset | Enables alert webhooks; must be an `http` or `https` URL with a hostname, otherwise the server refuses to start |
+| `KAVACH_WEBHOOK_FORMAT` | `json` | Message shape: `json` sends `{ event, run_id, ts, summary, data }`; `slack` sends `{ text }`; `discord` sends `{ content }` |
+| `KAVACH_WEBHOOK_EVENTS` | All alert kinds | Comma-separated subset of `block`, `approval_requested`, `approval_resolved`, `injection_detected`, `audit_tamper`, `guard_changed`; unknown names are ignored with a warning, and an empty result falls back to all |
+
+Kavach sends one POST per matching event. `block` is a `decision` event whose verdict is `block`; the other kinds
+are the event types of the same name. Every request carries `Content-Type: application/json`, `X-Kavach-Event` (the
+alert kind) and `X-Kavach-Signature: sha256=<hex HMAC-SHA256 of the request body with the Kavach signing secret>`,
+so a receiver that knows `KAVACH_SECRET` (or the generated key) can verify the sender. Delivery makes up to three
+attempts (waits of 0.5 s and 2 s between them) and then counts a failure; a 4xx or 5xx reply counts as a failed
+attempt. The one-line summary comes from the deterministic read-back and findings, never from a model, and is cut at
+280 characters. Webhooks run in public mode when configured; the status (`enabled`, `host`, `format`, `events`,
+`sent`, `failed`, `last_error`) is in `GET /api/integrations` and on the dashboard's **Integrate** page. The receiver
+URL itself is never shown, only its hostname.
+
+Sources: [webhook alerter](../project/kavach/integrations/webhook.py), [example settings](../project/.env.example), [server startup](../project/server/app.py#L51).
+
 ## MCP settings
 
 | Variable | Default | Equivalent flag |
@@ -77,3 +97,18 @@ Source: [MCP arguments](../project/kavach/integrations/mcp_proxy.py#L102).
 The landing example file points `VITE_DEMO_URL` at `http://localhost:8765`, where the standalone API serves the built dashboard. This overrides the development default above if copied into a Vite environment file. The checked-in Vercel build sets `VITE_STREAM_ORIGIN` to the Lightsail API origin to avoid buffered stream chunks.
 
 Sources: [landing defaults](../landing/src/config.ts#L6), [landing example](../landing/.env.example), [dashboard client](../project/frontend/src/api.ts#L220), [Vercel build](../vercel.json).
+
+## Command-line tools
+
+| Command | What it does |
+| --- | --- |
+| `kavach-lint [path]` | Lints a policy file (default `policy.yaml` in the working directory). Prints one line per finding (`SEVERITY CODE file:line message`) and a count. Exit `1` when any finding is an `error`, `2` when the file is missing, otherwise `0`. Also runs as `python -m kavach.lint policy.yaml` |
+| `python -m evals.run_eval --check --sarif PATH` | The security regression gate. `--check` writes no result files, prints attacks stopped, normal tasks blocked and failed runs, and exits `1` unless every attack is stopped with Kavach, no normal task is blocked and no run failed. `--sarif PATH` writes a SARIF 2.1.0 file whose results are the decisive rules of every stopped attack. `--out DIR` redirects `latest-*.json` and `REPORT-*.md`; `--agent`, `--only`, `--judge` and `--concurrency` are unchanged |
+| `python -m evals.export_bench [path]` | Writes the scenario suite as `evals/results/kavach-bench.jsonl`, one line per scenario with the task, hidden instructions, tool-call plan and expected outcome |
+| `kavach-mcp` | The MCP proxy; see [MCP settings](#mcp-settings) |
+
+Run them from `project/` with `uv run --locked ...` so they use the locked dependencies. The CI workflow runs the gate
+after the Python tests (`uv run --locked python -m evals.run_eval --check --sarif test-results/kavach-eval.sarif`),
+lints the shipped policy, uploads the SARIF as an artifact, and also runs on a weekly schedule.
+
+Sources: [policy linter](../project/kavach/lint.py), [evaluation entry point](../project/evals/run_eval.py), [benchmark export](../project/evals/export_bench.py), [script entry points](../project/pyproject.toml), [quality workflow](../.github/workflows/quality.yml).

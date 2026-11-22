@@ -40,6 +40,46 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("startup", () => {
+  it("retries a slow health check instead of falling back to simulated data", async () => {
+    let healthCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) !== "/api/health") return json([]);
+        healthCalls++;
+        if (healthCalls > 1) return json(HEALTH);
+        // The first answer would arrive after the first attempt's time limit, so it is aborted.
+        return new Promise<Response>((_, reject) =>
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
+        );
+      }),
+    );
+    vi.useFakeTimers();
+    const api = await import("./api");
+    const boot = api.initApi();
+    await vi.advanceTimersByTimeAsync(api.BOOT_HEALTH_TIMEOUTS_MS[0] + 10);
+    const r = await boot;
+    expect(healthCalls).toBe(2);
+    expect(r.mode).toBe("live");
+  });
+
+  it("falls back to simulated data at once when the server answers with an error", async () => {
+    let healthCalls = 0;
+    mockFetch((url) => {
+      if (url === "/api/health") {
+        healthCalls++;
+        return json({ detail: "bad gateway" }, 502);
+      }
+      return json([]);
+    });
+    const api = await import("./api");
+    const r = await api.initApi();
+    expect(healthCalls).toBe(1);
+    expect(r).toMatchObject({ mode: "mock", reason: "auto" });
+  });
+});
+
 describe("event stream", () => {
   it("falls back to the same-origin stream when the cross-origin one is blocked (CORS) but the API answers", async () => {
     vi.stubEnv("VITE_STREAM_ORIGIN", "https://stream.example");

@@ -27,6 +27,8 @@ export interface Finding {
   owasp: Owasp | null;
   message: string; // one plain sentence
   evidence?: Record<string, any>;
+  policy_ref?: string | null; // dotted key in policy.yaml behind this rule, e.g. "spend.approval_over"
+  policy_line?: number | null; // 1-based line of that key in the loaded policy
 }
 
 export interface ReadbackSegment {
@@ -120,7 +122,10 @@ export type EventType =
   | "injection_detected"
   | "spend"
   | "run_completed"
-  | "audit_tamper";
+  | "audit_tamper"
+  | "audit_restore"
+  | "guard_changed"
+  | "decision_feedback";
 
 export interface KavachEvent {
   seq: number; // global, increasing
@@ -167,6 +172,15 @@ export interface Integrations {
   };
   openai: boolean;
   public?: boolean;
+  webhook?: {
+    enabled: boolean;
+    host?: string;
+    format?: string;
+    events?: string[];
+    sent?: number;
+    failed?: number;
+    last_error?: string | null;
+  };
 }
 
 export interface EvalVariant {
@@ -222,6 +236,8 @@ export interface AuditReport {
   verified: boolean;
   broken_at: number | null;
   head: string;
+  /** True when the tamper demo edited this run and its signed originals can be put back (older servers omit it). */
+  restorable?: boolean;
 }
 
 export interface PolicyDoc {
@@ -240,6 +256,7 @@ export interface VaultSecret {
   label: string;
   masked: string;
   allowed_destinations: string[];
+  canary?: boolean; // a decoy: never rehydrated; any attempt to send it is proof of manipulation
 }
 
 export interface LedgerRow {
@@ -312,4 +329,55 @@ export interface Stats {
   leaks_prevented: number;
   money_saved_inr: number;
   by_owasp: Record<Owasp, number>;
+  canaries_tripped?: number;
+  feedback?: { agree: number; disagree: number };
+}
+
+// ---------------------------------------------------------------- November 2026 expansion
+export interface CheckRequest {
+  tool: string;
+  args: Record<string, unknown>;
+  task?: string;
+  observed?: { source: "web" | "memory" | "agent" | "tool"; origin: string; text: string }[];
+}
+export interface CheckResult {
+  decision: Decision;
+  would_execute: boolean;
+  withheld: string[];
+  rehydrated: string[];
+  task: string;
+}
+export interface ToolInfo {
+  name: string;
+  description: string;
+  params: Record<string, "string" | "number">;
+  spec: { risk: "low" | "medium" | "high"; kind: string; intent: string | null; deny: boolean } | null;
+}
+export interface RuleInfo {
+  id: string;
+  title: string;
+  owasp: Owasp | null;
+  mcp: string[];
+  llm: string[];
+  policy_ref: string | null;
+  policy_line?: number | null;
+  summary: string;
+  remediation: string;
+}
+export interface LintFinding {
+  code: string;
+  severity: "error" | "warning" | "info";
+  message: string;
+  ref: string | null;
+  line: number | null;
+}
+export interface GuardState {
+  paused: boolean;
+  since: string | null;
+  reason: string | null;
+}
+export interface GuardChangedData {
+  paused: boolean;
+  reason: string | null;
+  by: string;
 }

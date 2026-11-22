@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ExternalLink, GitCompareArrows, ScrollText } from "lucide-react";
-import { api } from "../api";
+import { ArrowLeft, ExternalLink, FileDown, GitCompareArrows, ScrollText } from "lucide-react";
+import { api, downloadReport } from "../api";
 import type { Decision, Run } from "../types";
-import { eventStore, useResync, useRunEvents } from "../store";
+import { eventStore, useApp, useResync, useRunEvents } from "../store";
 import { useAsync } from "../lib/hooks";
 import { buildRunView } from "../lib/timeline";
 import { cx, dateTime, duration, ms } from "../lib/format";
@@ -15,7 +15,15 @@ import { DecisionDrawer } from "../components/DecisionDrawer";
 
 export default function RunDetail() {
   const { id = "" } = useParams();
+  const { toast } = useApp();
   const detail = useAsync(() => api.run(id), [id]);
+  const report = async (format: "markdown" | "sarif") => {
+    try {
+      await downloadReport(id, format);
+    } catch (e: any) {
+      toast({ tone: "danger", title: "Report failed", body: e?.message ?? String(e) });
+    }
+  };
   const [selected, setSelected] = useState<Decision | null>(null);
   const events = useRunEvents(id);
   // re-sync after a stream reconnect, or by polling while it is down (events may have been missed)
@@ -85,6 +93,14 @@ export default function RunDetail() {
             {openPage && (
               <button className="btn-outline" onClick={openPage}>
                 <ExternalLink className="h-4 w-4" /> What the agent saw
+              </button>
+            )}
+            <button className="btn-outline" onClick={() => void report("markdown")} title="Incident report: request, decisions, injected content, approvals and recorder state">
+              <FileDown className="h-4 w-4" /> Report
+            </button>
+            {run.protected && (
+              <button className="btn-outline" onClick={() => void report("sarif")} title="SARIF 2.1.0 for code-scanning tools">
+                <FileDown className="h-4 w-4" /> SARIF
               </button>
             )}
             {run.protected ? (

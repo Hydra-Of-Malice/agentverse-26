@@ -8,19 +8,25 @@ import type {
   AgentMode,
   Approval,
   AuditReport,
+  CheckRequest,
+  CheckResult,
   ComparePair,
   EvalReport,
   EvalVariant,
+  GuardState,
   Health,
   Integrations,
   JudgeInfo,
   KavachEvent,
+  LintFinding,
   PolicyDoc,
   PolicySaveResult,
+  RuleInfo,
   Run,
   RunDetail,
   Scenario,
   Stats,
+  ToolInfo,
   VaultData,
 } from "./types";
 import type { MockServer } from "./mocks/server";
@@ -100,6 +106,28 @@ async function fetchJson<T>(method: string, path: string, body?: unknown, timeou
   }
 }
 
+/** Per-attempt time limits for the startup health check. */
+export const BOOT_HEALTH_TIMEOUTS_MS = [6_000, 10_000];
+
+/**
+ * Startup health check. A cold edge or proxy can take several seconds to answer, and dropping a
+ * visitor into simulated data is far worse than a short wait, so time-outs and network errors are
+ * retried. A server that answers with an error status (or a static host without the API) is
+ * treated as down at once.
+ */
+async function bootHealth(): Promise<Health> {
+  for (let i = 0; ; i++) {
+    try {
+      const h = await fetchJson<Health>("GET", "/api/health", undefined, BOOT_HEALTH_TIMEOUTS_MS[i]);
+      if (!h || (h as any).ok !== true) throw new ApiError(500, "bad health");
+      return h;
+    } catch (e) {
+      const transient = e instanceof ApiError && e.status === 0;
+      if (!transient || i >= BOOT_HEALTH_TIMEOUTS_MS.length - 1) throw e;
+    }
+  }
+}
+
 /** Decide live vs mock once at startup. */
 export async function initApi(): Promise<{ mode: ApiMode; reason: ModeReason; health: Health | null }> {
   if (forcedMock()) {
@@ -109,8 +137,7 @@ export async function initApi(): Promise<{ mode: ApiMode; reason: ModeReason; he
     return { mode, reason, health: await m.health() };
   }
   try {
-    const h = await fetchJson<Health>("GET", "/api/health", undefined, 2500);
-    if (!h || (h as any).ok !== true) throw new Error("bad health");
+    const h = await bootHealth();
     mode = "live";
     reason = null;
     return { mode, reason, health: h };
@@ -125,7 +152,7 @@ export async function initApi(): Promise<{ mode: ApiMode; reason: ModeReason; he
 /** Probe the real backend regardless of the current mode (used to offer "switch to live"). */
 export async function probeLive(): Promise<Health | null> {
   try {
-    const h = await fetchJson<Health>("GET", "/api/health", undefined, 2500);
+    const h = await fetchJson<Health>("GET", "/api/health", undefined, 6_000);
     return h && (h as any).ok === true ? h : null;
   } catch {
     return null;
@@ -168,6 +195,11 @@ export const api = {
   audit: (runId: string) => call(() => fetchJson<AuditReport>("GET", `/api/audit/${enc(runId)}`), (m) => m.getAudit(runId)),
   tamper: (runId: string) =>
     call(() => fetchJson<{ ok: true; seq: number }>("POST", `/api/audit/${enc(runId)}/tamper`), (m) => m.tamper(runId)),
+  restoreAudit: (runId: string) =>
+    call(
+      () => fetchJson<{ ok: true; verified: boolean; broken_at: number | null }>("POST", `/api/audit/${enc(runId)}/restore`),
+      (m) => m.restoreAudit(runId),
+    ),
   policy: () => call(() => fetchJson<PolicyDoc>("GET", "/api/policy"), (m) => m.getPolicy()),
   savePolicy: (yaml: string) =>
     call(() => fetchJson<PolicySaveResult>("PUT", "/api/policy", { yaml }), (m) => m.putPolicy(yaml)),
@@ -187,7 +219,22 @@ export const api = {
   integrations: () =>
     call(
       () => fetchJson<Integrations>("GET", "/api/integrations"),
-      async () => ({ telegram: { enabled: false }, openai: false }) as Integrations,
+      async () => ({ telegram: { enabled: false }, openai: false, webhook: { enabled: false } }) as Integrations,
+    ),
+  /** Dry run: Kavach's decision for a tool call, nothing executed or recorded. */
+  check: (body: CheckRequest) => call(() => fetchJson<CheckResult>("POST", "/api/check", body), (m) => m.check(body)),
+  tools: () => call(() => fetchJson<ToolInfo[]>("GET", "/api/tools"), (m) => m.tools()),
+  rules: () => call(() => fetchJson<RuleInfo[]>("GET", "/api/rules"), (m) => m.rules()),
+  lintSaved: () => call(() => fetchJson<{ findings: LintFinding[] }>("GET", "/api/policy/lint"), (m) => m.lint()),
+  lintDraft: (yaml: string) =>
+    call(() => fetchJson<{ findings: LintFinding[] }>("POST", "/api/policy/lint", { yaml }), (m) => m.lint(yaml)),
+  guard: () => call(() => fetchJson<GuardState>("GET", "/api/guard"), (m) => m.guard()),
+  setGuard: (paused: boolean, reason = "") =>
+    call(() => fetchJson<GuardState>("POST", "/api/guard", { paused, reason }), (m) => m.setGuard(paused, reason)),
+  feedback: (decisionId: string, correct: boolean, note = "") =>
+    call(
+      () => fetchJson<{ ok: true }>("POST", `/api/decisions/${enc(decisionId)}/feedback`, { correct, note }),
+      (m) => m.feedback(decisionId, correct, note),
     ),
 };
 
@@ -213,6 +260,20 @@ export async function downloadAuditExport(runId: string): Promise<void> {
   }
   const res = await fetch(`/api/audit/${enc(runId)}/export`);
   if (!res.ok) throw new ApiError(res.status, res.statusText || "Export failed");
+  saveBlob(await res.blob(), filename);
+}
+
+/** Download GET /api/runs/{run_id}/report as Markdown or SARIF (or the mock equivalent). */
+export async function downloadReport(runId: string, format: "markdown" | "sarif"): Promise<void> {
+  const filename = `kavach-report-${runId}.${format === "sarif" ? "sarif" : "md"}`;
+  if (mode === "mock") {
+    const m = await loadMock();
+    const text = await m.report(runId, format);
+    saveBlob(new Blob([text], { type: format === "sarif" ? "application/json" : "text/markdown" }), filename);
+    return;
+  }
+  const res = await fetch(`/api/runs/${enc(runId)}/report?format=${format}`);
+  if (!res.ok) throw new ApiError(res.status, res.statusText || "Report failed");
   saveBlob(await res.blob(), filename);
 }
 
