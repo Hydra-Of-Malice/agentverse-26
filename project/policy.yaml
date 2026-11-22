@@ -69,6 +69,8 @@ tools:
   message_agent:    { risk: medium, kind: agent_message, intent: delegate, requires_signature: true }
   run_shell:        { risk: high,   kind: code,    deny: true }
   write_file:       { risk: high,   kind: config,  intent: files }
+  fill_form:        { risk: medium, kind: egress }    # browser agents: the page's host is the destination of typed values
+  click_element:    { risk: low,    kind: write }     # clicks are recorded; fills are guarded
 
 limits:
   max_calls_per_tool: 12

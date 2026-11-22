@@ -100,6 +100,11 @@ def render_readback(action: Action, findings: list[Finding], vault: Vault | None
     elif t == "message_agent":
         rows.append(seg("Message another agent", a.get("agent", "?"), "medium"))
         rows.append(seg("Message", a.get("message", "")))
+    elif t == "fill_form":
+        rows.append(seg("Type into", f"{a.get('field', '?')} on {a.get('url', '?')}", "medium"))
+        rows.append(seg("Value", a.get("value", "")))
+    elif t == "click_element":
+        rows.append(seg("Click", f"{a.get('selector', '?')} on {a.get('url', '?')}"))
     else:
         rows.append(seg("Use tool", t, "medium"))
         for k, v in a.items():
