@@ -23,6 +23,7 @@ browser = ["playwright>=1.49,<2"]
 kavach-mcp = "kavach.integrations.mcp_proxy:main"
 kavach-server = "server.app:main"
 kavach-eval = "evals.run_eval:main"
+kavach-lint = "kavach.lint:main"
 
 [build-system]
 requires = ["setuptools>=68"]
