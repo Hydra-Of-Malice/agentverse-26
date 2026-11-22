@@ -29,7 +29,35 @@ This repository contains the Python library, a travel-booking demo, a dashboard,
 | Bound approvals | Shows the canonical action and binds a single-use approval to its digest, so changed arguments cannot reuse it |
 | Flight recorder | Records a SHA-256 chain with HMAC signatures; supports verification, replay, export and a tamper demonstration |
 | Agent integrations | Wraps Agents SDK function tools, a Responses API loop or an MCP server; optional Telegram approvals reach a paired chat |
-| Evaluation suite | Compares 31 attack scenarios and 20 normal tasks, with saved scripted, live-model and reviewer reports |
+| Evaluation suite | Compares 31 attack scenarios and 20 normal tasks, with saved scripted, live-model and reviewer reports; `--check` turns it into a CI gate with SARIF output and a JSONL benchmark |
+| Playground | Dry-runs any tool call against the live policy, with the content the agent read as provenance; nothing executes, nothing is recorded (`POST /api/check`) |
+| Rule catalogue and policy citations | Every finding carries a stable rule id mapped to the OWASP Agentic, MCP and LLM Top 10, and the `policy.yaml` line that caused it |
+| Policy linter | Flags settings that quietly weaken protection (KP001–KP014) in the editor, over HTTP and as `kavach-lint` |
+| Voice and Hindi approvals | Approval cards switch to हिन्दी and accept a spoken decision; approving a payment requires the spoken amount, and a deny word always wins |
+| Reports | Markdown incident report and SARIF 2.1.0 per run, rendered from recorded facts and never containing a raw identifier |
+| Canary tripwires | A decoy card in the vault that no task needs; any attempt to send it, raw or encoded, is blocked and counted |
+| Alert webhooks | One signed POST per blocked action, approval, injection, tamper or pause, shaped for Slack, Discord or any JSON receiver |
+| Kill switch | Pause every side effect from the dashboard or `POST /api/guard`; reads keep running |
+| Decision feedback | "Was this the right call?" is recorded in the flight recorder and the stats |
+| Browser-agent adapter | Wraps a Playwright page: page text is provenance, typed values are egress to that host, fills are verified by reading back |
+
+## What the judges asked for
+
+AgentVerse '26 published its problem statements on 22 November 2026. Kavach submits under **PS-02 Open Innovation**;
+its "what good looks like" text is the only published rubric. Where each item is answered:
+
+| Asked for | Where to look |
+| --- | --- |
+| A clearly identified problem and an original approach | The 20-second story and honest limits in the [developer guide](project/README.md), [architecture](project/docs/ARCHITECTURE.md) §1 |
+| A working prototype and a live demo | [kavach.pallabdas.me](https://kavach.pallabdas.me/), the [Attack Lab](https://kavach.pallabdas.me/app/lab?run=demo-heist) and the [Playground](https://kavach.pallabdas.me/app/playground) |
+| Intuitive user experience | Deterministic read-back cards, Hindi and voice approvals, policy citations on every finding, the [user guide](docs/user-guide.md) |
+| Technical depth | Deterministic gateway with a rule catalogue, vault, provenance, spend quarantine, consent binding and consensus verifier; MCP proxy, Agents SDK hooks and a browser adapter ([threat model](project/docs/THREAT_MODEL.md)) |
+| Scalability and reliability | Locked dependencies, 310+ Python tests, dashboard tests, isolated browser journeys, a Docker smoke test and a security regression gate in [CI](.github/workflows/quality.yml) |
+| Measurable value | 31/31 attacks stopped, 0 false positives, sub-millisecond decisions ([reports](project/evals/results/), [benchmark dataset](project/evals/results/kavach-bench.jsonl)) |
+| Clear documentation and impact | This README set, the [API contract](project/docs/API.md), the [demo script](project/docs/DEMO_SCRIPT.md) and the [research](research/WINNERS_2026.md) behind the feature choices |
+
+The event also lists voice agents (PS-03) and "MCP tools with explicit human approval" (PS-04); Kavach's spoken and
+voice-resolved approvals and its `kavach-mcp` proxy with digest-bound approvals are built for exactly those two asks.
 
 ## How it works
 
@@ -135,7 +163,7 @@ npm --prefix frontend run build
 uv run --locked python -m server.app
 ```
 
-Open **http://localhost:8765** for the dashboard and API. A fresh checkout runs the scripted demo without a `.env` file or model credentials. The commands also work in Windows PowerShell without activating a virtual environment.
+Open **http://localhost:8765** for the dashboard and API. A fresh checkout runs the scripted demo without a `.env` file or model credentials. The commands also work in Windows PowerShell without activating a virtual environment. Open **/playground** to try your own attack as a dry run, or lint the policy with `uv run --locked kavach-lint policy.yaml`.
 
 For optional live models or Telegram, copy `project/.env.example` to `project/.env` using your editor and follow [Configuration](docs/CONFIGURATION.md). Restart the server after changing its settings. `KAVACH_OFFLINE=1` disables model calls even if credentials are present.
 
@@ -154,6 +182,8 @@ From `project/`, after installing the locked dependencies:
 
 ```sh
 uv run --locked python -m pytest tests -q
+uv run --locked python -m evals.run_eval --check --sarif test-results/kavach-eval.sarif
+uv run --locked python -m kavach.lint policy.yaml
 uv pip check
 npm --prefix frontend test
 npm --prefix frontend run build
@@ -161,7 +191,7 @@ npm --prefix ../landing ci
 npm --prefix ../landing run build
 ```
 
-The [quality workflow](.github/workflows/quality.yml) also runs npm dependency audits, isolated Chromium journeys and a Docker smoke test. Browser journeys require macOS or Linux; install Chromium with `uv run --locked python -m playwright install chromium` before running `uv run --locked python -m pytest browser_tests -q`. Linux may need `playwright install --with-deps chromium`. See the [developer guide](project/README.md#quick-start) for the full check and container commands.
+The second command is the security regression gate: it exits non-zero unless every attack is stopped, no normal task is blocked and no run crashed, and it writes a SARIF file of the decisive rules. The [quality workflow](.github/workflows/quality.yml) runs it on every push and weekly, with npm dependency audits, isolated Chromium journeys and a Docker smoke test. Browser journeys require macOS or Linux; install Chromium with `uv run --locked python -m playwright install chromium` before running `uv run --locked python -m pytest browser_tests -q`. Linux may need `playwright install --with-deps chromium`. See the [developer guide](project/README.md#quick-start) for the full check and container commands.
 
 To reproduce just the scripted Goa bus evaluation without replacing saved reports:
 
@@ -186,18 +216,19 @@ The container serves the dashboard and API; the separate landing page uses its o
 
 | Path | What it holds |
 | --- | --- |
-| `project/kavach/` | Gateway, policy, vault, provenance, consent, spend, verifier and audit library |
-| `project/kavach/integrations/` | Agents SDK, Responses, MCP, Telegram and signed message adapters |
+| `project/kavach/` | Gateway, policy, vault, provenance, consent, spend, verifier, audit, rule catalogue, linter and report library |
+| `project/kavach/integrations/` | Agents SDK (wrapper and native hooks), Responses, MCP, browser-agent, Telegram, webhook and signed message adapters |
 | `project/demo/` | Synthetic YatraKart world, TravelDost agents and scenarios |
 | `project/server/` | FastAPI routes, event stream and demo-site pages |
 | `project/frontend/` | React dashboard |
-| `project/evals/` | Evaluation harness, method and checked-in reports |
+| `project/evals/` | Evaluation harness with the regression gate, the JSONL benchmark export, method and checked-in reports |
 | `project/tests/`, `project/browser_tests/` | Python regressions and isolated browser journeys |
 | `project/policy.yaml` | Commented policy used by the demo |
 | `project/deploy/`, `project/Dockerfile` | Container and hosting helpers |
 | `landing/` | React and Three.js landing page, fonts, models and Blender scripts |
 | `docs/`, `project/docs/` | Setup guides, architecture, API, threat model and QA evidence |
-| `research/`, `IDEAS*.md`, `TASKS.md`, `RULES_AND_SUBMISSION.md` | Hackathon research, ideas and submission planning |
+| `research/`, `IDEAS*.md`, `TASKS.md`, `RULES_AND_SUBMISSION.md` | Hackathon research (event scrape, 2026 winners, competitor features, problem statements), ideas and submission planning |
+| `docs/superpowers/` | The design spec and implementation plan of the November 2026 expansion |
 
 ## Documentation
 

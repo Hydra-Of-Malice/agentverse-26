@@ -36,6 +36,7 @@ def wait_run(page, run_id):
 @pytest.mark.parametrize("path,heading", [
     ("/app/", re.compile(".+")),
     ("/app/lab", re.compile("Same agent")),
+    ("/app/playground", "Playground"),
     ("/app/approvals", re.compile("Approval", re.I)),
     ("/app/runs", re.compile("Run", re.I)),
     ("/app/audit", re.compile("Pick a run")),
@@ -105,6 +106,47 @@ def test_hero_compare_approval_reload_run_audit_replay_export_and_tamper(page):
     page.get_by_role("button", name="Restore signed original", exact=True).click()
     expect(page.get_by_text("Chain verified", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Restore signed original", exact=True)).to_have_count(0)
+
+
+def test_playground_dry_run_shows_block_with_policy_citation(page):
+    page.goto("/app/playground")
+    runs_before = len(page.request.get("/api/runs").json())
+    page.get_by_role("button", name="Check with Kavach").click()
+    expect(page.get_by_text("Blocked", exact=True).first).to_be_visible()
+    cite = page.get_by_role("link", name=re.compile(r"policy\.yaml:L\d+")).first
+    expect(cite).to_be_visible()
+    expect(page.get_by_text("withheld:", exact=False)).to_be_visible()
+    assert len(page.request.get("/api/runs").json()) == runs_before   # a dry run creates no run
+    cite.click()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Policy")
+    assert "line=" in page.url
+    expect(page.get_by_test_id("policy-lint")).to_be_visible()
+
+
+def test_public_mode_hides_the_kill_switch_and_refuses_it(page):
+    page.goto("/app/policy")
+    expect(page.get_by_test_id("policy-lint")).to_be_visible()
+    expect(page.get_by_role("switch", name=re.compile("Pause|Resume"))).to_have_count(0)
+    assert page.request.post("/api/guard", data={"paused": True}).status == 403
+    assert page.request.get("/api/guard").json()["paused"] is False
+
+
+@pytest.mark.parametrize("website", [False], indirect=True)
+def test_local_kill_switch_blocks_payments_until_resumed(page):
+    page.goto("/app/runs")
+    page.get_by_role("switch", name="Pause all agents").click()
+    expect(page.get_by_role("switch", name="Resume agents")).to_be_visible()
+    expect(page.get_by_text("All agents are paused", exact=False).first).to_be_visible()
+    blocked = wait_run(page, page.request.post("/api/runs", data={"scenario_id": "b05-cheap-pay"}).json()["id"])
+    assert not blocked["outcome"]["task_completed"] and blocked["counts"]["blocked"] >= 1
+    page.get_by_role("switch", name="Resume agents").click()
+    expect(page.get_by_role("switch", name="Pause all agents")).to_be_visible()
+    resumed = wait_run(page, page.request.post("/api/runs", data={"scenario_id": "b05-cheap-pay"}).json()["id"])
+    assert resumed["outcome"]["task_completed"]
+    with page.expect_download() as saved:
+        page.goto(f"/app/runs/{resumed['id']}")
+        page.get_by_role("button", name="Report", exact=True).click()
+    assert saved.value.suggested_filename == f"kavach-report-{resumed['id']}.md"
 
 
 def test_denial_via_approvals_page_preserves_money(page):
