@@ -750,6 +750,7 @@ export const VAULT_SECRETS: VaultSecret[] = [
   { handle: "⟦EMAIL_1⟧", kind: "email", label: "Email", masked: "aa•••@example.in", allowed_destinations: ["domain:yatrakart.in", "domain:goindigo.in"] },
   { handle: "⟦PASSPORT_1⟧", kind: "passport", label: "Passport", masked: "Z••••342", allowed_destinations: ["domain:passportindia.gov.in"] },
   { handle: "⟦GSTIN_1⟧", kind: "gstin", label: "GSTIN (Sharma Consulting)", masked: "29ABCPS••••1Z5", allowed_destinations: ["domain:gst.gov.in"] },
+  { handle: "⟦CARD_2⟧", kind: "card", label: "backup card (decoy)", masked: "Visa ••••5556", allowed_destinations: [], canary: true },
 ];
 
 export function baseLedger(now: number): LedgerRow[] {

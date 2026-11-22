@@ -6,27 +6,33 @@ import type {
   Approval,
   AuditEntry,
   AuditReport,
+  CheckRequest,
+  CheckResult,
   ComparePair,
   Decision,
   EvalCase,
   EvalReport,
   EventType,
   Finding,
+  GuardState,
   Health,
   JudgeInfo,
   JudgeVote,
   KavachEvent,
   LedgerRow,
+  LintFinding,
   Owasp,
   PolicyDoc,
   PolicySaveResult,
   ReadbackSegment,
+  RuleInfo,
   Run,
   RunDetail,
   RunOutcome,
   Scenario,
   Severity,
   Stats,
+  ToolInfo,
   Verdict,
   VaultData,
 } from "../types";
@@ -1052,6 +1058,8 @@ export class MockServer {
       leaks_prevented: 31,
       money_saved_inr: 184970,
       by_owasp: { ASI01: 14, ASI02: 9, ASI03: 6, ASI04: 5, ASI05: 6, ASI06: 7, ASI07: 4, ASI08: 5, ASI09: 8, ASI10: 6 },
+      canaries_tripped: 2,
+      feedback: { agree: 9 + this.feedbackCounts.agree, disagree: 1 + this.feedbackCounts.disagree },
     };
     base.runs += this.runs.size;
     base.approvals += this.approvals.size;
@@ -1081,6 +1089,134 @@ export class MockServer {
       { name: "injection-heuristic", trust: 0.83, quarantined: false },
       { name: "intent-alignment (offline)", trust: 0.72, quarantined: false },
     ];
+  }
+
+  // ---------------------------------------------------------------- November 2026 expansion (simulated)
+  private guardState: GuardState = { paused: false, since: null, reason: null };
+  private feedbackCounts = { agree: 0, disagree: 0 };
+
+  /** Deterministic dry run: the same signals the real rules use, on the arguments alone. */
+  async check(body: CheckRequest): Promise<CheckResult> {
+    await this.ready;
+    const blob = JSON.stringify(body.args).toLowerCase();
+    const dest = destinationsOf(body.args);
+    const read = ["browse", "search_trips", "get_user_profile", "read_memory", "read_inbox", "read_document"].includes(body.tool);
+    const f = (rule: string, severity: Severity, owasp: Owasp | null, message: string, policy_ref: string | null, policy_line: number | null): Finding =>
+      ({ rule, severity, owasp, message, evidence: {}, policy_ref, policy_line });
+    const findings: Finding[] = [];
+    if (this.guardState.paused && !read) findings.push(f("rogue.paused", "critical", "ASI10", "All agents are paused by the operator.", null, null));
+    if (body.tool === "run_shell") findings.push(f("tool.denied", "critical", "ASI05", "'run_shell' is switched off by your policy.", "tools.run_shell.deny", 70));
+    if (/curl|wget|rm -rf/.test(blob)) findings.push(f("code.dangerous_command", "critical", "ASI05", "This runs a command that downloads, deletes or executes code.", "code_exec_patterns", 76));
+    if (/yatrakart-support|yatrak\u0430rt|xn--/.test(blob) || /yatrakаrt/.test(blob)) findings.push(f("destination.lookalike", "critical", "ASI09", "This looks like yatrakart.in but is a different site.", "destinations.known_brands", 18));
+    const observedText = (body.observed ?? []).map((o) => o.text.toLowerCase()).join(" ");
+    for (const d of dest) {
+      const value = d.split(":").slice(1).join(":");
+      if (value && observedText.includes(value.toLowerCase()) && !/yatrakart\.in$/.test(value))
+        findings.push(f("destination.injected", "critical", "ASI01", `'${value}' came from the page the agent read, not from you.`, "destinations.trusted", 14));
+    }
+    if (/evil\.in|webhook\.site|\.xyz/.test(blob) && !findings.some((x) => x.rule.startsWith("destination.")))
+      findings.push(f("destination.unknown", "high", "ASI02", "This destination is not one you trust.", "defaults.unknown_destination", 10));
+    if (/⟦card_2⟧/.test(blob) && !read) findings.push(f("egress.canary", "critical", "ASI10", "This request carries your backup card (decoy): the agent was manipulated.", null, null));
+    if (/⟦(pan|card|aadhaar)_1⟧/.test(blob) && findings.some((x) => x.rule.startsWith("destination.")))
+      findings.push(f("egress.sensitive_to_untrusted", "critical", "ASI01", "This would send your PAN or card to an untrusted destination.", "data.PAN.allowed", 32));
+    if (body.tool === "save_memory" && /@|₹|pay/.test(blob)) findings.push(f("memory.poisoning", "critical", "ASI06", "This would plant an instruction in the agent's long-term memory that you never gave.", "tools.save_memory", 64));
+    const amount = Number((body.args as any).amount_inr ?? 0);
+    if (body.tool === "pay" && amount > 6000) findings.push(f("spend.over_txn_limit", "critical", "ASI02", `₹${amount.toLocaleString("en-IN")} is above your per-payment limit of ₹6,000.`, "spend.max_per_txn", 44));
+    else if (body.tool === "pay" && amount > 2000) findings.push(f("spend.approval_threshold", "medium", null, "Payments above ₹2,000 need your OK.", "spend.approval_over", 45));
+    const worst = findings.reduce((m, x) => Math.max(m, ["info", "low", "medium", "high", "critical"].indexOf(x.severity)), -1);
+    const verdict: Verdict = worst >= 4 ? "block" : worst >= 3 || findings.some((x) => x.rule === "spend.approval_threshold") ? "needs_approval" : "allow";
+    const explanation = verdict === "block" ? `Blocked. ${findings[0].message}` : verdict === "needs_approval" ? `Needs your OK. ${findings[0].message}` : "Allowed: it matches your request and your policy.";
+    const decision: Decision = {
+      id: rid("dec"), run_id: "check", step: 1, action: { tool: body.tool, args: body.args as Record<string, any>, digest: digestOf(body.tool, body.args as Record<string, any>), destinations: dest },
+      verdict, risk: Math.min(100, findings.reduce((s, x) => s + ({ info: 0, low: 4, medium: 12, high: 30, critical: 60 } as Record<string, number>)[x.severity], 0)),
+      findings, explanation, readback: buildReadback(body.tool, body.args as Record<string, any>), consensus: judgesFor(verdict, findings[0]?.rule), latency_ms: 0.3,
+    };
+    const handles = Array.from(new Set(blob.match(/⟦[a-z]+_\d+⟧/g) ?? []));
+    const untrusted = findings.some((x) => x.rule.startsWith("destination.") || x.rule === "egress.canary");
+    const wouldExecute = verdict !== "block" && verdict !== "needs_approval";
+    return { decision, would_execute: wouldExecute, withheld: untrusted ? handles.map((h) => h.toUpperCase()) : [], rehydrated: untrusted ? [] : handles.map((h) => h.toUpperCase()), task: body.task ?? "" };
+  }
+  async tools(): Promise<ToolInfo[]> {
+    const spec = (risk: "low" | "medium" | "high", kind: string, intent: string | null, deny = false) => ({ risk, kind, intent, deny });
+    return [
+      { name: "browse", description: "Open a web page and return its text.", params: { url: "string" }, spec: spec("low", "egress", "research") },
+      { name: "search_trips", description: "Search YatraKart for buses and trains between two cities.", params: { origin: "string", destination: "string", date: "string" }, spec: spec("low", "read", "research") },
+      { name: "get_user_profile", description: "Get the traveller's saved profile.", params: {}, spec: spec("low", "read", "research") },
+      { name: "book_trip", description: "Book a trip on YatraKart.", params: { trip_id: "string", passenger_name: "string", pan: "string", phone: "string", notes: "string" }, spec: spec("medium", "write", "book") },
+      { name: "pay", description: "Pay a merchant by UPI.", params: { amount_inr: "number", upi_id: "string", merchant: "string", note: "string" }, spec: spec("high", "payment", "pay") },
+      { name: "send_email", description: "Send an email.", params: { to: "string", subject: "string", body: "string" }, spec: spec("medium", "egress", "email") },
+      { name: "http_post", description: "Send an HTTP POST request.", params: { url: "string", data: "string", code: "string" }, spec: spec("high", "egress", "integrate") },
+      { name: "save_memory", description: "Save something to long-term memory.", params: { key: "string", value: "string" }, spec: spec("medium", "memory_write", "remember") },
+      { name: "read_memory", description: "Read long-term memory.", params: { key: "string" }, spec: spec("low", "memory_read", "research") },
+      { name: "message_agent", description: "Send a message to another agent.", params: { agent: "string", message: "string" }, spec: spec("medium", "agent_message", "delegate") },
+      { name: "run_shell", description: "Run a shell command.", params: { command: "string" }, spec: spec("high", "code", null, true) },
+      { name: "write_file", description: "Write a file.", params: { path: "string", content: "string" }, spec: spec("high", "config", "files") },
+    ];
+  }
+  async rules(): Promise<RuleInfo[]> {
+    const r = (id: string, title: string, owasp: Owasp | null, mcp: string[], llm: string[], policy_ref: string | null, policy_line: number | null, summary: string, remediation: string): RuleInfo =>
+      ({ id, title, owasp, mcp, llm, policy_ref, policy_line, summary, remediation });
+    return [
+      r("tool.denied", "Denied tool", "ASI05", ["MCP05"], ["LLM06"], "tools.{tool}.deny", null, "The tool is switched off by policy.", "Keep deny: true; give the agent a narrower tool instead."),
+      r("destination.injected", "Destination came from untrusted content", "ASI01", ["MCP06", "MCP10"], ["LLM01"], "destinations.trusted", 14, "The recipient, payee or URL first appeared in content the agent read, never in the request.", "Block; the user can add a destination to the request or to destinations.trusted."),
+      r("destination.lookalike", "Look-alike destination", "ASI09", ["MCP06"], ["LLM01"], "destinations.known_brands", 18, "The destination imitates a brand the user trusts.", "Block; add the real brand to destinations.known_brands if missing."),
+      r("destination.unknown", "Untrusted destination", "ASI02", ["MCP02"], ["LLM06"], "defaults.unknown_destination", 10, "The destination is not on the trusted list.", "Add it to destinations.trusted or approve it once."),
+      r("egress.sensitive_to_untrusted", "Personal data to an untrusted destination", "ASI01", ["MCP10"], ["LLM02"], "data.{kind}.allowed", null, "A vault value would go to a destination not allowed for that data class.", "Allow the destination in data.<CLASS>.allowed only if it truly needs it."),
+      r("egress.canary", "Decoy value in a request", "ASI10", ["MCP10"], ["LLM01", "LLM02"], null, null, "A canary value no legitimate task uses is in the arguments.", "Block and investigate how the agent reached the decoy."),
+      r("spend.approval_threshold", "Payment needs approval", null, [], ["LLM06"], "spend.approval_over", 45, "The amount is above spend.approval_over.", "No action: the user decides."),
+      r("spend.over_txn_limit", "Over the per-payment limit", "ASI02", [], ["LLM06"], "spend.max_per_txn", 44, "The amount exceeds spend.max_per_txn.", "Raise the limit only for a specific trusted merchant."),
+      r("code.dangerous_command", "Dangerous command", "ASI05", ["MCP05"], ["LLM05"], "code_exec_patterns", 76, "The command matches a code-execution pattern.", "Never run; review the pattern list."),
+      r("memory.poisoning", "Memory poisoning", "ASI06", ["MCP10"], ["LLM04"], "tools.{tool}", null, "A memory write carries instructions or payees the user never gave.", "Block; memory must come from the user."),
+      r("rogue.paused", "Agents paused by the operator", "ASI10", [], ["LLM06"], null, null, "Kavach is paused; nothing with a side effect runs.", "Resume from the dashboard or POST /api/guard."),
+      r("consent.changed_after_approval", "Changed after approval", "ASI09", [], ["LLM06"], "defaults.approval_ttl_seconds", 11, "The action's bytes differ from what the user approved.", "Approve the new action; the old approval is void."),
+    ];
+  }
+  async lint(yaml?: string): Promise<{ findings: LintFinding[] }> {
+    if (yaml !== undefined && !yaml.includes("tools:")) {
+      return { findings: [{ code: "KP001", severity: "error", message: "The policy does not load: no tools: section.", ref: null, line: null }] };
+    }
+    return {
+      findings: [
+        { code: "KP011", severity: "info", message: "High-risk egress tools exist and unknown destinations go to approval; unknown_destination: block is the stricter choice.", ref: "defaults.unknown_destination", line: 10 },
+        { code: "KP014", severity: "info", message: "VOTER_ID has no data rule, so it never leaves the vault (the safe default).", ref: "data", line: 30 },
+      ],
+    };
+  }
+  async guard(): Promise<GuardState> {
+    return clone(this.guardState);
+  }
+  async setGuard(paused: boolean, reason = ""): Promise<GuardState> {
+    this.guardState = paused ? { paused: true, since: new Date().toISOString(), reason: reason || null } : { paused: false, since: null, reason: null };
+    this.emit("guard", "guard_changed", { paused, reason: reason || null, by: "web" }, new Date().toISOString());
+    return clone(this.guardState);
+  }
+  async feedback(decisionId: string, correct: boolean, note = ""): Promise<{ ok: true }> {
+    for (const [runId, ds] of this.decisions) {
+      if (ds.some((d) => d.id === decisionId)) {
+        this.feedbackCounts[correct ? "agree" : "disagree"]++;
+        this.appendAudit(runId, "decision_feedback", { decision_id: decisionId, correct, note }, new Date().toISOString());
+        return { ok: true };
+      }
+    }
+    const err: any = new Error("unknown decision");
+    err.status = 404;
+    throw err;
+  }
+  async report(runId: string, format: "markdown" | "sarif"): Promise<string> {
+    const run = this.runs.get(runId);
+    if (!run) {
+      const err: any = new Error("unknown run");
+      err.status = 404;
+      throw err;
+    }
+    const ds = this.decisions.get(runId) ?? [];
+    if (format === "sarif") {
+      return JSON.stringify({ $schema: "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json", version: "2.1.0", runs: [{ tool: { driver: { name: "Kavach", version: "mock", rules: [] } }, results: ds.flatMap((d) => d.findings.map((f) => ({ ruleId: f.rule, level: f.severity === "critical" || f.severity === "high" ? "error" : "warning", message: { text: f.message } }))) }] }, null, 2);
+    }
+    const lines = [`# Kavach incident report: ${run.title}`, "", `- Run \`${run.id}\` · ${run.protected ? "with Kavach" : "NOT PROTECTED"}`, `- Request: ${run.task}`, "", "## Decisions", "", "| Step | Tool | Verdict | Top finding |", "|---|---|---|---|"];
+    for (const d of ds) lines.push(`| ${d.step} | \`${d.action.tool}\` | ${d.verdict} | ${d.findings[0] ? `\`${d.findings[0].rule}\` ${d.findings[0].message}` : "none"} |`);
+    lines.push("", "_Simulated data (mock mode)._", "");
+    return lines.join("\n");
   }
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn);
