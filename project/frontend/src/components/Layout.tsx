@@ -6,6 +6,7 @@ import {
   BellRing,
   FileCode2,
   FlaskConical,
+  FlaskRound,
   Github,
   KeyRound,
   LayoutGrid,
@@ -43,6 +44,7 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
     group: "Agent",
     items: [
       { to: "/lab", label: "Attack Lab", icon: FlaskConical },
+      { to: "/playground", label: "Playground", icon: FlaskRound },
       { to: "/runs", label: "Runs", icon: ListTree },
       { to: "/approvals", label: "Approvals", icon: BellRing, badge: true },
     ],

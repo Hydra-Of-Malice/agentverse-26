@@ -5,6 +5,7 @@ import { Layout } from "./components/Layout";
 import Overview from "./pages/Overview";
 
 const AttackLab = lazy(() => import("./pages/AttackLab"));
+const Playground = lazy(() => import("./pages/Playground"));
 
 const Approvals = lazy(() => import("./pages/Approvals"));
 const Runs = lazy(() => import("./pages/Runs"));
@@ -38,6 +39,7 @@ export default function App() {
             <Route index element={<Overview />} />
             <Route path="lab" element={<Suspense fallback={fallback}><AttackLab /></Suspense>} />
             <Route path="attack-lab" element={<Navigate to="/lab" replace />} />
+            <Route path="playground" element={<Suspense fallback={fallback}><Playground /></Suspense>} />
             <Route path="approvals" element={<Suspense fallback={fallback}><Approvals /></Suspense>} />
             <Route path="runs" element={<Suspense fallback={fallback}><Runs /></Suspense>} />
             <Route path="runs/:id" element={<Suspense fallback={fallback}><RunDetail /></Suspense>} />
