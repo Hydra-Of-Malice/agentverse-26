@@ -102,7 +102,7 @@ export default function Playground() {
         subtitle="Try an attack yourself. Describe what the agent read, pick the tool call it is about to make, and see Kavach's decision. Nothing runs and nothing is recorded: this is a dry run against the live policy."
       />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <section className="card card-pad space-y-4">
+        <section className="card card-pad min-w-0 space-y-4">
           <label className="block text-sm">
             <span className="label mb-1 block">Preset</span>
             <select
@@ -173,7 +173,11 @@ export default function Playground() {
               Handles like <code className="font-mono text-ink">⟦PAN_1⟧</code> stand for the demo traveller's vault values; <code className="font-mono text-ink">⟦CARD_2⟧</code> is the decoy.
             </span>
           </div>
-          {body && <CodeBlock code={curlFor(body)} lang="bash" title="the same check from any language" />}
+          {body && (
+            <div className="min-w-0">
+              <CodeBlock code={curlFor(body)} lang="bash" title="the same check from any language" />
+            </div>
+          )}
           {tools.error && <ErrorNote error={tools.error} onRetry={tools.reload} />}
         </section>
 

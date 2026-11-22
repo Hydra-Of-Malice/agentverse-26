@@ -69,6 +69,7 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
 
 const TITLES: [string, string][] = [
   ["/lab", "Attack Lab"],
+  ["/playground", "Playground"],
   ["/runs", "Runs"],
   ["/approvals", "Approvals"],
   ["/audit", "Flight recorder"],

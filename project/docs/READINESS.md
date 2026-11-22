@@ -116,3 +116,54 @@ processes. Existing benchmark files in `evals/results/` were preserved.
   with the audit logs and retain trusted chain heads if suffix-deletion detection is required.
 
 These are explicit product/integration boundaries, not evidence of those production capabilities having been tested.
+
+---
+
+# Addendum: the 22 November 2026 expansion
+
+This addendum covers the features added after the 4 November report (dry-run Playground and check API, rule
+catalogue with policy citations, policy linter, voice and Hindi approvals, incident and SARIF reports, canary
+tripwires, alert webhooks, kill switch, decision feedback, Agents SDK native hooks, browser-agent adapter, and the
+evaluation regression gate with the JSONL benchmark). The design is in
+`../../docs/superpowers/specs/2026-11-22-kavach-expansion-design.md`. As before, this pass made no paid model calls,
+sent no real messages and performed no deployment.
+
+## Verification (22 November 2026, Asia/Kolkata)
+
+| Gate | Command (from `project/`) | Evidence |
+|---|---|---|
+| Python regression suite | `uv run --locked python -m pytest tests -q` | 310 passed in 16–17 s, stable across three consecutive runs |
+| Security regression gate | `uv run --locked python -m evals.run_eval --check --sarif test-results/kavach-eval.sarif` | Exit 0: 31/31 attacks stopped, 0 normal tasks blocked, 0 failed runs; SARIF with 31 results |
+| Policy lint | `uv run --locked python -m kavach.lint policy.yaml` | Exit 0; 3 info findings (KP011, KP014 ×2), no warnings or errors |
+| Benchmark export | `uv run --locked python -m evals.export_bench` | 51 scenarios in `evals/results/kavach-bench.jsonl`, checked by `tests/test_demo_eval.py` |
+| Dashboard tests | `npm --prefix frontend test` | 26 passed (7 files, including voice, Hindi, Playground and client tests) |
+| Dashboard build | `npm --prefix frontend run build` | TypeScript + Vite build passed |
+| Landing build | `npm --prefix ../landing run build` | TypeScript + Vite build passed (timeline now ends 5 Dec) |
+| Browser journeys | `uv run --locked python -m pytest browser_tests -q` | 33 journeys: the new Playground, lint-panel and kill-switch journeys pass; one phone-width overflow on the Playground was found by the route journey and fixed (`min-w-0` on the form column) |
+| Real Docker image | `uv run --locked python scripts/smoke_container.py --output test-results/container-smoke.json` | Passed in 41.1 s with the new routes in the image |
+| Live check in a browser | Local server at `http://localhost:8765` | Playground preset blocks the hero leak with `policy.yaml` citations and withheld PAN and card; the approval card renders in Hindi with Speak and Read-aloud buttons |
+
+## What the new features were tested against
+
+| Area | Checked behaviour |
+|---|---|
+| Dry run | `record=False` sessions decide like real ones but write nothing to the recorder, stats or decision store; observed content seeds provenance so injected destinations are flagged; size limits answer 413; unknown sources answer 422 |
+| Catalogue and citations | Every rule id emitted by `rules.py` and `gateway.py` has a catalogue entry; findings carry `policy_ref` and the resolved line; prefix fallback for missing leaves |
+| Linter | Each KP code fires on a crafted policy; the shipped policy has no warnings; CLI exit codes |
+| Canaries | Handle, raw and base64 forms trip even towards a trusted destination; reads never trip; real secrets still rehydrate; the stat counts |
+| Kill switch | Reads run while paused, side effects are blocked with `rogue.paused`, both transitions are recorded under run id `guard`; public mode answers 403; a browser journey pauses, sees a blocked payment, resumes and downloads the report |
+| Feedback | Recorded in the run's audit log and the stats; 404 for unknown decisions; 422 for over-long notes |
+| Reports | Markdown contains the decision table, citations and recorder state and no raw identifier; SARIF 2.1.0 has rules, results and levels; unprotected runs say so |
+| Webhooks | Signed JSON, Slack and Discord shapes; retry after a failed attempt; event filtering; `from_env` parsing |
+| Native SDK hooks | The guardrail rejects a leak and allows a normal call; `needs_approval` is true for the ₹2,499 fare; one decision per call id, a new one when the bytes change |
+| Browser adapter | Page text becomes provenance; a fill is rehydrated on an allowed host and blocked on a look-alike; a read-back mismatch is a tool error; clicks are recorded |
+| Voice and Hindi | Deny wins over approve; approving a payment needs the spoken amount; English, Hindi, Devanagari and number-word digits normalise; label, note and explanation translations round-trip |
+
+## Known limits of this pass
+
+- Voice approval uses the browser's speech recognition (Chromium and Safari) with no speaker authentication; it only
+  ever resolves the same single-use, digest-bound approval as the buttons.
+- The dry-run endpoint still updates judge trust: a dry run is a real panel vote.
+- The hosted site was not redeployed by this pass; the deployed revision must be updated and smoke-checked before
+  submission (the Vercel build copies the dashboard, so `/app/playground` appears after the next deploy).
+- Real webhook delivery to Slack or Discord was tested against a mock transport only.
