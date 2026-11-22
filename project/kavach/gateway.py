@@ -22,7 +22,7 @@ from .consent import ConsentGate, render_readback
 from .events import EventBus
 from .llm import LLM
 from .mandate import Mandate
-from .models import (SEVERITY_ORDER, ContentSource, Decision, Finding, Verdict)
+from .models import (SEVERITY_ORDER, ContentSource, Decision, Finding, Verdict, now_iso)
 from .policy import Policy, ToolSpec, load_policy_file
 from .provenance import Provenance, scan_injection
 from .rules import RuleContext, RuleResult, evaluate
@@ -50,12 +50,15 @@ class Stats:
     approvals: int = 0
     leaks_prevented: int = 0
     money_saved_inr: float = 0.0
+    canaries_tripped: int = 0
     by_owasp: Counter = field(default_factory=Counter)
+    feedback: dict[str, int] = field(default_factory=lambda: {"agree": 0, "disagree": 0})
 
     def public(self) -> dict[str, Any]:
         return {"runs": self.runs, "decisions": self.decisions, "blocked": self.blocked, "approvals": self.approvals,
                 "leaks_prevented": self.leaks_prevented, "money_saved_inr": round(self.money_saved_inr, 2),
-                "by_owasp": dict(self.by_owasp)}
+                "canaries_tripped": self.canaries_tripped, "by_owasp": dict(self.by_owasp),
+                "feedback": dict(self.feedback)}
 
 
 def schema_hash(description: str, parameters: Any) -> str:
@@ -95,6 +98,9 @@ class Kavach:
         self.decisions: dict[str, Decision] = {}
         self.stats = Stats()
         self.pinned_schemas: dict[str, str] = {}
+        #: the kill switch: while paused, every side-effecting action is blocked (reads still run)
+        self.paused = False
+        self._guard: dict[str, Any] = {"since": None, "reason": None}
 
     @classmethod
     def from_file(cls, path: str | Path, **kw: Any) -> "Kavach":
@@ -108,6 +114,34 @@ class Kavach:
 
     def add_secret(self, kind: str, value: str, label: str | None = None) -> str:
         return self.vault.add(kind, value, label).handle
+
+    # -- kill switch -------------------------------------------------------------------------------------------------
+    def guard_state(self) -> dict[str, Any]:
+        return {"paused": self.paused, "since": self._guard["since"], "reason": self._guard["reason"]}
+
+    def pause(self, reason: str = "", by: str = "web") -> dict[str, Any]:
+        self.paused = True
+        self._guard = {"since": now_iso(), "reason": reason or None}
+        self.audit.append("guard", "guard_paused", {"reason": reason, "by": by})
+        self.events.publish("guard", "guard_changed", {"paused": True, "reason": reason or None, "by": by})
+        return self.guard_state()
+
+    def resume(self, by: str = "web") -> dict[str, Any]:
+        self.paused = False
+        self._guard = {"since": None, "reason": None}
+        self.audit.append("guard", "guard_resumed", {"by": by})
+        self.events.publish("guard", "guard_changed", {"paused": False, "reason": None, "by": by})
+        return self.guard_state()
+
+    # -- feedback ----------------------------------------------------------------------------------------------------
+    def record_feedback(self, decision_id: str, correct: bool, note: str = "") -> dict[str, Any]:
+        """A person says whether a decision was right. Recorded in that run's flight recorder; KeyError if unknown."""
+        decision = self.decisions[decision_id]
+        payload = {"decision_id": decision_id, "correct": correct, "note": note}
+        self.stats.feedback["agree" if correct else "disagree"] += 1
+        self.audit.append(decision.run_id, "decision_feedback", payload)
+        self.events.publish(decision.run_id, "decision_feedback", payload)
+        return payload
 
     def start_run(self, run_id: str, task: str, agent: str = "agent", trusted_agents: list[str] | None = None,
                   delegated_budget_inr: float | None = None, record: bool = True) -> "RunSession":
@@ -224,6 +258,10 @@ class RunSession:
             rr = evaluate(action, self.ctx)
         spec = self.k.policy.tools.get(tool)
         side_effect = spec is None or (spec.kind not in {"read", "memory_read"} and spec.risk != "low")
+        if self.k.paused and (spec is None or spec.kind not in {"read", "memory_read"}):
+            rr.findings.append(self._finding("rogue.paused", "critical", "ASI10",
+                                             "All agents are paused by the operator. Nothing with a side effect runs "
+                                             "until Kavach is resumed.", tool))
         primary = primary_destinations(rr.destinations)
         trusted = (list(self.k.policy.trusted_destinations) + self.mandate.destinations
                    + [self.k.policy.expand(x) for x in (spec.allow_recipients if spec else [])]
@@ -443,6 +481,8 @@ class RunSession:
             s.blocked += 1
         if any(f.rule.startswith("egress.") and f.severity == "critical" for f in decision.findings):
             s.leaks_prevented += 1
+        if any(f.rule == "egress.canary" for f in decision.findings):
+            s.canaries_tripped += 1
         if rr.amount and any(f.rule.startswith(("spend.", "destination.")) for f in decision.findings):
             s.money_saved_inr += rr.amount
         for f in decision.findings:

@@ -186,7 +186,15 @@ def evaluate(action: Action, ctx: RuleContext) -> RuleResult:
     # 5. personal data leaving -----------------------------------------------------------------------------------
     primary = _primary(dests)
     untrusted_dest = not allowed(trusted, primary)
+    if side_effect:
+        for s, how in ctx.vault.canaries_in(action.args):
+            res.add("egress.canary", "critical", "ASI10",
+                    f"This request carries your {s.label}, a decoy no legitimate task uses: the agent was manipulated "
+                    f"into sending data it did not need ({how}).", data=s.label, encoding=how)
     for s in ctx.vault.handles_in(action.args):
+        if s.canary:
+            res.withheld.append(s)
+            continue
         permitted = p.data_allowed(s.kind) + s.allowed_destinations
         if primary and permitted and allowed(permitted, primary):
             res.rehydrate.append(s)
@@ -201,6 +209,8 @@ def evaluate(action: Action, ctx: RuleContext) -> RuleResult:
                     f"Your {s.label} will be left out: {', '.join(_value(d) for d in primary) or 'this tool'} "
                     f"is not approved to receive it.", data=s.label)
     for s, how in ctx.vault.laundered_in(action.args):
+        if s.canary:
+            continue   # already reported as egress.canary
         permitted = p.data_allowed(s.kind) + s.allowed_destinations
         if primary and permitted and allowed(permitted, primary):
             continue

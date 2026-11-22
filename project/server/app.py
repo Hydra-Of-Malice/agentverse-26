@@ -142,6 +142,16 @@ CHECK_ARGS_LIMIT = 20_000
 CHECK_OBSERVED_LIMIT = 50_000
 
 
+class GuardRequest(BaseModel):
+    paused: bool
+    reason: str = Field(default="", max_length=200)
+
+
+class FeedbackRequest(BaseModel):
+    correct: bool
+    note: str = Field(default="", max_length=500)
+
+
 def _scenario(scenario_id: str):
     sc = BY_ID.get(scenario_id)
     if sc is None:
@@ -271,6 +281,28 @@ async def rules() -> list[dict[str, Any]]:
     for rule in out:
         rule["policy_line"] = kavach.policy.line_of(rule["policy_ref"]) if rule["policy_ref"] and "{" not in rule["policy_ref"] else None
     return out
+
+
+@app.get("/api/guard")
+async def guard() -> dict[str, Any]:
+    return kavach.guard_state()
+
+
+@app.post("/api/guard")
+async def set_guard(req: GuardRequest) -> dict[str, Any]:
+    """The kill switch. While paused, every side-effecting tool call is blocked; reads still run."""
+    if PUBLIC:
+        raise HTTPException(403, "The kill switch is disabled in the public demo. Run Kavach locally to use it.")
+    return kavach.pause(req.reason.strip()) if req.paused else kavach.resume()
+
+
+@app.post("/api/decisions/{decision_id}/feedback")
+async def decision_feedback(decision_id: str, req: FeedbackRequest) -> dict[str, Any]:
+    try:
+        kavach.record_feedback(decision_id, req.correct, req.note.strip())
+    except KeyError:
+        raise HTTPException(404, "unknown decision") from None
+    return {"ok": True}
 
 
 @app.get("/api/approvals")
