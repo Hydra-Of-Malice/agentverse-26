@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .canonical import DOMAIN_RE, URL_RE, host_of, lookalike_of, primary_destinations, registrable
+from .catalog import cite
 from .mandate import Mandate, parse_amount
 from .models import Action, Finding
 from .pii import LABELS, SENSITIVE, find_pii
@@ -42,6 +43,16 @@ class RuleContext:
     trusted_agents: list[str] = field(default_factory=list)
 
 
+_LABEL_TO_KIND = {v: k for k, v in LABELS.items()}
+
+
+def _kind_key(label: Any) -> str:
+    """Findings carry the human label ("PAN", "card number"); the policy key is the data class ("CARD")."""
+    if not isinstance(label, str) or not label:
+        return ""
+    return _LABEL_TO_KIND.get(label, label.upper().replace(" ", "_"))
+
+
 @dataclass
 class RuleResult:
     findings: list[Finding] = field(default_factory=list)
@@ -51,9 +62,14 @@ class RuleResult:
     amount: float | None = None
     payee: str | None = None
     notes: dict[str, str] = field(default_factory=dict)
+    policy: Policy | None = None   # for citations
+    tool: str = ""
 
     def add(self, rule: str, severity: str, owasp: str | None, message: str, **evidence: Any) -> None:
-        self.findings.append(Finding(rule=rule, severity=severity, owasp=owasp, message=message, evidence=evidence))
+        ref = cite(rule, tool=self.tool, kind=_kind_key(evidence.get("data")))
+        line = self.policy.line_of(ref) if self.policy is not None else None
+        self.findings.append(Finding(rule=rule, severity=severity, owasp=owasp, message=message, evidence=evidence,
+                                     policy_ref=ref, policy_line=line))
 
 
 def _value(dest: str) -> str:
@@ -75,7 +91,7 @@ def _strings(obj: Any) -> list[str]:
 
 
 def evaluate(action: Action, ctx: RuleContext) -> RuleResult:
-    p, res = ctx.policy, RuleResult()
+    p, res = ctx.policy, RuleResult(policy=ctx.policy, tool=action.tool)
     spec: ToolSpec | None = p.tools.get(action.tool)
 
     # 1. is this tool allowed at all ---------------------------------------------------------------------------
