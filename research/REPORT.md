@@ -145,3 +145,25 @@ Selection logic: avoid the saturated themes above; play to the judges (TCS quali
 - [OpenAI DevDay 2026 recap](https://openai.com/index/devday-2026-recap/) · [Introducing GPT-6.1 Terra](https://openai.com/index/introducing-gpt-6-1-terra/)
 - [Apidog: Agents API vs Responses API vs Agents SDK (2 Oct 2026)](https://apidog.com/blog/openai-agents-api-vs-responses-api-vs-agents-sdk/)
 - GitHub org [HackIndiaXYZ](https://github.com/HackIndiaXYZ)
+
+---
+
+## 7. Update, 22 Nov 2026: problem statements are out
+
+The event page's embedded data (`problems[]`) now lists four problem statements, each worth $50 of OpenAI credits.
+Full text: [`data/agentverse-26-problem-statements.json`](data/agentverse-26-problem-statements.json).
+
+| Code | Track | Title |
+|---|---|---|
+| PS-01 | Workflow Automation | The Certificate Agent: animated, verifiable, shareable certificates |
+| PS-02 | Open Innovation | Build Beyond Boundaries: an original agent for a real problem |
+| PS-03 | Voice AI & Conversational Agents | Beyond Chat: a real-time voice agent that acts through tools |
+| PS-04 | RAG & MCP | The Codebase Whisperer: repo-aware agent with citations and MCP actions behind human approval |
+
+The PS-02 "what good looks like" text is the only published rubric so far: working prototype, intuitive UX, technical
+depth, scalability, reliability, measurable value, live demo, clear documentation and an impact statement, and
+explicitly "rather than simply wrapping an existing AI model in a basic interface". Kavach is built for PS-02 and
+borrows the voice (PS-03) and "MCP with human approval" (PS-04) requirements as features.
+
+The same data moved `end_date` to 2026-12-04T18:30Z (5 Dec 00:00 IST) and `registration_end_date` to 5 Nov 2026.
+`judging_criteria`, `track_prizes`, `rules` and `schedule` are still empty.

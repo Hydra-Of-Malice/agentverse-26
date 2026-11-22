@@ -4,7 +4,7 @@ Checked 2026-10-29. Sources: event page, hackindia.org/terms, /code-of-conduct, 
 
 ## Event-specific (VERIFIED from event page)
 - Online/virtual; entry fee INR 100/member; registration closed 26 Oct 2026.
-- Hacking 30 Oct 2026 00:08 IST -> 30 Nov 2026 00:08 IST.
+- Hacking 30 Oct 2026 00:08 IST -> 5 Dec 2026 00:00 IST (page data on 22 Nov 2026; the page said 30 Nov until mid-November).
 - Eligibility FAQ: "Developers, students, AI enthusiasts, and builders interested in creating AI agents are welcome."
 - Certificate: possible, "subject to applicable participation requirements".
 - SHARP tokens: "earned through eligible participation, contribution, and engagement".
@@ -25,7 +25,7 @@ Respectful/inclusive conduct across all platforms (Discord, Slack, social, email
 ## UNVERIFIED / NOT PUBLISHED (ask organizers)
 - Submission platform, format, required artifacts (repo / video / deck / demo link), and exact deadline time.
 - Judging criteria and rounds (FAQ lists "What are the judging criteria?" but answer not visible).
-- Tracks and problem statements ("releasing soon").
+- ~~Tracks and problem statements ("releasing soon")~~ Published 22 Nov check: PS-01 Workflow Automation, PS-02 Open Innovation, PS-03 Voice AI, PS-04 RAG & MCP (docs/EVENT_NOTES.md). Kavach fits PS-02.
 - Whether pre-existing code is allowed (FAQ lists the question; answer not visible). Safe default: start fresh after 30 Oct 00:08 IST, commit openly, disclose any libraries.
 - How/when $50 OpenAI credits are issued; what "eligible" means; whether per team or per member.
 - Max team size for this event; whether solo allowed.

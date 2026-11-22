@@ -19,6 +19,6 @@ export const LINKS = {
   pallab: "https://github.com/PDGamerSG",
 };
 
-/** Hacking window, from the official event page (IST). */
+/** Hacking window, from the official event page (IST). The end moved from 30 Nov to 5 Dec in the page data (checked 22 Nov 2026). */
 export const HACK_START = new Date("2026-10-30T00:08:00+05:30");
-export const HACK_END = new Date("2026-11-30T00:08:00+05:30");
+export const HACK_END = new Date("2026-12-05T00:00:00+05:30");

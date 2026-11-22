@@ -1,6 +1,6 @@
 # TASKS - AgentVerse '26 (all times IST)
 
-Hacking: 30 Oct 2026 00:08 -> 30 Nov 2026 00:08 (page-stated). Treat the real submission deadline as UNVERIFIED; aim to submit by 28 Nov to be safe.
+Hacking: 30 Oct 2026 00:08 -> 5 Dec 2026 00:00 (page data `end_date`, checked 22 Nov 2026; it was 30 Nov until mid-November). Treat the real submission deadline as UNVERIFIED; aim to submit by 2 Dec to be safe. Problem statements PS-01..PS-04 are now published (see docs/EVENT_NOTES.md); Kavach goes under PS-02 Open Innovation.
 
 ## Before kickoff (by 29 Oct)
 - [ ] Confirm you are registered + INR 100 paid (check confirmation email / hackindia.org profile / the /teams page). Registration closed 26 Oct.
@@ -34,8 +34,8 @@ Hacking: 30 Oct 2026 00:08 -> 30 Nov 2026 00:08 (page-stated). Treat the real su
 - [ ] 23-25 Nov: README, architecture diagram, demo video (record 2-3 min), screenshots, slides/pitch.
 - [ ] 26 Nov: confirm submission format/platform and deadline with organizers.
 - [ ] 28 Nov: SUBMIT (buffer 2 days).
-- [ ] 29-30 Nov: fix submission issues only; ensure repo/demo links live.
-- [ ] 30 Nov 00:08: hacking ends (page-stated).
+- [ ] 29 Nov - 2 Dec: submit; then fix submission issues only; ensure repo/demo links live.
+- [ ] 5 Dec 00:00: hacking ends (page data, checked 22 Nov).
 
 ## After
 - [ ] Watch for results ("after judging", no date); prep for National Finale in Delhi NCR if shortlisted.
