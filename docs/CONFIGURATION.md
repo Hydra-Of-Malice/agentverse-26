@@ -20,7 +20,10 @@ Sources: [environment loader](../project/kavach/llm.py#L18), [server startup](..
 | `KAVACH_DATA` | `project/data`; Docker sets `/data` | Audit, signing key, Telegram pairing and runtime evaluation files |
 | `KAVACH_SECRET` | Generated private key persisted with audit logs | HMAC signing material; preserve the generated file or provide a stable private value |
 | `KAVACH_OFFLINE` | `0` | `1` disables model calls even when credentials are present |
-| `KAVACH_PUBLIC` | `0` | `1` forces offline mode, disables Telegram and makes policy read-only; web approvals still work |
+| `KAVACH_PUBLIC` | `0` | `1` is the public demo: visitors get the scripted agent, web approvals and a read-only policy; the operator token lifts those limits per caller |
+| `KAVACH_OPERATOR_TOKEN` | Unset | Secret that unlocks the public demo for whoever presents it (`X-Kavach-Operator` header, `Authorization: Bearer`, or the dashboard's Operator button): live model agent, kill switch, policy edits, live evaluations, Telegram pairing code. Unset means nothing unlocks |
+| `KAVACH_PUBLIC_MODEL_RUNS` | `0` | Live-model runs visitors may start per UTC day in the public demo when a key is set; `0` keeps them operator-only. A comparison counts two |
+| `KAVACH_MODEL_DAILY_CALLS` | `2000` | Reviewer-judge calls allowed per UTC day across the server; past it the judge abstains and `GET /api/health` reports why. `0` removes the cap |
 | `KAVACH_MAX_ACTIVE_RUNS` | `8`, minimum `2` | Running or approval-waiting runs allowed at once; comparison needs two slots |
 | `KAVACH_CORS_ORIGINS` | Empty | Extra comma-separated browser origins allowed to read the API; local dashboard origins are already included |
 
@@ -42,13 +45,13 @@ CORS does not authenticate callers. Persist `/data` when hosting the container, 
 
 Sources: [example settings](../project/.env.example), [provider and model selection](../project/kavach/llm.py#L28).
 
-Azure takes precedence when both its endpoint and key are present. Model names must be available to your account; Azure values are deployment names. `GET /api/health` reports the provider, model IDs and the last probe error. Model calls can incur provider charges. Public or offline mode disables them.
+Azure takes precedence when both its endpoint and key are present. Model names must be available to your account; Azure values are deployment names. `GET /api/health` reports the provider, model IDs, the last probe error and today's call count against `KAVACH_MODEL_DAILY_CALLS`. Model calls can incur provider charges. Offline mode disables them; in public mode the reviewer judge runs for everyone while the live agent is limited to the operator and the visitor allowance.
 
 ## Telegram settings
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `TELEGRAM_BOT_TOKEN` | Unset | Enables the approval worker outside public mode |
+| `TELEGRAM_BOT_TOKEN` | Unset | Enables the approval worker in every mode; in the public demo the pairing code is shown only to the operator |
 | `TELEGRAM_CHAT_ID` | Unset | Optionally preselects the authorized chat instead of pairing |
 
 Create a bot through Telegram's BotFather, set its token in the server environment, and restart. Open **Integrate** in the dashboard for the pairing code, then send `/start <code>` to the bot. Pairing persists in `KAVACH_DATA/telegram.json`.

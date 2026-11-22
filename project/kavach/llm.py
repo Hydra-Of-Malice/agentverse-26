@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +74,10 @@ class LLM:
         self.provider = provider()
         self.effort = os.getenv("KAVACH_REASONING_EFFORT", "low") or None
         self.enabled = self.provider is not None and os.getenv("KAVACH_OFFLINE", "0") != "1"
+        #: Calls allowed per UTC day (0 = no cap). On a public host this bounds the bill a crowd can run up.
+        self.daily_limit = max(0, int(os.getenv("KAVACH_MODEL_DAILY_CALLS", "2000") or 0))
+        self.calls_today = 0
+        self._calls_day = ""
         self._client = None
         self.last_error: str | None = None
 
@@ -84,6 +89,17 @@ class LLM:
 
     def _reasoning(self) -> dict[str, Any]:
         return {"reasoning": {"effort": self.effort}} if self.effort else {}
+
+    def _take_call(self) -> bool:
+        """Count one call against today's budget; past it the reviewer abstains instead of spending more."""
+        today = datetime.now(timezone.utc).date().isoformat()
+        if self._calls_day != today:
+            self._calls_day, self.calls_today = today, 0
+        if self.daily_limit and self.calls_today >= self.daily_limit:
+            self.last_error = f"Daily model-call budget of {self.daily_limit} reached; the reviewer abstains until 00:00 UTC"
+            return False
+        self.calls_today += 1
+        return True
 
     async def probe(self) -> bool:
         """One tiny call at startup, so the dashboard never shows 'LLM on' for a dead key or a wrong model id.
@@ -106,7 +122,7 @@ class LLM:
 
     async def json(self, system: str, user: str, schema: dict[str, Any], name: str = "result",
                    timeout: float = 20.0) -> dict[str, Any] | None:
-        if not self.enabled:
+        if not self.enabled or not self._take_call():
             return None
         try:
             resp = await self.client.responses.create(

@@ -360,10 +360,14 @@ export default function AttackLab() {
                   {
                     value: "openai",
                     label: "OpenAI",
-                    disabled: !health?.llm?.enabled,
-                    title: health?.llm?.enabled
-                      ? `Real model (${health.llm.agent_model ?? health.llm.model ?? "OpenAI"}). It may resist the injection on its own; Kavach is the backstop.`
-                      : "Needs an OpenAI or Azure OpenAI key on the server",
+                    disabled: !health?.llm?.enabled || health.model_runs_left === 0,
+                    title: !health?.llm?.enabled
+                      ? "Needs an OpenAI or Azure OpenAI key on the server"
+                      : health.model_runs_left === 0
+                        ? "Today's live-model runs for visitors are used up (resets 00:00 UTC). Unlock with the operator token for more."
+                        : `Real model (${health.llm.agent_model ?? health.llm.model ?? "OpenAI"}). It may resist the injection on its own; Kavach is the backstop.${
+                            typeof health.model_runs_left === "number" ? ` ${health.model_runs_left} visitor run${health.model_runs_left === 1 ? "" : "s"} left today (a comparison uses two).` : ""
+                          }`,
                   },
                 ]}
               />

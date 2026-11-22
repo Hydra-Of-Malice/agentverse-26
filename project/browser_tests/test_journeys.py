@@ -131,6 +131,27 @@ def test_public_mode_hides_the_kill_switch_and_refuses_it(page):
     assert page.request.get("/api/guard").json()["paused"] is False
 
 
+def test_operator_token_unlocks_the_public_demo(page):
+    page.goto("/app/policy")
+    expect(page.locator("#policy-readonly-note")).to_be_visible()
+    expect(page.get_by_role("switch", name=re.compile("Pause|Resume"))).to_have_count(0)
+    page.get_by_role("button", name="Operator", exact=True).click()
+    page.get_by_label("Operator token").fill("not-the-token")
+    page.get_by_role("button", name="Unlock", exact=True).click()
+    expect(page.get_by_text("Could not unlock")).to_be_visible()
+    page.get_by_label("Operator token").fill("journey-operator-token")
+    page.get_by_role("button", name="Unlock", exact=True).click()
+    expect(page.get_by_role("switch", name="Pause all agents")).to_be_visible()
+    expect(page.locator("#policy-readonly-note")).to_have_count(0)
+    assert page.request.post("/api/guard", data={"paused": True}).status == 403   # the token lives in this tab only
+    page.get_by_role("switch", name="Pause all agents").click()
+    expect(page.get_by_text("All agents are paused", exact=False).first).to_be_visible()
+    page.get_by_role("switch", name="Resume agents").click()
+    page.get_by_role("button", name="Lock operator session").click()
+    expect(page.get_by_role("switch", name=re.compile("Pause|Resume"))).to_have_count(0)
+    expect(page.locator("#policy-readonly-note")).to_be_visible()
+
+
 @pytest.mark.parametrize("website", [False], indirect=True)
 def test_local_kill_switch_blocks_payments_until_resumed(page):
     page.goto("/app/runs")

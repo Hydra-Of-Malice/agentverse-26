@@ -281,8 +281,10 @@ pairing, and runtime evaluation reports persist there; live runs, approvals, vau
 remain in memory. Configure `KAVACH_SECRET` yourself only when provisioning a stable private key, and preserve
 the generated `data/audit/.signing-key` if no explicit key is supplied.
 
-`render.yaml` (repo root) is a Render blueprint: one Docker service with `KAVACH_PUBLIC=1`, meaning the scripted
-agent only, no model calls or keys, no phone approvals, and a read-only policy. In Render: New → Blueprint → this repo.
+`render.yaml` (repo root) is a Render blueprint: one Docker service with `KAVACH_PUBLIC=1`, meaning visitors get the
+scripted agent, web approvals and a read-only policy. In Render: New → Blueprint → this repo. Then, in the service's
+Environment tab, set `OPENAI_API_KEY` (live model and judge), `KAVACH_OPERATOR_TOKEN` (the dashboard's Operator button
+unlocks the kill switch, policy edits and the live model), `TELEGRAM_BOT_TOKEN` and `KAVACH_WEBHOOK_URL` as wanted.
 Any Docker host works the same way:
 `docker build -t kavach project && docker run -p 8765:8765 -e KAVACH_PUBLIC=1 kavach`.
 

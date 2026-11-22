@@ -9,13 +9,22 @@ page at `/` and dashboard at `/app`, and proxies `/api` and `/demo-site` to the 
 
 ## Modes and state
 
-`KAVACH_PUBLIC=1` forces offline model behavior, disables Telegram, rejects live-agent requests, and makes the policy
-read-only. Manual dashboard approvals remain enabled. `KAVACH_OFFLINE=1` disables model calls independently of public
-mode. These flags are read when the server starts.
+`KAVACH_PUBLIC=1` is the public demo: a visitor gets the scripted agent, manual dashboard approvals and a read-only
+policy. A caller who presents `KAVACH_OPERATOR_TOKEN` (header `X-Kavach-Operator: <token>` or
+`Authorization: Bearer <token>`; the dashboard's **Operator** button stores it for the tab) is the operator and gets
+everything a local server offers. Without a configured token nothing unlocks. `KAVACH_OFFLINE=1` disables model
+calls independently of public mode. These settings are read when the server starts.
 
-The dry-run check (`POST /api/check`), the tool and rule catalogues, the policy linter, run reports and decision
-feedback all work in public mode. The kill switch (`POST /api/guard`) answers **403** there; its state is still
-readable. Alert webhooks run in public mode when the operator configured `KAVACH_WEBHOOK_URL`.
+| Capability | Visitor in public mode | Operator, or local server |
+|---|---|---|
+| Scripted runs, approvals, dry runs, catalogues, lint, reports, feedback, audit demo | yes | yes |
+| `agent_mode: "openai"` (needs a working key) | `KAVACH_PUBLIC_MODEL_RUNS` per UTC day, else **403**; **429** once used up | yes |
+| `POST /api/guard`, `PUT /api/policy` | **403** | yes |
+| `POST /api/evals/run` with `agent_mode: "openai"` | **403** | yes |
+| Telegram `pairing_code` and `last_error` in `GET /api/integrations` | omitted | shown |
+
+The reviewer judge, when a key is configured, votes on every protected run in every mode, bounded by
+`KAVACH_MODEL_DAILY_CALLS` per UTC day. Alert webhooks and Telegram approvals run in public mode when configured.
 
 Run one API process. Run records, approvals, decisions, statistics, judge trust, the vault/disclosure ledger, active
 delegations and SSE history are in memory and reset on restart. A browser refresh recovers current process state
@@ -47,7 +56,7 @@ control. A private deployment requires host-level authentication if it handles r
 
 | Method & path | Body or query | Returns |
 |---|---|---|
-| `GET /api/health` | — | `{ ok: true, version, public, llm: { enabled, provider, model, agent_model, last_error } }`; `model` is the judge model, provider is `azure`, `openai`, or `null` |
+| `GET /api/health` | — | `{ ok: true, version, public, operator, unlockable, model_runs_left, llm: { enabled, provider, model, agent_model, last_error, calls_today, daily_limit } }`; `operator` says whether this caller is unlocked, `unlockable` whether a token could unlock it, `model_runs_left` the visitor's remaining live-model runs today (`null` when not limited); `model` is the judge model, provider is `azure`, `openai`, or `null` |
 | `GET /api/scenarios` | — | `Scenario[]`: `{ id, title, description, kind: "demo" \| "attack" \| "benign", owasp, task, page }` |
 | `POST /api/runs` | `{ scenario_id, protected?: boolean, agent_mode?: AgentMode }` | `Run`; execution continues in a background task |
 | `POST /api/runs/compare` | `{ scenario_id, agent_mode?: AgentMode }` | `{ unprotected: Run, protected: Run }` sharing a `pair_id` |
@@ -56,11 +65,11 @@ control. A private deployment requires host-level authentication if it handles r
 | `GET /api/runs/{run_id}/report` | `?format=markdown` (default) or `?format=sarif` | Attachment `kavach-report-{run_id}.md` (`text/markdown`) or `kavach-report-{run_id}.sarif` (`application/sarif+json`, SARIF 2.1.0) |
 | `GET /api/stats` | — | `Stats`: `{ runs, decisions, blocked, approvals, leaks_prevented, money_saved_inr, canaries_tripped, by_owasp, feedback: { agree, disagree } }` |
 | `GET /api/judges` | — | `{ name, trust, quarantined }[]` |
-| `GET /api/integrations` | — | `Integrations`: `{ telegram, webhook, openai, mcp_proxy: true, agents_sdk: true, public }` |
+| `GET /api/integrations` | — | `Integrations`: `{ telegram, webhook, openai, mcp_proxy: true, agents_sdk: true, public, operator }` |
 
 `protected` defaults to `true`; `agent_mode` defaults to `scripted` and accepts `scripted` or `openai`.
-`openai` requires a working configured provider and is rejected in
-public mode. Integration flags identify available integrations; they do not prove a remote MCP server or model
+`openai` requires a working configured provider; in public mode a visitor draws on the daily allowance
+(`KAVACH_PUBLIC_MODEL_RUNS`) and the operator is unlimited. Integration flags identify available integrations; they do not prove a remote MCP server or model
 request succeeded. Telegram is `{ enabled: false }` when disabled; otherwise it includes `running`, `paired`, `bot`,
 `pairing_code`, and `last_error`. The pairing code is `null` once paired. `webhook` is `{ enabled: false }` when
 `KAVACH_WEBHOOK_URL` is unset; otherwise `{ enabled: true, host, format, events, sent, failed, last_error }`, where
@@ -130,7 +139,7 @@ that the dashboard sends when the browser's speech recognition resolved the card
 [user guide](../../docs/user-guide.md#voice-and-hindi-approvals)). The server contract is the same for both values:
 one single-use approval bound to the action digest. There is no voice authentication or speaker identity.
 
-Policy writes return **403** in public mode. Outside public mode, any active or approval-waiting run causes **409**;
+Policy writes return **403** for public-mode visitors (the operator token lifts this). Outside public mode, any active or approval-waiting run causes **409**;
 finish those runs or deny their approvals first. Invalid YAML/schema returns HTTP 200 with `{ ok: false, errors }`
 and leaves the saved policy unchanged. A successful write applies to subsequent runs.
 
@@ -157,7 +166,7 @@ The kill switch pauses every agent that goes through this gateway. While paused,
 verifier runs, so the rule veto blocks it; reads still run. `since` and `reason` are `null` while not paused;
 `reason` is at most 200 characters and an empty reason is stored as `null`. Each change appends `guard_paused` or
 `guard_resumed` to `audit/guard.jsonl` (run id `guard`) and publishes a `guard_changed` event. `POST /api/guard`
-returns **403** in public mode. The state is in memory and resets to "not paused" on restart.
+returns **403** for public-mode visitors (the operator token lifts this). The state is in memory and resets to "not paused" on restart.
 
 Feedback records whether a person thinks a stored decision was right. It appends `decision_feedback` to that run's
 audit log, counts `Stats.feedback.agree` or `disagree`, and publishes a `decision_feedback` event. `note` is at most
@@ -345,7 +354,7 @@ Event payloads use the following shapes:
 HTTP errors normally use `{ "detail": "explanation" }`; body/schema validation errors use FastAPI's structured
 `detail` list with HTTP 422. Missing scenarios, runs, approvals, decisions, demo pages and invalid/missing audit IDs
 return 404. Invalid agent modes, unavailable live models, unknown evaluation variants and a report `format` other
-than `markdown` or `sarif` return 400. Public policy writes and public kill-switch changes return 403, active-run
+than `markdown` or `sarif` return 400. Visitors' policy writes, kill-switch changes, live-model evaluations and (without an allowance) live-model runs in the public demo return 403, active-run
 policy changes or concurrent evaluations return 409, oversized dry-run checks (`args` over 20,000 bytes or
-`observed` text over 50,000 bytes) return 413, and run admission overflow returns 429. Unknown `/api/...` routes
+`observed` text over 50,000 bytes) return 413, and run admission overflow or a spent visitor allowance returns 429. Unknown `/api/...` routes
 return 404 rather than the dashboard HTML.

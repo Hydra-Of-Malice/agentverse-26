@@ -36,6 +36,7 @@ def website(tmp_path_factory, request):
     listener.bind(("127.0.0.1", 0))
     origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
     env.update({"KAVACH_PUBLIC": "1" if getattr(request, "param", True) else "0", "KAVACH_OFFLINE": "1", "KAVACH_DATA": str(work / "data"),
+                "KAVACH_OPERATOR_TOKEN": "journey-operator-token",
                 "KAVACH_POLICY": str(policy), "KAVACH_TEST_LANDING": str(landing),
                 "KAVACH_TEST_DASHBOARD": str(dashboard), "PYTHONPATH": str(ROOT)})
     log = (work / "server.log").open("w")

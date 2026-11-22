@@ -14,8 +14,10 @@
    required account or an assumed deployment blocker. This offline QA pass did not deploy or probe external hosts.
 5. **Optional real integrations.** An operator must verify working OpenAI/Azure credentials for live mode and, if
    wanted, create/configure a Telegram bot and pair a chat. A token is not needed for the public scripted demo.
-   Put secrets only in the ignored `.env` or host secret settings. Offline tests use local doubles and do not prove
-   the current account, bot token or remote delivery works.
+   Put secrets only in the ignored `.env` or host secret settings (Render: service → Environment, the keys listed
+   in `render.yaml`). Since 22 November 2026 the hosted demo accepts the same secrets: `KAVACH_OPERATOR_TOKEN`
+   unlocks the live model, kill switch, policy edits and Telegram pairing for the team on the public URL. Offline
+   tests use local doubles and do not prove the current account, bot token or remote delivery works.
 
 ## Agreed scope and remaining boundaries
 
@@ -23,7 +25,7 @@
 |---|---|
 | Models | `.env.example` selects `gpt-6.1-sol` for `KAVACH_AGENT_MODEL` and `gpt-5.6-sol` for `KAVACH_JUDGE_MODEL`. Unset agent/judge overrides fall back to `KAVACH_MODEL` (default `gpt-5.6-sol`). Azure takes precedence when fully configured; local offline mode needs no key. Checked-in model benchmarks are historical evidence. |
 | Hosting | Existing Vercel landing/dashboard plus Lightsail API configuration; Render/Docker alternative available. One API process is required. |
-| Public mode | `KAVACH_PUBLIC=1`: scripted runs, no model calls or Telegram worker, read-only policy, manual web approvals still enabled. |
+| Public mode | `KAVACH_PUBLIC=1`: visitors get scripted runs, manual web approvals and a read-only policy; a configured `KAVACH_OPERATOR_TOKEN` unlocks everything per caller, `KAVACH_PUBLIC_MODEL_RUNS` gives visitors a daily live-model allowance, `KAVACH_MODEL_DAILY_CALLS` caps judge calls. The free Render instance has no disk, so edits and logs reset on deploy. |
 | Identity and demo data | Synthetic traveler profile with checksum-valid test identifiers. It is not a real payment, mail, or booking integration. |
 | Telegram | Local fake-Bot-API coverage includes pairing, same-chat authorization, approval/denial, pending delivery and expiry. Real delivery remains an operator check. |
 | Voice | Spoken read-back uses the browser's speech synthesis and on-screen buttons. No microphone command flow or voice authentication is implemented. |

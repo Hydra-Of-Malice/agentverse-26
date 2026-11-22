@@ -156,8 +156,19 @@ export interface RunCompletedData { run: Run }
 export interface Health {
   ok: true;
   version: string;
-  public?: boolean; // hosted public demo: scripted agent only, read-only policy
-  llm: { enabled: boolean; model: string | null; provider?: "azure" | "openai" | null; agent_model?: string | null; last_error?: string | null };
+  public?: boolean; // hosted public demo: visitors get the scripted agent and a read-only policy
+  operator?: boolean; // this caller presented the operator token (always true outside public mode)
+  unlockable?: boolean; // public demo with an operator token configured, and this caller has not presented it
+  model_runs_left?: number | null; // live-model runs a visitor may still start today; null when not limited
+  llm: {
+    enabled: boolean;
+    model: string | null;
+    provider?: "azure" | "openai" | null;
+    agent_model?: string | null;
+    last_error?: string | null;
+    calls_today?: number;
+    daily_limit?: number;
+  };
 }
 
 /** Extra beyond docs/API.md: GET /api/integrations. */
@@ -172,6 +183,7 @@ export interface Integrations {
   };
   openai: boolean;
   public?: boolean;
+  operator?: boolean;
   webhook?: {
     enabled: boolean;
     host?: string;

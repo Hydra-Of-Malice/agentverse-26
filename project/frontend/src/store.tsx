@@ -88,6 +88,10 @@ interface Ctx {
   /** The kill switch: null until known. */
   guard: GuardState | null;
   setGuard: (paused: boolean, reason?: string) => Promise<void>;
+  /** Public demo and this tab has not presented the operator token: no kill switch, policy edits or live model. */
+  locked: boolean;
+  unlock: (token: string) => Promise<boolean>;
+  lock: () => Promise<void>;
   onEvent: (fn: (e: KavachEvent) => void) => () => void;
   toasts: Toast[];
   toast: (t: Omit<Toast, "id">) => void;
@@ -338,6 +342,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [toast],
   );
 
+  const locked = !!health?.public && !health?.operator;
+  const unlock = useCallback(
+    async (token: string) => {
+      try {
+        setHealth(await api.unlock(token));
+        toast({ tone: "safe", title: "Operator session unlocked", body: "Kill switch, policy edits and the live model are yours in this tab." });
+        return true;
+      } catch (e: any) {
+        toast({ tone: "danger", title: "Could not unlock", body: e?.message ?? String(e) });
+        return false;
+      }
+    },
+    [toast],
+  );
+  const lock = useCallback(async () => {
+    try {
+      setHealth(await api.lock());
+    } catch {
+      /* the next health poll corrects the view */
+    }
+  }, []);
+
   const value = useMemo<Ctx>(
     () => ({
       ready,
@@ -359,12 +385,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshApprovals,
       guard,
       setGuard,
+      locked,
+      unlock,
+      lock,
       onEvent,
       toasts,
       toast,
       dismissToast,
     }),
-    [ready, mode, reason, health, backendUp, liveAvailable, stream, streamEpoch, syncTick, polling, lastSyncAt, pending, dock, openDock, closeDock, resolve, refreshApprovals, guard, setGuard, onEvent, toasts, toast, dismissToast],
+    [ready, mode, reason, health, backendUp, liveAvailable, stream, streamEpoch, syncTick, polling, lastSyncAt, pending, dock, openDock, closeDock, resolve, refreshApprovals, guard, setGuard, locked, unlock, lock, onEvent, toasts, toast, dismissToast],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

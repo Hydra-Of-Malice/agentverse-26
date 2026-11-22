@@ -9,3 +9,7 @@ import "./styles/light.css";
 import { App } from "./App";
 
 createRoot(document.getElementById("root")!).render(<App />);
+
+// The demo API runs on an instance that sleeps when idle. Warm it while the visitor reads, so the dashboard and
+// the Playground answer at once when they click through. A missing /api (static preview) is simply ignored.
+void fetch("/api/health", { cache: "no-store" }).catch(() => {});

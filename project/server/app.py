@@ -5,10 +5,12 @@ Run:  python -m server.app        (http://localhost:8765)
 from __future__ import annotations
 
 import asyncio
+import hmac
 import html
 import json
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Literal
@@ -40,15 +42,20 @@ DIST = ROOT / "frontend" / "dist"
 EVAL_RESULTS = ROOT / "evals" / "results"
 
 
-#: Public demo (a hosted link anyone can open): no model calls, no phone approvals, read-only policy.
+#: Public demo (a hosted link anyone can open): visitors get the scripted agent, web approvals and a read-only
+#: policy. An operator who presents KAVACH_OPERATOR_TOKEN (header `X-Kavach-Operator`, or `Authorization: Bearer`)
+#: gets everything a local server offers: the live model agent, the kill switch, policy edits, live evaluations
+#: and the Telegram pairing code. Set KAVACH_OFFLINE=1 as well to run a public demo with no model calls at all.
 PUBLIC = os.getenv("KAVACH_PUBLIC", "0") == "1"
-if PUBLIC:
-    os.environ["KAVACH_OFFLINE"] = "1"
+OPERATOR_TOKEN = os.getenv("KAVACH_OPERATOR_TOKEN", "").strip()
+#: Live-model runs that visitors may start per UTC day when a key is set (0 = operator only; a comparison is two).
+PUBLIC_MODEL_RUNS = max(0, int(os.getenv("KAVACH_PUBLIC_MODEL_RUNS", "0") or 0))
 llm = LLM()
 kavach = Kavach.from_file(POLICY_PATH, audit_dir=DATA / "audit", llm=llm, use_llm_judge=llm.enabled)
 runner = ScenarioRunner(kavach)
-telegram = None if PUBLIC else TelegramApprover.from_env(kavach, DATA)
+telegram = TelegramApprover.from_env(kavach, DATA)   # approvals reach the paired phone in every mode
 webhook = WebhookAlerter.from_env(kavach)   # one-way alerts; fine in public mode when the operator set a URL
+_public_model_runs = {"day": "", "used": 0}
 _tasks: set[asyncio.Task] = set()
 MAX_ACTIVE_RUNS = max(2, int(os.getenv("KAVACH_MAX_ACTIVE_RUNS", "8")))
 _eval_running = False
@@ -165,11 +172,49 @@ def _scenario(scenario_id: str):
     return sc
 
 
-def _mode(agent_mode: str) -> str:
+def _is_operator(request: Request) -> bool:
+    """Outside public mode whoever reaches the server runs it; in public mode only the configured token unlocks it."""
+    if not PUBLIC:
+        return True
+    if not OPERATOR_TOKEN:
+        return False
+    auth = request.headers.get("authorization", "")
+    presented = request.headers.get("x-kavach-operator") or (auth[7:] if auth[:7].lower() == "bearer " else "")
+    return bool(presented.strip()) and hmac.compare_digest(presented.strip().encode(), OPERATOR_TOKEN.encode())
+
+
+def _require_operator(request: Request, what: str) -> None:
+    if not _is_operator(request):
+        raise HTTPException(403, f"{what} is reserved for the operator in the public demo. Unlock the dashboard with "
+                                 "the operator token, or run Kavach locally.")
+
+
+def _today() -> str:
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def _public_model_runs_left() -> int:
+    if _public_model_runs["day"] != _today():
+        _public_model_runs.update(day=_today(), used=0)
+    return max(0, PUBLIC_MODEL_RUNS - _public_model_runs["used"])
+
+
+def _mode(agent_mode: str, operator: bool = True, count: int = 1) -> str:
+    """Validate the requested agent; a public visitor's live-model runs come out of the daily allowance."""
     if agent_mode not in ("scripted", "openai"):
         raise HTTPException(400, "agent_mode must be 'scripted' or 'openai'")
-    if agent_mode == "openai" and (PUBLIC or not llm.enabled):
-        raise HTTPException(400, "No working OpenAI or Azure OpenAI key, so the OpenAI agent mode is unavailable")
+    if agent_mode == "openai":
+        if not llm.enabled:
+            raise HTTPException(400, "No working OpenAI or Azure OpenAI key, so the OpenAI agent mode is unavailable")
+        if PUBLIC and not operator:
+            if PUBLIC_MODEL_RUNS == 0:
+                raise HTTPException(403, "Live-model runs are reserved for the operator in the public demo. Unlock the "
+                                         "dashboard with the operator token, or run Kavach locally with your own key.")
+            if _public_model_runs_left() < count:
+                raise HTTPException(429, f"Today's {PUBLIC_MODEL_RUNS} live-model runs for visitors are used up. "
+                                         "Scripted runs are unlimited; the allowance resets at 00:00 UTC.",
+                                    headers={"Retry-After": "3600"})
+            _public_model_runs["used"] += count
     return agent_mode
 
 
@@ -181,10 +226,14 @@ def _require_run_capacity(count: int) -> None:
 
 
 @app.get("/api/health")
-async def health() -> dict[str, Any]:
-    return {"ok": True, "version": __version__, "public": PUBLIC,
+async def health(request: Request) -> dict[str, Any]:
+    operator = _is_operator(request)
+    return {"ok": True, "version": __version__, "public": PUBLIC, "operator": operator,
+            "unlockable": PUBLIC and bool(OPERATOR_TOKEN) and not operator,
+            "model_runs_left": _public_model_runs_left() if PUBLIC and not operator and llm.enabled else None,
             "llm": {"enabled": llm.enabled, "provider": llm.provider, "model": llm.model if llm.enabled else None,
-                    "agent_model": agent_model() if llm.enabled else None, "last_error": llm.last_error}}
+                    "agent_model": agent_model() if llm.enabled else None, "last_error": llm.last_error,
+                    "calls_today": llm.calls_today, "daily_limit": llm.daily_limit}}
 
 
 @app.get("/api/scenarios")
@@ -193,20 +242,20 @@ async def scenarios() -> list[dict[str, Any]]:
 
 
 @app.post("/api/runs")
-async def start_run(req: RunRequest) -> dict[str, Any]:
+async def start_run(req: RunRequest, request: Request) -> dict[str, Any]:
     sc = _scenario(req.scenario_id)
-    mode = _mode(req.agent_mode)
     _require_run_capacity(1)
+    mode = _mode(req.agent_mode, _is_operator(request))
     run = runner.prepare(sc, req.protected, mode)
     _spawn(runner.execute(run, sc))
     return _run_view(run)
 
 
 @app.post("/api/runs/compare")
-async def compare(req: CompareRequest) -> dict[str, Any]:
+async def compare(req: CompareRequest, request: Request) -> dict[str, Any]:
     sc = _scenario(req.scenario_id)
-    mode = _mode(req.agent_mode)
     _require_run_capacity(2)
+    mode = _mode(req.agent_mode, _is_operator(request), count=2)
     pair = f"pair_{os.urandom(4).hex()}"
     unprotected = runner.prepare(sc, False, mode, pair)
     protected = runner.prepare(sc, True, mode, pair)
@@ -295,10 +344,9 @@ async def guard() -> dict[str, Any]:
 
 
 @app.post("/api/guard")
-async def set_guard(req: GuardRequest) -> dict[str, Any]:
+async def set_guard(req: GuardRequest, request: Request) -> dict[str, Any]:
     """The kill switch. While paused, every side-effecting tool call is blocked; reads still run."""
-    if PUBLIC:
-        raise HTTPException(403, "The kill switch is disabled in the public demo. Run Kavach locally to use it.")
+    _require_operator(request, "The kill switch")
     return kavach.pause(req.reason.strip()) if req.paused else kavach.resume()
 
 
@@ -324,10 +372,13 @@ async def resolve_approval(approval_id: str, req: ApprovalRequest) -> dict[str, 
 
 
 @app.get("/api/integrations")
-async def integrations() -> dict[str, Any]:
-    return {"telegram": telegram.status() if telegram else {"enabled": False},
-            "webhook": webhook.status() if webhook else {"enabled": False},
-            "openai": llm.enabled, "mcp_proxy": True, "agents_sdk": True, "public": PUBLIC}
+async def integrations(request: Request) -> dict[str, Any]:
+    operator = _is_operator(request)
+    phone = telegram.status() if telegram else {"enabled": False}
+    if not operator:  # a visitor must never learn the code that pairs a phone able to approve payments
+        phone = {k: v for k, v in phone.items() if k not in ("pairing_code", "last_error")}
+    return {"telegram": phone, "webhook": webhook.status() if webhook else {"enabled": False},
+            "openai": llm.enabled, "mcp_proxy": True, "agents_sdk": True, "public": PUBLIC, "operator": operator}
 
 
 def _audit_entries(run_id: str) -> list[dict[str, Any]]:
@@ -395,9 +446,8 @@ async def get_policy() -> dict[str, Any]:
 
 
 @app.put("/api/policy")
-async def put_policy(req: PolicyRequest) -> dict[str, Any]:
-    if PUBLIC:
-        raise HTTPException(403, "The policy is read-only in the public demo. Run Kavach locally to edit it.")
+async def put_policy(req: PolicyRequest, request: Request) -> dict[str, Any]:
+    _require_operator(request, "Editing the policy")
     if any(r["status"] in ("running", "waiting_approval") for r in runner.runs.values()):
         raise HTTPException(409, "Finish the active runs or deny their pending approvals before saving the policy. "
                                  "The saved policy applies to subsequent runs.")
@@ -500,9 +550,11 @@ async def evals_latest(variant: str = "scripted") -> Any:
 
 
 @app.post("/api/evals/run")
-async def evals_run(req: EvalRequest) -> dict[str, Any]:
+async def evals_run(req: EvalRequest, request: Request) -> dict[str, Any]:
     global _eval_running
     from evals.run_eval import run_eval
+    if req.agent_mode == "openai":  # 51 live-model runs: never from a visitor's allowance
+        _require_operator(request, "A live-model evaluation")
     mode = _mode(req.agent_mode)
     if _eval_running:
         raise HTTPException(409, "An evaluation is already running. Try again when it finishes.")

@@ -396,3 +396,64 @@ async def test_report_endpoint_formats_and_404(api_server):
     assert sarif.json()["version"] == "2.1.0" and sarif.json()["runs"][0]["results"]
     assert (await client.get(f"/api/runs/{run['id']}/report?format=pdf")).status_code == 400
     assert (await client.get("/api/runs/run_missing/report")).status_code == 404
+
+
+async def test_operator_token_unlocks_the_public_demo(api_server, monkeypatch):
+    from kavach.integrations.telegram import TelegramApprover
+
+    server, client = api_server
+    monkeypatch.setattr(server, "PUBLIC", True)
+    monkeypatch.setattr(server, "OPERATOR_TOKEN", "operator-fixture-token")
+    monkeypatch.setattr(server, "telegram", TelegramApprover(server.kavach, "123:fixture-token"))
+    policy = {"yaml": server.POLICY_PATH.read_text(encoding="utf-8")}
+    visitor = (await client.get("/api/health")).json()
+    assert visitor["public"] and visitor["operator"] is False and visitor["unlockable"] is True
+    assert (await client.post("/api/guard", json={"paused": True})).status_code == 403
+    assert (await client.put("/api/policy", json=policy)).status_code == 403
+    assert (await client.get("/api/health", headers={"X-Kavach-Operator": "wrong"})).json()["operator"] is False
+    seen = (await client.get("/api/integrations")).json()
+    assert seen["telegram"]["enabled"] and "pairing_code" not in seen["telegram"] and seen["operator"] is False
+
+    headers = {"Authorization": "Bearer operator-fixture-token"}
+    unlocked = (await client.get("/api/health", headers=headers)).json()
+    assert unlocked["operator"] is True and unlocked["unlockable"] is False
+    paused = await client.post("/api/guard", json={"paused": True, "reason": "operator"}, headers=headers)
+    assert paused.status_code == 200 and paused.json()["paused"] is True
+    resumed = await client.post("/api/guard", json={"paused": False}, headers={"X-Kavach-Operator": "operator-fixture-token"})
+    assert resumed.json()["paused"] is False
+    saved = await client.put("/api/policy", json=policy, headers=headers)
+    assert saved.status_code == 200 and saved.json()["ok"]
+    assert (await client.get("/api/integrations", headers=headers)).json()["telegram"]["pairing_code"]
+
+    monkeypatch.setattr(server, "OPERATOR_TOKEN", "")   # no token configured: nothing unlocks, whatever is sent
+    assert (await client.get("/api/health", headers={"X-Kavach-Operator": ""})).json()["unlockable"] is False
+    assert (await client.post("/api/guard", json={"paused": True}, headers=headers)).status_code == 403
+
+
+async def test_public_visitors_get_a_daily_allowance_of_live_model_runs(api_server, monkeypatch):
+    from fastapi import HTTPException
+
+    server, client = api_server
+    monkeypatch.setattr(server, "PUBLIC", True)
+    monkeypatch.setattr(server, "OPERATOR_TOKEN", "operator-fixture-token")
+    monkeypatch.setattr(server.llm, "enabled", True)   # "a working key"; no live run is started here
+    monkeypatch.setattr(server, "PUBLIC_MODEL_RUNS", 0)
+    monkeypatch.setattr(server, "_public_model_runs", {"day": "", "used": 0})
+    assert server._mode("openai", operator=True) == "openai"
+    with pytest.raises(HTTPException) as reserved:
+        server._mode("openai", operator=False)
+    assert reserved.value.status_code == 403
+    assert (await client.get("/api/health")).json()["model_runs_left"] == 0
+
+    monkeypatch.setattr(server, "PUBLIC_MODEL_RUNS", 2)
+    assert (await client.get("/api/health")).json()["model_runs_left"] == 2
+    assert server._mode("openai", operator=False, count=2) == "openai"
+    with pytest.raises(HTTPException) as exhausted:
+        server._mode("openai", operator=False)
+    assert exhausted.value.status_code == 429 and "00:00 UTC" in exhausted.value.detail
+    assert (await client.get("/api/health")).json()["model_runs_left"] == 0
+    operator = (await client.get("/api/health", headers={"Authorization": "Bearer operator-fixture-token"})).json()
+    assert operator["model_runs_left"] is None
+    assert server._mode("scripted", operator=False) == "scripted"
+    monkeypatch.setattr(server, "PUBLIC_MODEL_RUNS", 100)   # a live evaluation is 51 runs: operator only
+    assert (await client.post("/api/evals/run", json={"agent_mode": "openai"})).status_code == 403

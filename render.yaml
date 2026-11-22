@@ -1,5 +1,12 @@
 # Render blueprint for the public Kavach demo: one Docker web service (API + dashboard + demo site).
-# Public mode: scripted agent only, no model calls, no phone approvals, read-only policy. No API keys are needed.
+# Public mode: visitors get the scripted agent, web approvals and a read-only policy; no key is needed for that.
+# The `sync: false` entries are set in the Render dashboard (service → Environment), never in this file:
+#   OPENAI_API_KEY          live model agent and reviewer judge (or AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_API_KEY)
+#   KAVACH_OPERATOR_TOKEN   unlocks the kill switch, policy edits, live model and Telegram pairing for the team
+#   TELEGRAM_BOT_TOKEN      approvals on the operator's phone
+#   KAVACH_WEBHOOK_URL      one signed alert per security event (Slack, Discord or any JSON receiver)
+# The free plan has no persistent disk, so edited policies, audit logs and the Telegram pairing reset on each deploy.
+# On a paid plan add `disk: { name: kavach-data, mountPath: /data, sizeGB: 1 }` to the service to keep them.
 services:
   - type: web
     name: kavach
@@ -19,3 +26,17 @@ services:
       # allowed as a browser origin here. Add your own domain if you host the dashboard elsewhere.
       - key: KAVACH_CORS_ORIGINS
         value: "https://kavach.pallabdas.me,https://agentverse26.vercel.app"
+      - key: KAVACH_PUBLIC_MODEL_RUNS
+        value: "6"
+      - key: KAVACH_MODEL_DAILY_CALLS
+        value: "1500"
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: KAVACH_OPERATOR_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: KAVACH_WEBHOOK_URL
+        sync: false
+      - key: KAVACH_WEBHOOK_FORMAT
+        value: "slack"

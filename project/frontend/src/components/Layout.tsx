@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -11,6 +11,7 @@ import {
   KeyRound,
   LayoutGrid,
   ListTree,
+  LockKeyhole,
   Menu,
   Moon,
   Pause,
@@ -18,6 +19,7 @@ import {
   Plug,
   ScrollText,
   Sun,
+  UnlockKeyhole,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -208,11 +210,101 @@ function ApprovalsButton() {
   );
 }
 
-/** The kill switch. Hidden in the public demo (state still shown), where the server answers 403. */
+/**
+ * Operator unlock for the public demo: a token typed here rides on every request of this tab and turns on the
+ * kill switch, policy edits and the live model. Hidden unless the server has a token configured.
+ */
+function OperatorControl() {
+  const { health, locked, unlock, lock } = useApp();
+  const [open, setOpen] = useState(false);
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const panel = useRef<HTMLFormElement>(null);
+  useDialogFocus(panel, open, () => setOpen(false));
+  if (!health?.public) return null;
+  if (!locked) {
+    return (
+      <button
+        type="button"
+        onClick={() => void lock()}
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-saffron/50 bg-saffron/10 px-2.5 text-[12.5px] font-medium text-saffron hover:bg-saffron/20"
+        title="Operator session: click to lock this tab again"
+        aria-label="Lock operator session"
+      >
+        <UnlockKeyhole className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">Operator</span>
+      </button>
+    );
+  }
+  if (!health.unlockable) return null;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!token.trim() || busy) return;
+    setBusy(true);
+    const ok = await unlock(token);
+    setBusy(false);
+    if (ok) {
+      setToken("");
+      setOpen(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[12.5px] font-medium text-muted hover:bg-surface-2 hover:text-ink"
+        title="Unlock the kill switch, policy edits and the live model with the operator token"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+      >
+        <LockKeyhole className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">Operator</span>
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-24" role="dialog" aria-modal="true" aria-label="Unlock the operator session">
+          <div className="absolute inset-0 animate-fade-in bg-black/50 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
+          <form ref={panel} onSubmit={(e) => void submit(e)} className="card card-pad relative w-full max-w-sm space-y-3 shadow-lift">
+            <div className="flex items-center gap-2">
+              <LockKeyhole className="h-4 w-4 text-saffron" />
+              <h2 className="font-semibold">Operator session</h2>
+            </div>
+            <p className="text-sm text-muted">
+              Visitors get the scripted agent and a read-only policy. The operator token (<code className="font-mono text-ink">KAVACH_OPERATOR_TOKEN</code> on
+              the server) unlocks the kill switch, policy edits and the live model for this tab only.
+            </p>
+            <label className="block space-y-1">
+              <span className="label">Operator token</span>
+              <input
+                type="password"
+                autoComplete="off"
+                autoFocus
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                className="input w-full font-mono"
+                placeholder="paste the token"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-ghost h-9 px-3 text-[13px]" onClick={() => setOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary h-9 px-4 text-[13px]" disabled={!token.trim() || busy}>
+                {busy ? "Checking…" : "Unlock"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The kill switch. Hidden from public-demo visitors (state still shown), where the server answers 403. */
 function PauseSwitch() {
-  const { guard, setGuard, health } = useApp();
+  const { guard, setGuard, locked } = useApp();
   const paused = !!guard?.paused;
-  if (health?.public) {
+  if (locked) {
     return paused ? (
       <span className="chip border-block/40 bg-block/10 text-block">
         <Pause className="h-3.5 w-3.5" /> Paused
@@ -301,6 +393,17 @@ function StreamBanner() {
   );
 }
 
+/** Below the boot spinner after a few seconds: the hosted API sleeps when idle and takes up to a minute to wake. */
+function BootHint() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 7000);
+    return () => clearTimeout(t);
+  }, []);
+  if (!slow) return null;
+  return <p className="mt-3 max-w-xs text-center text-[12.5px] text-faint">Waking the demo server. It sleeps when nobody is using it, so this first load can take up to a minute.</p>;
+}
+
 export function Layout() {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -359,6 +462,7 @@ export function Layout() {
               </Link>
             )}
             <PauseSwitch />
+            <OperatorControl />
             <ThemeToggle />
           </div>
         </header>
@@ -371,11 +475,12 @@ export function Layout() {
               <Outlet />
             </ErrorBoundary>
           ) : (
-            <div className="flex h-[60vh] items-center justify-center text-sm text-muted">
+            <div className="flex h-[60vh] flex-col items-center justify-center text-sm text-muted">
               <div className="flex items-center gap-2.5">
                 <span className="h-2 w-2 animate-ping rounded-full bg-saffron" />
                 Connecting to Kavach…
               </div>
+              <BootHint />
             </div>
           )}
         </main>

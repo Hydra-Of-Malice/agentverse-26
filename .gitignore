@@ -35,3 +35,6 @@ project/data/
 
 # vercel
 .vercel
+
+# claude desktop app
+.claude/

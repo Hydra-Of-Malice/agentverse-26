@@ -65,9 +65,9 @@ function LintPanel({ findings, ran, onJump }: { findings: LintFinding[]; ran: bo
 const LINE_H = 20; // px, shared by gutter and textarea
 
 export default function Policy() {
-  const { toast, health } = useApp();
-  // The hosted public demo serves the policy read-only (PUT /api/policy answers 403).
-  const readOnly = !!health?.public;
+  // The hosted public demo serves the policy read-only to visitors (PUT /api/policy answers 403); the operator token unlocks it.
+  const { toast, health, locked } = useApp();
+  const readOnly = locked;
   const doc = useAsync(() => api.policy(), []);
   // Tab moves focus by default so the editor is never a keyboard trap; indenting with Tab is opt-in.
   const [tabIndents, setTabIndents] = useLocalState("kavach-policy-tab-indents", false);
@@ -226,8 +226,9 @@ export default function Policy() {
         <div className="mb-3 flex items-start gap-2 rounded-xl border border-line bg-surface-2/60 px-4 py-3 text-[13px] text-muted" id="policy-readonly-note">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            This is the public demo, so the policy is read-only here. Run Kavach locally to edit it: changes are validated and apply from the next
-            run.
+            This is the public demo, so the policy is read-only for visitors.{" "}
+            {health?.unlockable ? "Unlock with the operator token (top right) to edit it here, or run" : "Run"} Kavach locally to edit it: changes are
+            validated and apply from the next run.
           </span>
         </div>
       )}

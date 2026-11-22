@@ -56,3 +56,31 @@ describe("new endpoints", () => {
     await api.setGuard(false);
   });
 });
+
+describe("operator unlock", () => {
+  it("sends the token on every request once accepted and forgets a refused one", async () => {
+    const seen: { url: string; operator?: string | null }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const operator = (init?.headers as Record<string, string> | undefined)?.["X-Kavach-Operator"] ?? null;
+        seen.push({ url, operator });
+        if (url === "/api/health") return json({ ok: true, version: "t", public: true, operator: operator === "right", unlockable: operator !== "right", llm: { enabled: false, model: null } });
+        if (url === "/api/guard") return operator === "right" ? json({ paused: true, since: "now", reason: "" }) : json({ detail: "reserved" }, 403);
+        return json({});
+      }),
+    );
+    const { api, initApi, operatorToken } = await import("./api");
+    expect((await initApi()).health?.operator).toBe(false);
+    await expect(api.unlock("wrong")).rejects.toMatchObject({ status: 401 });
+    expect(operatorToken()).toBeNull();
+    await expect(api.setGuard(true)).rejects.toMatchObject({ status: 403 });
+    expect((await api.unlock(" right ")).operator).toBe(true);
+    expect(operatorToken()).toBe("right");
+    expect((await api.setGuard(true)).paused).toBe(true);
+    expect(seen.filter((c) => c.url === "/api/guard").map((c) => c.operator)).toEqual([null, "right"]);
+    expect((await api.lock()).operator).toBe(false);
+    expect(operatorToken()).toBeNull();
+  });
+});

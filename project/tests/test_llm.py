@@ -11,7 +11,8 @@ from kavach.llm import LLM, agent_model, judge_model, load_env, make_client, pro
 @pytest.fixture(autouse=True)
 def isolated_config(monkeypatch):
     for name in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "OPENAI_API_KEY", "KAVACH_MODEL",
-                 "KAVACH_JUDGE_MODEL", "KAVACH_AGENT_MODEL", "KAVACH_REASONING_EFFORT"):
+                 "KAVACH_JUDGE_MODEL", "KAVACH_AGENT_MODEL", "KAVACH_REASONING_EFFORT",
+                 "KAVACH_MODEL_DAILY_CALLS"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("KAVACH_OFFLINE", "0")
 
@@ -122,3 +123,21 @@ def test_error_redaction_removes_configured_and_pattern_keys(monkeypatch):
     monkeypatch.setenv("AZURE_OPENAI_API_KEY", "azure-sensitive-fixture")
     text = redact("bad azure-sensitive-fixture; provided: another-secret; sk-example123456")
     assert "azure-sensitive-fixture" not in text and "another-secret" not in text and "example123456" not in text
+
+
+async def test_daily_call_budget_makes_the_reviewer_abstain(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json=response_payload(json.dumps({"ok": True})))
+
+    monkeypatch.setenv("KAVACH_MODEL_DAILY_CALLS", "1")
+    llm = local_llm(monkeypatch, handler)
+    assert llm.daily_limit == 1 and llm.enabled
+    schema = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"], "additionalProperties": False}
+    assert await llm.json("s", "u", schema) == {"ok": True}
+    assert await llm.json("s", "u", schema) is None
+    assert len(calls) == 1 and llm.calls_today == 1 and "budget" in (llm.last_error or "")
+    assert llm.enabled, "a spent budget is not a broken key"
+    await llm._client.close()

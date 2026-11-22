@@ -3,6 +3,7 @@ import { BookOpenCheck, Bot, Cable, Globe2, Repeat2, Smartphone, Terminal, Webho
 import type { Owasp } from "../types";
 import { api } from "../api";
 import { useAsync } from "../lib/hooks";
+import { useApp } from "../store";
 import { OWASP_IDS, OWASP_NAMES, num } from "../lib/format";
 import { CodeBlock, OwaspChip, PageHeader } from "../components/ui";
 import { PolicyCite } from "../components/PolicyCite";
@@ -74,11 +75,25 @@ const COVERAGE: Record<Owasp, string> = {
 
 /** Phone approvals: shows whether the Telegram bot is configured, working and paired, and how to pair it. */
 function TelegramCard() {
-  const i = useAsync(() => api.integrations(), []);
+  const { health } = useApp();
+  const i = useAsync(() => api.integrations(), [health?.operator]);
   const t = i.data?.telegram;
+  const visitor = !!i.data?.public && !i.data?.operator;
   let state: { tone: string; label: string; body: ReactNode };
-  if (i.data?.public) {
-    state = { tone: "border-line bg-surface-2 text-muted", label: "off", body: "Phone approvals are off in the public demo." };
+  if (visitor && !t?.enabled) {
+    state = { tone: "border-line bg-surface-2 text-muted", label: "off", body: "Phone approvals are not set up on this public demo." };
+  } else if (visitor && t?.paired) {
+    state = {
+      tone: "border-safe/40 bg-safe/10 text-safe",
+      label: "paired",
+      body: <>Every approval request also reaches the operator's phone through <b>@{t.bot}</b>; the cards here still work for you.</>,
+    };
+  } else if (visitor) {
+    state = {
+      tone: "border-line bg-surface-2 text-muted",
+      label: "waiting for the operator",
+      body: "A bot is configured; the operator pairs their phone from an unlocked session. Approvals keep working on this page meanwhile.",
+    };
   } else if (!t?.enabled) {
     state = {
       tone: "border-line bg-surface-2 text-muted",

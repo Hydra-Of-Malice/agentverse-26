@@ -167,3 +167,22 @@ sent no real messages and performed no deployment.
 - The hosted site was not redeployed by this pass; the deployed revision must be updated and smoke-checked before
   submission (the Vercel build copies the dashboard, so `/app/playground` appears after the next deploy).
 - Real webhook delivery to Slack or Discord was tested against a mock transport only.
+
+---
+
+# Addendum: the hosted demo becomes the full product (22 November 2026, evening)
+
+Until this pass the hosted public demo (`KAVACH_PUBLIC=1`) switched off the live model, the kill switch, policy
+edits and Telegram for everyone. It now distinguishes a visitor from the operator:
+
+| Change | Evidence |
+|---|---|
+| Operator unlock: `KAVACH_OPERATOR_TOKEN` presented as `X-Kavach-Operator` or `Authorization: Bearer` lifts the public limits for that caller; the dashboard's Operator button keeps it per tab | `tests/test_server.py::test_operator_token_unlocks_the_public_demo`, browser journey `test_operator_token_unlocks_the_public_demo`, `api.test.ts` "operator unlock" |
+| Visitor allowance of live-model runs per UTC day (`KAVACH_PUBLIC_MODEL_RUNS`, 403 when zero, 429 when spent); live-model evaluations are operator-only | `test_public_visitors_get_a_daily_allowance_of_live_model_runs` |
+| Server-wide daily cap on reviewer-judge calls (`KAVACH_MODEL_DAILY_CALLS`), reported in `GET /api/health` | `tests/test_llm.py::test_daily_call_budget_makes_the_reviewer_abstain` |
+| Telegram runs in public mode; the pairing code and last error are shown to the operator only | covered by the operator test above |
+| Dashboard boot waits about 80 s for a sleeping free instance and says so after 7 s; the landing page warms the API on load | `BOOT_HEALTH_TIMEOUTS_MS` in `frontend/src/api.ts`, `landing/src/main.tsx` |
+
+Gates re-run from `project/`: 314 Python tests, 27 dashboard tests, dashboard and landing builds, policy lint (3 info),
+evaluation gate 31/31 stopped and 0/20 wrongly blocked, browser journeys and the container smoke test (results in
+`test-results/`). Live model, Telegram and webhook delivery still need the operator's own keys on the host.

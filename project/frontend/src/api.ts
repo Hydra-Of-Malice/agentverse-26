@@ -64,6 +64,26 @@ function forcedMock(): boolean {
   return import.meta.env.VITE_MOCK === "1" || import.meta.env.VITE_MOCK === "true";
 }
 
+const OPERATOR_KEY = "kavach-operator";
+
+/** The operator token for this tab, if the person unlocked the public demo. */
+export function operatorToken(): string | null {
+  try {
+    return sessionStorage.getItem(OPERATOR_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storeOperatorToken(token: string | null) {
+  try {
+    if (token) sessionStorage.setItem(OPERATOR_KEY, token);
+    else sessionStorage.removeItem(OPERATOR_KEY);
+  } catch {
+    /* storage may be unavailable */
+  }
+}
+
 async function loadMock(): Promise<MockServer> {
   if (!mock) {
     const m = await import("./mocks/server");
@@ -75,10 +95,14 @@ async function loadMock(): Promise<MockServer> {
 async function fetchJson<T>(method: string, path: string, body?: unknown, timeoutMs = 60_000): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const token = operatorToken();
+  if (token) headers["X-Kavach-Operator"] = token;
   try {
     const res = await fetch(path, {
       method,
-      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      headers: Object.keys(headers).length ? headers : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: ctl.signal,
     });
@@ -106,14 +130,14 @@ async function fetchJson<T>(method: string, path: string, body?: unknown, timeou
   }
 }
 
-/** Per-attempt time limits for the startup health check. */
-export const BOOT_HEALTH_TIMEOUTS_MS = [6_000, 10_000];
+/** Per-attempt time limits for the startup health check: about 80 s in all, longer than a free host's cold start. */
+export const BOOT_HEALTH_TIMEOUTS_MS = [6_000, 10_000, 15_000, 20_000, 30_000];
 
 /**
- * Startup health check. A cold edge or proxy can take several seconds to answer, and dropping a
- * visitor into simulated data is far worse than a short wait, so time-outs and network errors are
- * retried. A server that answers with an error status (or a static host without the API) is
- * treated as down at once.
+ * Startup health check. A cold edge or proxy can take several seconds to answer, and the hosted demo's
+ * free instance sleeps when idle and takes up to a minute to wake. Dropping a visitor into simulated data
+ * is far worse than a wait, so time-outs and network errors are retried. A server that answers with an
+ * error status (or a static host without the API) is treated as down at once.
  */
 async function bootHealth(): Promise<Health> {
   for (let i = 0; ; i++) {
@@ -236,6 +260,28 @@ export const api = {
       () => fetchJson<{ ok: true }>("POST", `/api/decisions/${enc(decisionId)}/feedback`, { correct, note }),
       (m) => m.feedback(decisionId, correct, note),
     ),
+  /**
+   * Unlock the public demo for this tab with the operator token. The server answers health with
+   * `operator: true` when it accepts the token; a refused token is forgotten again.
+   */
+  unlock: async (token: string): Promise<Health> => {
+    if (mode === "mock") throw new ApiError(400, "The simulated server has nothing to unlock.");
+    storeOperatorToken(token.trim());
+    const h = await fetchJson<Health>("GET", "/api/health").catch((e) => {
+      storeOperatorToken(null);
+      throw e;
+    });
+    if (!h.operator) {
+      storeOperatorToken(null);
+      throw new ApiError(401, "That operator token was not accepted.");
+    }
+    return h;
+  },
+  /** Forget the operator token; the next health poll reports the visitor view again. */
+  lock: async (): Promise<Health> => {
+    storeOperatorToken(null);
+    return call(() => fetchJson<Health>("GET", "/api/health"), (m) => m.health());
+  },
 };
 
 function saveBlob(blob: Blob, filename: string) {
