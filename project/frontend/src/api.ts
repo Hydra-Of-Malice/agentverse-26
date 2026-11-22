@@ -8,19 +8,25 @@ import type {
   AgentMode,
   Approval,
   AuditReport,
+  CheckRequest,
+  CheckResult,
   ComparePair,
   EvalReport,
   EvalVariant,
+  GuardState,
   Health,
   Integrations,
   JudgeInfo,
   KavachEvent,
+  LintFinding,
   PolicyDoc,
   PolicySaveResult,
+  RuleInfo,
   Run,
   RunDetail,
   Scenario,
   Stats,
+  ToolInfo,
   VaultData,
 } from "./types";
 import type { MockServer } from "./mocks/server";
@@ -213,7 +219,22 @@ export const api = {
   integrations: () =>
     call(
       () => fetchJson<Integrations>("GET", "/api/integrations"),
-      async () => ({ telegram: { enabled: false }, openai: false }) as Integrations,
+      async () => ({ telegram: { enabled: false }, openai: false, webhook: { enabled: false } }) as Integrations,
+    ),
+  /** Dry run: Kavach's decision for a tool call, nothing executed or recorded. */
+  check: (body: CheckRequest) => call(() => fetchJson<CheckResult>("POST", "/api/check", body), (m) => m.check(body)),
+  tools: () => call(() => fetchJson<ToolInfo[]>("GET", "/api/tools"), (m) => m.tools()),
+  rules: () => call(() => fetchJson<RuleInfo[]>("GET", "/api/rules"), (m) => m.rules()),
+  lintSaved: () => call(() => fetchJson<{ findings: LintFinding[] }>("GET", "/api/policy/lint"), (m) => m.lint()),
+  lintDraft: (yaml: string) =>
+    call(() => fetchJson<{ findings: LintFinding[] }>("POST", "/api/policy/lint", { yaml }), (m) => m.lint(yaml)),
+  guard: () => call(() => fetchJson<GuardState>("GET", "/api/guard"), (m) => m.guard()),
+  setGuard: (paused: boolean, reason = "") =>
+    call(() => fetchJson<GuardState>("POST", "/api/guard", { paused, reason }), (m) => m.setGuard(paused, reason)),
+  feedback: (decisionId: string, correct: boolean, note = "") =>
+    call(
+      () => fetchJson<{ ok: true }>("POST", `/api/decisions/${enc(decisionId)}/feedback`, { correct, note }),
+      (m) => m.feedback(decisionId, correct, note),
     ),
 };
 
@@ -239,6 +260,20 @@ export async function downloadAuditExport(runId: string): Promise<void> {
   }
   const res = await fetch(`/api/audit/${enc(runId)}/export`);
   if (!res.ok) throw new ApiError(res.status, res.statusText || "Export failed");
+  saveBlob(await res.blob(), filename);
+}
+
+/** Download GET /api/runs/{run_id}/report as Markdown or SARIF (or the mock equivalent). */
+export async function downloadReport(runId: string, format: "markdown" | "sarif"): Promise<void> {
+  const filename = `kavach-report-${runId}.${format === "sarif" ? "sarif" : "md"}`;
+  if (mode === "mock") {
+    const m = await loadMock();
+    const text = await m.report(runId, format);
+    saveBlob(new Blob([text], { type: format === "sarif" ? "application/json" : "text/markdown" }), filename);
+    return;
+  }
+  const res = await fetch(`/api/runs/${enc(runId)}/report?format=${format}`);
+  if (!res.ok) throw new ApiError(res.status, res.statusText || "Report failed");
   saveBlob(await res.blob(), filename);
 }
 
