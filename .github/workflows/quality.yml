@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * 1"   # weekly: the security regression gate keeps running after the hackathon
 
 permissions:
   contents: read
@@ -58,6 +60,16 @@ jobs:
         run: npm audit --audit-level=high
       - name: Python tests
         run: uv run --locked python -m pytest tests -q
+      - name: Security regression gate (every attack stopped, no normal task blocked)
+        run: uv run --locked python -m evals.run_eval --check --sarif test-results/kavach-eval.sarif
+      - name: Policy lint
+        run: uv run --locked python -m kavach.lint policy.yaml
+      - name: Upload evaluation SARIF
+        uses: actions/upload-artifact@v4
+        with:
+          name: kavach-eval-sarif
+          path: project/test-results/kavach-eval.sarif
+          if-no-files-found: error
       - name: Dashboard tests
         working-directory: project/frontend
         run: npm test
