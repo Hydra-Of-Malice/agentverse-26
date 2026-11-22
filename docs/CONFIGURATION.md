@@ -94,7 +94,7 @@ Source: [MCP arguments](../project/kavach/integrations/mcp_proxy.py#L102).
 | Landing | `VITE_DEMO_URL` | `http://localhost:5173` in development; `/app` in production | Dashboard launch destination |
 | Dashboard | `VITE_STREAM_ORIGIN` | Same origin | API origin for the SSE stream; other HTTP calls use `/api` |
 
-The landing example file points `VITE_DEMO_URL` at `http://localhost:8765`, where the standalone API serves the built dashboard. This overrides the development default above if copied into a Vite environment file. The checked-in Vercel build sets `VITE_STREAM_ORIGIN` to the Lightsail API origin to avoid buffered stream chunks.
+The landing example file points `VITE_DEMO_URL` at `http://localhost:8765`, where the standalone API serves the built dashboard. This overrides the development default above if copied into a Vite environment file. The checked-in Vercel build sets `VITE_STREAM_ORIGIN` to the Render API origin (`https://kavach-cv3e.onrender.com`) to avoid buffered stream chunks; that origin's `KAVACH_CORS_ORIGINS` lists the website domains.
 
 Sources: [landing defaults](../landing/src/config.ts#L6), [landing example](../landing/.env.example), [dashboard client](../project/frontend/src/api.ts#L220), [Vercel build](../vercel.json).
 

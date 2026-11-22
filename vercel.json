@@ -2,20 +2,20 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci --prefix landing && npm ci --prefix project/frontend",
-  "buildCommand": "npm run build --prefix landing && VITE_STREAM_ORIGIN=https://kavach.b08yj4bx58bmw.ap-southeast-2.cs.amazonlightsail.com npm run build --prefix project/frontend -- --base /app/ && cp -R project/frontend/dist landing/dist/app",
+  "buildCommand": "npm run build --prefix landing && VITE_STREAM_ORIGIN=https://kavach-cv3e.onrender.com npm run build --prefix project/frontend -- --base /app/ && cp -R project/frontend/dist landing/dist/app",
   "outputDirectory": "landing/dist",
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://kavach.b08yj4bx58bmw.ap-southeast-2.cs.amazonlightsail.com/api/:path*"
+      "destination": "https://kavach-cv3e.onrender.com/api/:path*"
     },
     {
       "source": "/demo-site{/}?",
-      "destination": "https://kavach.b08yj4bx58bmw.ap-southeast-2.cs.amazonlightsail.com/demo-site/"
+      "destination": "https://kavach-cv3e.onrender.com/demo-site/"
     },
     {
       "source": "/demo-site/:path*",
-      "destination": "https://kavach.b08yj4bx58bmw.ap-southeast-2.cs.amazonlightsail.com/demo-site/:path*"
+      "destination": "https://kavach-cv3e.onrender.com/demo-site/:path*"
     },
     {
       "source": "/app/:path*",

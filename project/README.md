@@ -270,7 +270,7 @@ MCP, from any client:
 
 ### Deploy the public demo
 
-The API runs as one container on AWS Lightsail (`project/deploy/aws-lightsail.sh`). It has to be one process: runs,
+The API runs as one container on Render, created from `render.yaml` at the repository root (Render → New → Blueprint → this repo; `project/deploy/aws-lightsail.sh` is the AWS Lightsail alternative). It has to be one process: runs,
 approvals and the live event stream are kept in memory. One Vercel site (`vercel.json` at the repo root) serves the
 landing page at `/` and the dashboard at `/app`, and proxies `/api` and `/demo-site` to the container. The dashboard
 reads `/api/stream` from the container directly (`VITE_STREAM_ORIGIN`), because the proxy holds back small stream

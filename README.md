@@ -201,9 +201,9 @@ uv run --locked python -m evals.run_eval --only demo-heist
 
 ### Deploy
 
-The checked-in [Vercel configuration](vercel.json) builds the landing page at `/`, copies the dashboard under `/app`, and proxies HTTP API requests to the Lightsail container. The dashboard reads the event stream directly from the API origin. Run one API process, and mount persistent storage at `/data` for logs and signing material.
+The checked-in [Vercel configuration](vercel.json) builds the landing page at `/`, copies the dashboard under `/app`, and proxies HTTP API requests to the API container, which runs on Render from the [blueprint](render.yaml) (`kavach-cv3e.onrender.com`; the free instance sleeps after idle time, so the first request can take up to a minute). The dashboard reads the event stream directly from the API origin, so the website origins are listed in `KAVACH_CORS_ORIGINS`. Run one API process, and mount persistent storage at `/data` for logs and signing material when the host offers it.
 
-The [Render blueprint](render.yaml) is an alternative Docker deployment with `KAVACH_PUBLIC=1`: scripted runs, no model calls or Telegram, and a read-only policy. For a local container, run these commands from the repository root:
+The blueprint deploys with `KAVACH_PUBLIC=1`: scripted runs, no model calls or Telegram, and a read-only policy. `project/deploy/aws-lightsail.sh` is the alternative for an AWS Lightsail container. For a local container, run these commands from the repository root:
 
 ```sh
 docker build -t kavach project
