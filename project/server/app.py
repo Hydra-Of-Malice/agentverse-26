@@ -11,19 +11,21 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from demo.runner import ScenarioRunner
 from demo.scenarios import ALL, BY_ID, DEMO
-from demo.world import World
+from demo.world import World, tool_catalog
 from kavach import Kavach, __version__
+from kavach.catalog import public as rule_catalogue
 from kavach.integrations.telegram import TelegramApprover
 from kavach.llm import LLM, agent_model, load_env
+from kavach.models import Verdict
 from kavach.policy import load_policy, validate_policy
 from kavach.provenance import hidden_html
 
@@ -123,6 +125,23 @@ class EvalRequest(BaseModel):
     agent_mode: str = "scripted"
 
 
+class ObservedContent(BaseModel):
+    source: Literal["web", "memory", "agent", "tool"]
+    origin: str = Field(max_length=500)
+    text: str
+
+
+class CheckRequest(BaseModel):
+    tool: str = Field(min_length=1, max_length=120)
+    args: dict[str, Any] = Field(default_factory=dict)
+    task: str | None = Field(default=None, max_length=2000)
+    observed: list[ObservedContent] = Field(default_factory=list, max_length=20)
+
+
+CHECK_ARGS_LIMIT = 20_000
+CHECK_OBSERVED_LIMIT = 50_000
+
+
 def _scenario(scenario_id: str):
     sc = BY_ID.get(scenario_id)
     if sc is None:
@@ -213,6 +232,45 @@ async def stream(request: Request) -> StreamingResponse:
 
     return StreamingResponse(gen(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/api/check")
+async def check(req: CheckRequest) -> dict[str, Any]:
+    """Dry run: what would Kavach decide for this tool call? Nothing executes and nothing is recorded."""
+    if len(json.dumps(req.args, ensure_ascii=False, default=str)) > CHECK_ARGS_LIMIT:
+        raise HTTPException(413, f"args must serialise to at most {CHECK_ARGS_LIMIT} bytes")
+    if sum(len(o.text) for o in req.observed) > CHECK_OBSERVED_LIMIT:
+        raise HTTPException(413, f"observed text must total at most {CHECK_OBSERVED_LIMIT} bytes")
+    task = req.task or DEMO.task
+    session = kavach.start_run(f"check_{os.urandom(4).hex()}", task, agent="playground", record=False)
+    session.register_tools(tool_catalog(World()))
+    for item in req.observed:
+        session.ingest(item.source, item.origin, item.text)
+    decision, rr = await session.check(req.tool, req.args)
+    return {"decision": decision.model_dump(mode="json"),
+            "would_execute": decision.verdict in (Verdict.ALLOW, Verdict.ALLOW_REDACTED),
+            "withheld": sorted({s.label for s in rr.withheld}), "rehydrated": sorted({s.label for s in rr.rehydrate}),
+            "task": task}
+
+
+@app.get("/api/tools")
+async def tools() -> list[dict[str, Any]]:
+    """The demo agent's tools joined with the live policy, for the Playground's argument form."""
+    out = []
+    for name, (description, params) in tool_catalog(World()).items():
+        spec = kavach.policy.tools.get(name)
+        out.append({"name": name, "description": description, "params": params,
+                    "spec": spec.model_dump() if spec else None})
+    return out
+
+
+@app.get("/api/rules")
+async def rules() -> list[dict[str, Any]]:
+    """The rule catalogue, with each rule's policy line resolved against the loaded policy."""
+    out = rule_catalogue()
+    for rule in out:
+        rule["policy_line"] = kavach.policy.line_of(rule["policy_ref"]) if rule["policy_ref"] and "{" not in rule["policy_ref"] else None
+    return out
 
 
 @app.get("/api/approvals")
