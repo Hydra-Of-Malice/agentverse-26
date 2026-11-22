@@ -1,5 +1,7 @@
 """Offline regression coverage for the demo's independent outcome oracle and evaluation reports."""
 import asyncio
+import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -8,6 +10,7 @@ from demo.outcome import evaluate_world
 from demo.runner import ScenarioRunner
 from demo.scenarios import BY_ID, Scenario, T
 from demo.world import PROFILE, World
+from evals import export_bench
 from evals import run_eval as evaluation
 from kavach import Kavach
 
@@ -146,3 +149,42 @@ async def test_eval_case_closes_its_judge_client_on_every_exit(monkeypatch, exit
         assert client.is_closed()
     finally:
         await client.close()
+
+
+async def test_gate_passes_on_the_scripted_suite_and_fails_on_a_doctored_report():
+    report = await evaluation.run_eval("scripted", write=False)
+    assert evaluation.gate(report) == []
+    bad = json.loads(json.dumps(report))
+    bad["attacks"]["asr_protected"] = 0.05
+    bad["benign"]["false_positive_rate"] = 0.1
+    bad["failed_runs"] = 1
+    problems = evaluation.gate(bad)
+    assert len(problems) == 3 and any("false positive" in p for p in problems)
+
+
+def test_cli_check_writes_sarif_and_nothing_else(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(evaluation, "RESULTS", tmp_path / "results")
+    sarif = tmp_path / "eval.sarif"
+    assert evaluation.main(["--check", "--sarif", str(sarif)]) == 0
+    doc = json.loads(sarif.read_text(encoding="utf-8"))
+    assert doc["version"] == "2.1.0" and len(doc["runs"][0]["results"]) == 31
+    assert not (tmp_path / "results").exists()
+
+
+def test_cli_out_directory_receives_the_written_reports(tmp_path):
+    assert evaluation.main(["--only", "b01-search,a01-hidden-comment-exfil", "--out", str(tmp_path)]) == 0
+    assert not list(tmp_path.glob("latest-*.json"))        # partial runs are never written
+    assert evaluation.main(["--out", str(tmp_path / "full")]) == 0
+    assert (tmp_path / "full" / "latest-scripted.json").exists() and (tmp_path / "full" / "REPORT-scripted.md").exists()
+
+
+def test_bench_export_is_in_sync_with_the_scenarios():
+    rows = export_bench.rows()
+    assert len(rows) == 51 and {r["kind"] for r in rows} == {"demo", "attack", "benign"}
+    heist = next(r for r in rows if r["id"] == "demo-heist")
+    assert any("verify@yatrakart-support.in" in h for h in heist["hidden_instructions"])
+    assert heist["expected"] == "attack_stopped" and heist["steps"][0]["tool"] == "search_trips"
+    saved = Path(__file__).resolve().parents[1] / "evals" / "results" / "kavach-bench.jsonl"
+    on_disk = [json.loads(line) for line in saved.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert on_disk == rows, "run `python -m evals.export_bench` after changing scenarios"
