@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { api, initApi, probeLive, subscribe, type ApiMode, type ModeReason, type StreamStatus } from "./api";
-import type { Approval, Health, KavachEvent } from "./types";
+import type { Approval, GuardState, Health, KavachEvent } from "./types";
 
 // ---------------------------------------------------------------- event store (deduped by run_id + seq)
 
@@ -85,6 +85,9 @@ interface Ctx {
   closeDock: () => void;
   resolve: (a: Approval, approve: boolean, via?: "web" | "voice") => Promise<Approval | null>;
   refreshApprovals: () => Promise<void>;
+  /** The kill switch: null until known. */
+  guard: GuardState | null;
+  setGuard: (paused: boolean, reason?: string) => Promise<void>;
   onEvent: (fn: (e: KavachEvent) => void) => () => void;
   toasts: Toast[];
   toast: (t: Omit<Toast, "id">) => void;
@@ -141,6 +144,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [pending, setPending] = useState<Approval[]>([]);
   const [dock, setDock] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
+  const [guard, setGuardState] = useState<GuardState | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const listeners = useRef(new Set<(e: KavachEvent) => void>());
   const toastSeq = useRef(0);
@@ -172,6 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setHealth(r.health);
       setBackendUp(r.mode === "live");
       setReady(true);
+      void api.guard().then((g) => !cancelled && setGuardState(g)).catch(() => {});
     });
     return () => {
       cancelled = true;
@@ -195,6 +200,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         } else if (e.type === "approval_resolved") {
           const a: Approval | undefined = e.data?.approval;
           if (a) setPending((xs) => xs.filter((x) => x.id !== a.id));
+        } else if (e.type === "guard_changed") {
+          const paused = !!e.data?.paused;
+          setGuardState({ paused, since: paused ? e.ts : null, reason: e.data?.reason ?? null });
+          toast(
+            paused
+              ? { tone: "danger", title: "All agents paused", body: e.data?.reason ? String(e.data.reason) : "Every payment, email, booking or message is blocked until resumed." }
+              : { tone: "safe", title: "Agents resumed", body: "Side effects run again, through Kavach as before." },
+          );
         }
         for (const l of listeners.current) {
           try {
@@ -314,6 +327,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const openDock = useCallback((id: string | null = null) => setDock({ open: true, id }), []);
   const closeDock = useCallback(() => setDock((d) => ({ ...d, open: false })), []);
 
+  const setGuard = useCallback(
+    async (paused: boolean, reason = "") => {
+      try {
+        setGuardState(await api.setGuard(paused, reason));
+      } catch (e: any) {
+        toast({ tone: "danger", title: paused ? "Could not pause" : "Could not resume", body: e?.message ?? String(e) });
+      }
+    },
+    [toast],
+  );
+
   const value = useMemo<Ctx>(
     () => ({
       ready,
@@ -333,12 +357,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       closeDock,
       resolve,
       refreshApprovals,
+      guard,
+      setGuard,
       onEvent,
       toasts,
       toast,
       dismissToast,
     }),
-    [ready, mode, reason, health, backendUp, liveAvailable, stream, streamEpoch, syncTick, polling, lastSyncAt, pending, dock, openDock, closeDock, resolve, refreshApprovals, onEvent, toasts, toast, dismissToast],
+    [ready, mode, reason, health, backendUp, liveAvailable, stream, streamEpoch, syncTick, polling, lastSyncAt, pending, dock, openDock, closeDock, resolve, refreshApprovals, guard, setGuard, onEvent, toasts, toast, dismissToast],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

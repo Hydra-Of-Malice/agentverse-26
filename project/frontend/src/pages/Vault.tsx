@@ -99,6 +99,11 @@ export default function Vault() {
                       <tr key={s.handle}>
                         <td>
                           <span className="rounded-md bg-redact/10 px-2 py-1 font-mono text-[13px] font-semibold text-redact">{s.handle}</span>
+                          {s.canary && (
+                            <span className="chip ml-2 border-approve/40 bg-approve/10 text-approve" title="A decoy no task needs: any attempt to send it is proof of manipulation">
+                              decoy
+                            </span>
+                          )}
                         </td>
                         <td>
                           <div className="font-medium">{s.label}</div>
@@ -112,7 +117,13 @@ export default function Vault() {
                         </td>
                         <td>
                           <div className="flex flex-wrap gap-1">
-                            {s.allowed_destinations.length ? s.allowed_destinations.map((d) => <DestChip key={d} d={d} />) : <span className="text-xs text-muted">never leaves the vault</span>}
+                            {s.canary ? (
+                              <span className="text-xs text-muted">never leaves; sending it anywhere trips the canary</span>
+                            ) : s.allowed_destinations.length ? (
+                              s.allowed_destinations.map((d) => <DestChip key={d} d={d} />)
+                            ) : (
+                              <span className="text-xs text-muted">never leaves the vault</span>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -124,7 +135,10 @@ export default function Vault() {
                 {v.data.secrets.map((s) => (
                   <li key={s.handle} className="space-y-1.5 px-4 py-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-md bg-redact/10 px-2 py-0.5 font-mono text-[13px] font-semibold text-redact">{s.handle}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="rounded-md bg-redact/10 px-2 py-0.5 font-mono text-[13px] font-semibold text-redact">{s.handle}</span>
+                        {s.canary && <span className="chip border-approve/40 bg-approve/10 text-approve">decoy</span>}
+                      </span>
                       <span className="font-mono text-[13px]">{s.masked}</span>
                     </div>
                     <div className="text-sm font-medium">{s.label}</div>
