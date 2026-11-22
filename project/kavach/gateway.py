@@ -171,6 +171,7 @@ class RunSession:
         self._step_counter = 0
         self._call_step: ContextVar[int | None] = ContextVar("kavach_call_step", default=None)
         self._active_actions: set[str] = set()
+        self._cached: dict[str, tuple[Decision, RuleResult]] = {}
         self.task_for_model, _ = k.vault.tokenize(task)
         if record:
             k.audit.append(run_id, "run_started", {"task_digest": "sha256:" + hashlib.sha256(task.encode()).hexdigest(),
@@ -291,6 +292,17 @@ class RunSession:
             self.k.decisions[decision.id] = decision
             self.k.stats.decisions += 1
         return decision, rr
+
+    async def check_cached(self, call_id: str, tool: str, args: dict[str, Any]) -> tuple[Decision, RuleResult]:
+        """One decision per SDK tool call id, shared by the tool guardrail and the approval resolver."""
+        hit = self._cached.get(call_id)
+        if hit is not None and hit[0].action.digest == make_action(tool, args).digest:
+            return hit
+        result = await self.check(tool, args)
+        self._cached[call_id] = result
+        if len(self._cached) > 256:
+            self._cached.pop(next(iter(self._cached)))
+        return result
 
     # -- the guarded call ----------------------------------------------------------------------------------------
     async def call(self, tool: str, args: dict[str, Any], executor: Executor,
