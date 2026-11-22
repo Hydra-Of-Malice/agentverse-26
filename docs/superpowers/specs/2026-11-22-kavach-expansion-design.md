@@ -98,8 +98,8 @@ section (id, OWASP ASI, MCP and LLM codes, summary) under the coverage table.
 | KP003 | warning | A sensitive data class (`AADHAAR`, `CVV`, `BANK_ACCOUNT`, `PASSPORT`) is allowed to any destination |
 | KP004 | warning | `spend.approval_over >= spend.max_per_txn` (no payment can ever ask for approval) |
 | KP005 | warning | `spend.max_per_txn > spend.budget_per_run` |
-| KP006 | warning | A `payment` or `egress` tool has `risk: low` (unknown destinations become low-severity) |
-| KP007 | warning | A `code` or `config` tool is not `deny: true` |
+| KP006 | warning | A `payment` or `egress` tool that sends data has `risk: low` (unknown destinations become low-severity). Web readers (`output_source: web`, such as `browse`) are exempt: their data-class checks fire at critical regardless of risk, and medium risk would send every unfamiliar page to approval |
+| KP007 | warning | A `code` tool is not `deny: true`; a `config` tool is not denied while `protected_paths` is empty (with protected paths, `rogue.protected_path` guards it) |
 | KP008 | warning | `tokenize_output: false` on a tool whose `output_source` is `web`, `memory` or `agent` |
 | KP009 | warning | A trusted destination is a public mail or hosting domain (gmail.com, outlook.com, yahoo.com, github.io, vercel.app, netlify.app) |
 | KP010 | warning | `code_exec_patterns` is empty while a `code` tool exists |
