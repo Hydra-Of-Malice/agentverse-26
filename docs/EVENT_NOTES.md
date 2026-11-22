@@ -1,18 +1,18 @@
 # Event notes: HackIndia AgentVerse '26 (Supported by OpenAI)
 
-Last checked: 2026-10-29 (re-fetched official page + hackindia.org /faq, /terms, /code-of-conduct, /teams).
+Last checked: 2026-11-22 (re-fetched the official page; its embedded data now carries four problem statements and a later end date). Earlier check: 2026-10-29.
 Official page: https://hackindia.org/2026/agentverse-26-supported-by-openai
 
 ## Snapshot
 | Item | Detail | Status |
 |---|---|---|
 | Format | Online / virtual, national AI-agents hackathon | Verified (page) |
-| Registration | Opened 22 Sep 2026 00:10 IST, CLOSED 26 Oct 2026 00:10 IST | Verified (page) |
+| Registration | Opened 22 Sep 2026 00:10 IST; the page data now shows it closing 5 Nov 2026 17:55 IST (extended from 26 Oct) | Verified (page data) |
 | Entry fee | INR 100 per member | Verified (page) |
 | Registered (page counter) | 1,040 teams / 1,156 builders (capacity listed 10,000) | Verified (page) |
-| Hacking window | 30 Oct 2026 00:08 IST -> 30 Nov 2026 00:08 IST | Verified (page) |
+| Hacking window | 30 Oct 2026 00:08 IST -> **5 Dec 2026 00:00 IST** (page data `end_date` moved from 30 Nov to 2026-12-04T18:30Z on the 22 Nov check; the visible page still said "releasing soon" for tracks) | Verified (page data) |
 | Results | "After judging", no date given | Verified (no date) |
-| Tracks / problem statements | "Releasing soon" - NOT published as of check | Verified (not yet out) |
+| Tracks / problem statements | Four problem statements published in the page data (see below) | Verified (page data, 22 Nov) |
 | Suggested build types | Research agents, voice agents, workflow automation, RAG systems, MCP integrations | Verified |
 | Tech tags | AI, AI Agents & Automation, GenAI | Verified |
 
@@ -26,6 +26,23 @@ Official page: https://hackindia.org/2026/agentverse-26-supported-by-openai
 
 ## Judges
 Mahesh Chand (C# Corner), Avneesh Aryan (HackIndia), Saumya Smriti, Abhishek Bora (Head of Digital Growth), Gopi Rajendran (TCS), Rohit Gupta (ThinkVerse Pvt Ltd).
+
+## Problem statements (published in the page data, checked 2026-11-22)
+
+Saved verbatim in [`research/data/agentverse-26-problem-statements.json`](../research/data/agentverse-26-problem-statements.json).
+Each carries "$50 worth of OpenAI API Credits".
+
+| Code | Track | Title | What a strong entry looks like (summary) |
+|---|---|---|---|
+| PS-01 | Workflow Automation | The Certificate Agent | Animated, verifiable, shareable hackathon certificates with QR verification pages and bulk generation |
+| PS-02 | Open Innovation | Build Beyond Boundaries | An original agent that solves a real problem: working prototype, intuitive UX, technical depth, scalability, reliability, measurable value, live demo, clear docs, impact statement |
+| PS-03 | Voice AI & Conversational Agents | Beyond Chat | Real-time voice agent: low latency, intent recognition, contextual memory, interruption handling, tool use, multilingual, live demo of listening, reasoning and acting |
+| PS-04 | RAG & MCP | The Codebase Whisperer | Repository-aware agent with file/line citations, onboarding guides, MCP actions **with explicit human approval**, measurable retrieval accuracy |
+
+**Kavach submits under PS-02 (Open Innovation).** It also demonstrates two things the other statements ask for:
+PS-03's voice interaction (spoken read-back and voice approval of held actions) and PS-04's "MCP tools with human
+approval" (the `kavach-mcp` proxy and digest-bound approvals). The page's event-level `judging_criteria` field is
+still empty; the PS-02 "good looks like" text is the closest published rubric.
 
 ## Links
 - Event page: https://hackindia.org/2026/agentverse-26-supported-by-openai

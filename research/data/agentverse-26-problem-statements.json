@@ -1,0 +1,66 @@
+{
+ "headline": "AI Agents Hackathon - AgentVerse'26 (Supported by OpenAI)",
+ "summary": "HackIndia AgentVerse 2026 is a national-level virtual AI Agents hackathon bringing together developers, students, engineers, designers, founders and AI builders to create real, action-oriented AI agents that can reason, use tools, access knowledge, automate workflows and solve real-world problems. And now, OpenAI is supporting AgentVerse with API credits for participating teams.",
+ "version": 1,
+ "grandPrize": {
+  "label": "Prizes",
+  "amount": "$13,000",
+  "description": "Prizes: $12,500 Open AI Credits, $50 per team. 30,000 SHARP tokens to 3 winning teams. 3 pro licenses of Stirae"
+ },
+ "prizeCurrency": "USD",
+ "notes": {
+  "problems": "OpenAI is supporting AgentVerse 2026"
+ },
+ "highlights": [
+  {
+   "value": "$12,500 in OpenAI credits",
+   "label": "Prize Pool"
+  },
+  {
+   "value": "3 complimentary Stirae Pro subscriptions",
+   "label": "Prize Pool"
+  },
+  {
+   "value": "Rs. 5000",
+   "label": "Prize Pool"
+  }
+ ],
+ "problems": [
+  {
+   "code": "PS-01",
+   "track": "Workflow Automation",
+   "title": "The Certificate Agent – Animated Achievement & Verification System",
+   "description": "Hackathons often end with static PDF certificates that lack personalisation, visual appeal, and easy verification. Build an AI-powered agent that transforms hackathon results into personalised, animated, and shareable certificates, featuring cinematic motion effects such as left-to-right light sweeps, glowing borders, animated gradients, and sequentially revealed achievement details. Each certificate must include the participant's name, achievement tier, event details, unique verification ID, and a public verification page, with support for bulk generation, one-click downloads, and LinkedIn sharing.",
+   "youGet": "$50 worth of OpenAI API Credits",
+   "goodLooksLike": "A premium, visually striking digital certificate with smooth cinematic animations, including left-to-right light sweeps, flowing gradients, subtle glowing effects, and animated transitions that reveal the participant's name, achievement, and final rank. The design should feel modern, distinctive, and polished, using HackIndia's orange and green brand colours without being restricted to a dark background. Each certificate should have a unique visual identity, a prominent achievement badge, and a verifiable QR code, with smooth looping animation, easy sharing, and a file size under 3 MB. The final result should feel like a digital achievement worth proudly sharing on LinkedIn rather than another conventional PDF certificate."
+  },
+  {
+   "code": "PS-02",
+   "track": "Open Innovation",
+   "title": "Build Beyond Boundaries – The Open Innovation Challenge",
+   "description": "Build an innovative AI-powered solution that addresses a meaningful real-world problem of your choice. Develop an intelligent agent or AI application that demonstrates originality, practical utility, and measurable impact, using technology to solve challenges across industries, communities, businesses, or everyday life.",
+   "youGet": "$50 worth of OpenAI API Credits",
+   "goodLooksLike": "A functional, well-executed AI-powered solution that addresses a clearly identified problem with an original and meaningful approach. The project should demonstrate effective use of AI or autonomous agents, a working prototype, intuitive user experience, and potential for real-world adoption. Strong submissions will showcase technical depth, creativity, scalability, reliability, and measurable value rather than simply wrapping an existing AI model in a basic interface. Solutions should be accompanied by a live demo, clear documentation, and an explanation of their potential impact."
+  },
+  {
+   "code": "PS-03",
+   "track": "Voice AI & Conversational Agents",
+   "title": "Beyond Chat – Build the Next Generation of Voice AI Agents",
+   "description": "Most voice assistants can answer questions, but very few can hold natural conversations, understand context, handle interruptions, remember previous interactions, and complete meaningful tasks. Build an intelligent, real-time Voice AI Agent that goes beyond basic speech-to-text and text-to-speech to deliver human-like, context-aware conversations and take actions through connected tools and APIs. Your agent should be capable of understanding user intent, responding naturally, handling complex requests, and solving a real-world problem through voice as its primary interface.",
+   "youGet": "$50 worth of OpenAI API Credits",
+   "goodLooksLike": "A production-quality Voice AI Agent that delivers natural, low-latency conversations with realistic speech, accurate intent recognition, contextual memory, and the ability to handle interruptions without losing conversational flow. The agent should support meaningful multi-turn interactions, use tools or external APIs to complete tasks, and demonstrate strong reasoning, multilingual capabilities, and graceful handling of ambiguous requests. Outstanding solutions will go beyond scripted conversations to demonstrate genuine autonomy, personalised interactions, reliability, accessibility, and a compelling real-world use case. A working live demo should showcase the agent listening, understanding, reasoning, responding, and taking action in real time."
+  },
+  {
+   "code": "PS-04",
+   "track": "RAG & MCP",
+   "title": "The Codebase Whisperer – Build an AI Agent That Understands Code",
+   "description": "New developers often spend weeks navigating unfamiliar codebases before they can understand the architecture or contribute meaningful changes. Build an intelligent RAG-powered coding agent that understands an entire open-source repository, answers technical questions with precise file and line-level citations, generates personalised onboarding guides, and performs repository actions through MCP tools with human approval. The agent should continuously track repository updates, distinguish verified information from assumptions, and help developers move from understanding code to contributing to it.",
+   "youGet": "$50 worth of OpenAI API Credits",
+   "goodLooksLike": "A powerful repository-aware AI agent that can accurately understand code, documentation, issues, and commit history using intelligent retrieval and code-specific chunking. It should answer complex architectural questions with exact file paths and line references, acknowledge when information is unavailable, and generate useful onboarding guides highlighting architecture, key modules, and beginner-friendly contribution opportunities. MCP integration should enable practical actions such as creating GitHub issues or drafting pull requests, with explicit human approval before execution. The solution should demonstrate reliable repository synchronisation, measurable retrieval accuracy through a test dataset, and a smooth developer experience. Outstanding submissions will support multiple repositories, multilingual explanations, and intelligent change summaries."
+  }
+ ],
+ "_source": "https://hackindia.org/2026/agentverse-26-supported-by-openai (embedded page data)",
+ "_fetched": "2026-11-22",
+ "_event_end_date_utc": "2026-12-04T18:30:00.000Z",
+ "_registration_end_date_utc": "2026-11-05T12:25:00.000Z"
+}
