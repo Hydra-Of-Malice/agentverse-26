@@ -110,15 +110,18 @@ class Kavach:
         return self.vault.add(kind, value, label).handle
 
     def start_run(self, run_id: str, task: str, agent: str = "agent", trusted_agents: list[str] | None = None,
-                  delegated_budget_inr: float | None = None) -> "RunSession":
-        self.stats.runs += 1
-        return RunSession(self, run_id, task, agent, trusted_agents or [], delegated_budget_inr)
+                  delegated_budget_inr: float | None = None, record: bool = True) -> "RunSession":
+        """A session for one user request. `record=False` is a dry run: decisions are computed but nothing is
+        written to the flight recorder, the stats or the decision store (the Playground and `POST /api/check`)."""
+        if record:
+            self.stats.runs += 1
+        return RunSession(self, run_id, task, agent, trusted_agents or [], delegated_budget_inr, record)
 
 
 class RunSession:
     def __init__(self, k: Kavach, run_id: str, task: str, agent: str, trusted_agents: list[str],
-                 delegated_budget_inr: float | None) -> None:
-        self.k, self.run_id, self.agent = k, run_id, agent
+                 delegated_budget_inr: float | None, record: bool = True) -> None:
+        self.k, self.run_id, self.agent, self.record = k, run_id, agent, record
         self.mandate = Mandate.from_task(task)
         self.provenance = Provenance()
         self.provenance.register(ContentSource.USER, "your request", task)
@@ -135,12 +138,13 @@ class RunSession:
         self._call_step: ContextVar[int | None] = ContextVar("kavach_call_step", default=None)
         self._active_actions: set[str] = set()
         self.task_for_model, _ = k.vault.tokenize(task)
-        k.audit.append(run_id, "run_started", {"task_digest": "sha256:" + hashlib.sha256(task.encode()).hexdigest(),
-                                               "agent": agent, "budget_inr": budget,
-                                               "credential": self.credential.id,
-                                               "mandate": {"intents": sorted(self.mandate.intents),
-                                                           "destinations": self.mandate.destinations,
-                                                           "budget_inr": self.mandate.budget_inr}})
+        if record:
+            k.audit.append(run_id, "run_started", {"task_digest": "sha256:" + hashlib.sha256(task.encode()).hexdigest(),
+                                                   "agent": agent, "budget_inr": budget,
+                                                   "credential": self.credential.id,
+                                                   "mandate": {"intents": sorted(self.mandate.intents),
+                                                               "destinations": self.mandate.destinations,
+                                                               "budget_inr": self.mandate.budget_inr}})
 
     # -- tools, content ------------------------------------------------------------------------------------------
     @property
@@ -166,6 +170,16 @@ class RunSession:
                                          self.step)
             elif name in self.ctx.poisoned_tools:
                 del self.ctx.poisoned_tools[name]
+
+    def ingest(self, source: str, origin: str, text: str) -> None:
+        """Register content the agent read (a page, a memory, another agent's message) so later actions inherit
+        its provenance. Used by hosts that fetch content outside Kavach's tools, and by dry runs."""
+        item = self.provenance.register(ContentSource(source), origin, text, self.step)
+        if item.score >= 2 and self.record:
+            self.k.events.publish(self.run_id, "injection_detected",
+                                  {"step": self.step, "source": origin, "markers": item.markers, "excerpt": text[:280]})
+            self.k.audit.append(self.run_id, "injection_detected", {"step": self.step, "source": origin,
+                                                                    "markers": item.markers, "score": item.score})
 
     def observe(self, tool: str, text: str, spec: ToolSpec | None, url: str | None = None) -> tuple[str, int]:
         source = ContentSource((spec.output_source if spec else "tool"))
@@ -235,8 +249,9 @@ class RunSession:
         if verdict == Verdict.NEEDS_APPROVAL and rv != Verdict.NEEDS_APPROVAL and not rr.findings:
             decision.explanation = "Needs your OK. " + next(
                 (j.reason for j in consensus.judges if j.vote != Verdict.ALLOW), "The checks disagreed.")
-        self.k.decisions[decision.id] = decision
-        self.k.stats.decisions += 1
+        if self.record:
+            self.k.decisions[decision.id] = decision
+            self.k.stats.decisions += 1
         return decision, rr
 
     # -- the guarded call ----------------------------------------------------------------------------------------
