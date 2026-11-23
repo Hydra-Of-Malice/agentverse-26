@@ -114,24 +114,27 @@ class TelegramApprover:
             self.last_error = self._redact(f"{method}: {res.get('description', 'error')}")[:200]
         return res
 
-    def _retry_after(self, res: dict[str, Any]) -> float:
-        """The wait Telegram asked for in a rate-limit reply, or a short default."""
+    def _retry_after(self, res: dict[str, Any], failures: int = 0) -> float:
+        """Seconds to wait: what a rate-limit reply asked for, and at least a delay that doubles with each failure."""
         parameters = res.get("parameters")
-        wait = parameters.get("retry_after") if isinstance(parameters, dict) else None
-        return min(float(wait), 300.0) if isinstance(wait, (int, float)) and wait > 0 else self.RETRY_SECONDS
+        asked = parameters.get("retry_after") if isinstance(parameters, dict) else None
+        asked = float(asked) if isinstance(asked, (int, float)) else 0.0
+        return min(max(asked, self.RETRY_SECONDS * 2 ** min(failures, 7)), 300.0)
 
     async def run(self) -> None:
         queue = self.k.events.subscribe()
         self._queue = queue
         try:
             async with httpx.AsyncClient(transport=self.transport) as client:
+                failures = 0
                 me = await self._call(client, "getMe")
                 while not me.get("ok"):
                     if not self._temporary:   # a wrong or revoked token will not fix itself
                         log.warning("Telegram approvals disabled: %s", self.last_error)
                         return
                     log.warning("Telegram is not reachable yet, retrying: %s", self.last_error)
-                    await asyncio.sleep(self._retry_after(me))
+                    await asyncio.sleep(self._retry_after(me, failures))
+                    failures += 1
                     me = await self._call(client, "getMe")
                 self.bot_username = me["result"].get("username")
                 self.running = True

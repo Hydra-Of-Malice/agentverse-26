@@ -143,7 +143,7 @@ async def test_rate_limit_or_outage_at_startup_is_retried_until_telegram_answers
     task = asyncio.create_task(tg.run())
     try:
         await until(lambda: tg.running)
-        assert waits[:2] == [32.0, tg.RETRY_SECONDS]     # the wait Telegram asked for, then the default
+        assert waits[:2] == [32.0, 2 * tg.RETRY_SECONDS]     # the wait Telegram asked for, then a growing delay
         assert tg.bot_username == "kavach_test_bot" and tg.last_error is None
     finally:
         task.cancel()
