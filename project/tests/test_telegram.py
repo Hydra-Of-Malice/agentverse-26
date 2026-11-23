@@ -118,6 +118,39 @@ def test_bad_token_is_reported_without_leaking_it():
     assert not tg.running and "Unauthorized" in tg.last_error and "SECRET-TOKEN" not in tg.last_error
 
 
+async def test_rate_limit_or_outage_at_startup_is_retried_until_telegram_answers(monkeypatch):
+    api = FakeBotAPI()
+    failures = [httpx.Response(429, json={"ok": False, "error_code": 429, "description": "Too Many Requests: retry after 32",
+                                          "parameters": {"retry_after": 32}}),
+                httpx.Response(502, text="bad gateway")]
+    waits = []
+
+    async def flaky(request):
+        if failures and request.url.path.endswith("/getMe"):
+            return failures.pop(0)
+        return await api.handle(request)
+
+    k = Kavach.from_file(POLICY, use_llm_judge=False)
+    tg = TelegramApprover(k, "test-token", transport=httpx.MockTransport(flaky))
+    real_sleep = asyncio.sleep
+
+    async def record(seconds):
+        if seconds >= 1:
+            waits.append(seconds)
+        await real_sleep(min(seconds, 0.01))
+
+    monkeypatch.setattr("kavach.integrations.telegram.asyncio.sleep", record)
+    task = asyncio.create_task(tg.run())
+    try:
+        await until(lambda: tg.running)
+        assert waits[:2] == [32.0, tg.RETRY_SECONDS]     # the wait Telegram asked for, then the default
+        assert tg.bot_username == "kavach_test_bot" and tg.last_error is None
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
 async def test_failed_start_releases_event_subscription():
     async def reject(request):
         return httpx.Response(401, json={"ok": False, "description": "Unauthorized"})

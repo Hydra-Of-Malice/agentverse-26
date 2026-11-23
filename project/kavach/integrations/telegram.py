@@ -41,6 +41,8 @@ def format_approval(approval: dict[str, Any]) -> str:
 
 
 class TelegramApprover:
+    RETRY_SECONDS = 3.0
+
     def __init__(self, kavach: Kavach, token: str, chat_id: str | None = None, state_path: Path | None = None,
                  transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.k, self.token = kavach, token
@@ -50,6 +52,7 @@ class TelegramApprover:
         self.bot_username: str | None = None
         self.last_error: str | None = None
         self.running = False
+        self._temporary = False
         self._messages: dict[str, int] = {}
         self._offset = 0
         self._queue: asyncio.Queue | None = None
@@ -95,6 +98,7 @@ class TelegramApprover:
         return text.replace(self.token, "[token]")
 
     async def _call(self, client: httpx.AsyncClient, method: str, **payload: Any) -> dict[str, Any]:
+        self._temporary = True   # a network failure, a rate limit or a server error is worth another try
         try:
             r = await client.post(API.format(token=self.token, method=method), json=payload, timeout=35)
             res = r.json()
@@ -103,10 +107,18 @@ class TelegramApprover:
             return {}
         if not isinstance(res, dict):
             self.last_error = f"{method}: invalid Bot API response"
+            self._temporary = False
             return {}
+        self._temporary = r.status_code == 429 or r.status_code >= 500
         if not res.get("ok"):
             self.last_error = self._redact(f"{method}: {res.get('description', 'error')}")[:200]
         return res
+
+    def _retry_after(self, res: dict[str, Any]) -> float:
+        """The wait Telegram asked for in a rate-limit reply, or a short default."""
+        parameters = res.get("parameters")
+        wait = parameters.get("retry_after") if isinstance(parameters, dict) else None
+        return min(float(wait), 300.0) if isinstance(wait, (int, float)) and wait > 0 else self.RETRY_SECONDS
 
     async def run(self) -> None:
         queue = self.k.events.subscribe()
@@ -114,9 +126,13 @@ class TelegramApprover:
         try:
             async with httpx.AsyncClient(transport=self.transport) as client:
                 me = await self._call(client, "getMe")
-                if not me.get("ok"):
-                    log.warning("Telegram approvals disabled: %s", self.last_error)
-                    return
+                while not me.get("ok"):
+                    if not self._temporary:   # a wrong or revoked token will not fix itself
+                        log.warning("Telegram approvals disabled: %s", self.last_error)
+                        return
+                    log.warning("Telegram is not reachable yet, retrying: %s", self.last_error)
+                    await asyncio.sleep(self._retry_after(me))
+                    me = await self._call(client, "getMe")
                 self.bot_username = me["result"].get("username")
                 self.running = True
                 self.last_error = None
@@ -174,7 +190,7 @@ class TelegramApprover:
             res = await self._call(client, "getUpdates", offset=self._offset, timeout=25,
                                    allowed_updates=["message", "callback_query"])
             if not res.get("ok"):
-                await asyncio.sleep(3)
+                await asyncio.sleep(self._retry_after(res))
                 continue
             for update in res.get("result", []):
                 self._offset = update["update_id"] + 1

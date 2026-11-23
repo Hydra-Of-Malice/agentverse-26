@@ -5,7 +5,7 @@ import httpx
 import pytest
 from openai import AsyncOpenAI
 
-from kavach.llm import (LLM, agent_model, claude_options, judge_model, live_mode, load_env, make_claude_client,
+from kavach.llm import (LLM, agent_model, claude_options, claude_tokens, judge_model, live_mode, load_env, make_claude_client,
                         make_client, provider, redact)
 
 
@@ -149,7 +149,8 @@ async def test_daily_call_budget_makes_the_reviewer_abstain(monkeypatch):
 def claude_payload(text, stop_reason="end_turn"):
     return {"id": "msg_test", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
             "content": [{"type": "text", "text": text}] if text else [], "stop_reason": stop_reason,
-            "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}
+            "stop_sequence": None, "usage": {"input_tokens": 40, "output_tokens": 9, "cache_read_input_tokens": 700,
+                                             "cache_creation_input_tokens": None}}
 
 
 def local_claude(monkeypatch, handler, model="claude-opus-5-5"):
@@ -174,7 +175,7 @@ async def test_claude_wins_provider_precedence_and_can_be_overridden(monkeypatch
     assert provider() == "openai" and agent_model() == "gpt-5.6-sol"
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-fixture-never-real")
     assert provider() == "anthropic" and live_mode(provider()) == "claude"
-    assert agent_model() == judge_model() == "claude-opus-5-5"
+    assert agent_model() == judge_model() == "claude-haiku-5-5"
     assert agent_model("openai") == "gpt-5.6-sol"      # an explicit mode keeps its own default
     client = make_claude_client()
     await client.close()
@@ -192,16 +193,21 @@ async def test_claude_judge_sends_a_structured_request_and_reads_the_vote(monkey
         return 200, claude_payload('{"vote":"allow"}')
 
     llm = local_claude(monkeypatch, upstream)
+    before = dict(claude_tokens)
     schema = {"type": "object", "properties": {"vote": {"type": "string"}}, "required": ["vote"], "additionalProperties": False}
     try:
         assert await llm.json("review", "action", schema) == {"vote": "allow"}
         body, request = seen[0]
         assert request.url.path == "/v1/messages" and body["model"] == "claude-opus-5-5"
-        assert body["system"] == "review" and body["messages"] == [{"role": "user", "content": "action"}]
+        assert body["system"] == [{"type": "text", "text": "review", "cache_control": {"type": "ephemeral"}}]
+        assert "cache_control" not in body      # the action differs every time: only the fixed prompt is worth caching
+        assert body["messages"] == [{"role": "user", "content": "action"}]
         assert body["output_config"] == {"effort": "low", "format": {"type": "json_schema", "schema": schema}}
         assert body["fallbacks"] == "default" and "server-side-fallback-2026-07-01" in request.headers["anthropic-beta"]
         assert "thinking" not in body and "tool_choice" not in body   # both are rejected in other forms on this model
         assert llm.last_error is None and llm.calls_today == 1
+        spent = {name: claude_tokens[name] - before[name] for name in before}
+        assert spent == {"input": 40, "cache_read": 700, "cache_write": 0, "output": 9}
     finally:
         await llm.client.close()
 

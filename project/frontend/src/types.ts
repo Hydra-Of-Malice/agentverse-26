@@ -170,6 +170,7 @@ export interface Health {
     last_error?: string | null;
     calls_today?: number;
     daily_limit?: number;
+    tokens?: { input: number; cache_read: number; cache_write: number; output: number } | null; // Claude only
   };
 }
 

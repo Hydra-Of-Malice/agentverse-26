@@ -40,14 +40,14 @@ CORS does not authenticate callers. Persist `/data` when hosting the container, 
 | `OPENAI_API_KEY` | Unset | Enables the OpenAI provider when neither Claude nor Azure is configured |
 | `AZURE_OPENAI_ENDPOINT` | Unset | Azure resource endpoint; the client adds `/openai/v1/` when needed |
 | `AZURE_OPENAI_API_KEY` | Unset | Azure credential; used with the endpoint |
-| `KAVACH_MODEL` | `claude-opus-5-5` with Claude, otherwise `gpt-5.6-sol` | Fallback model ID, or Azure deployment name |
-| `KAVACH_JUDGE_MODEL` | `KAVACH_MODEL` | Reviewer override, for example `claude-haiku-5-5` for cheaper votes |
+| `KAVACH_MODEL` | `claude-haiku-5-5` with Claude, otherwise `gpt-5.6-sol` | Fallback model ID, or Azure deployment name |
+| `KAVACH_JUDGE_MODEL` | `KAVACH_MODEL` | Reviewer override, for example `claude-opus-5-5` for the strongest votes |
 | `KAVACH_AGENT_MODEL` | `KAVACH_MODEL` | Live agent override |
 | `KAVACH_REASONING_EFFORT` | `low` | Reviewer reasoning effort; an empty value uses the provider default |
 
 Sources: [example settings](../project/.env.example), [provider and model selection](../project/kavach/llm.py#L28).
 
-Claude takes precedence, then Azure when both its endpoint and key are present, then OpenAI. With Claude, a request its safety classifiers decline is retried by the API on the fallback model Anthropic recommends; a reviewer call that is still declined abstains. Model names must be available to your account; Azure values are deployment names. `GET /api/health` reports the provider, model IDs, the last probe error and today's call count against `KAVACH_MODEL_DAILY_CALLS`. Model calls can incur provider charges. Offline mode disables them; in public mode the reviewer judge runs for everyone while the live agent is limited to the operator and the visitor allowance.
+Claude takes precedence, then Azure when both its endpoint and key are present, then OpenAI. With Claude, a declined reviewer call abstains; Opus, Sonnet 5.5 and Fable models first retry on the fallback model Anthropic recommends (Haiku has none). Claude prompts are cached: the fixed reviewer prompt, the agent's tools and instructions, and the conversation so far. `GET /api/health` reports `llm.tokens` (`input`, `cache_read`, `cache_write`, `output`) since the server started, so a growing `cache_read` shows the cache is hit. Model names must be available to your account; Azure values are deployment names. `GET /api/health` reports the provider, model IDs, the last probe error and today's call count against `KAVACH_MODEL_DAILY_CALLS`. Model calls can incur provider charges. Offline mode disables them; in public mode the reviewer judge runs for everyone while the live agent is limited to the operator and the visitor allowance.
 
 ## Telegram settings
 

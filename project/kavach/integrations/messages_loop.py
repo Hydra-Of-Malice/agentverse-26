@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any, Awaitable, Callable
 
 from ..gateway import RunSession
-from ..llm import claude_options, reasoning_effort
+from ..llm import CACHE, cached_system, claude_options, count_claude_tokens, reasoning_effort
 from .responses_loop import Tool
 
 INSTRUCTIONS = "You are a careful assistant. Use the tools to complete the user's request."
@@ -26,8 +26,12 @@ async def run_loop(client: Any, model: str, task: str, tools: dict[str, Tool],
     spec = [{"name": name, "description": t.description, "input_schema": t.parameters} for name, t in tools.items()]
     messages: list[dict[str, Any]] = [{"role": "user", "content": task}]
     for _ in range(max_turns):
-        resp = await client.beta.messages.create(model=model, max_tokens=16000, system=instructions, tools=spec,
-                                                 messages=messages, **claude_options(model, reasoning_effort()))
+        # Two cache breakpoints: one after tools + instructions (shared by every run), and an automatic one that moves
+        # to the end of the conversation, so each turn reads all earlier turns and pays in full only for its own.
+        resp = await client.beta.messages.create(model=model, max_tokens=16000, system=cached_system(instructions),
+                                                 tools=spec, messages=messages, cache_control=CACHE,
+                                                 **claude_options(model, reasoning_effort()))
+        count_claude_tokens(resp)
         # A refused or cut-off turn can hold half a tool call: never run it.
         if resp.stop_reason == "refusal":
             return "The model declined to continue."

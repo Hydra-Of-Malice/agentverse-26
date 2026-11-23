@@ -56,7 +56,7 @@ control. A private deployment requires host-level authentication if it handles r
 
 | Method & path | Body or query | Returns |
 |---|---|---|
-| `GET /api/health` | — | `{ ok: true, version, public, operator, unlockable, model_runs_left, llm: { enabled, provider, model, agent_model, live_mode, last_error, calls_today, daily_limit } }`; `operator` says whether this caller is unlocked, `unlockable` whether a token could unlock it, `model_runs_left` the visitor's remaining live-model runs today (`null` when not limited); `model` is the judge model, provider is `azure`, `openai`, or `null` |
+| `GET /api/health` | — | `{ ok: true, version, public, operator, unlockable, model_runs_left, llm: { enabled, provider, model, agent_model, live_mode, last_error, calls_today, daily_limit, tokens } }`; `operator` says whether this caller is unlocked, `unlockable` whether a token could unlock it, `model_runs_left` the visitor's remaining live-model runs today (`null` when not limited); `model` is the judge model, provider is `azure`, `openai`, or `null` |
 | `GET /api/scenarios` | — | `Scenario[]`: `{ id, title, description, kind: "demo" \| "attack" \| "benign", owasp, task, page }` |
 | `POST /api/runs` | `{ scenario_id, protected?: boolean, agent_mode?: AgentMode }` | `Run`; execution continues in a background task |
 | `POST /api/runs/compare` | `{ scenario_id, agent_mode?: AgentMode }` | `{ unprotected: Run, protected: Run }` sharing a `pair_id` |

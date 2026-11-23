@@ -138,6 +138,12 @@ async def test_live_runner_closes_owned_client_when_sdk_model_initialization_fai
 
 # -- Claude ------------------------------------------------------------------------------------------------------------
 
+@pytest.fixture(autouse=True)
+def default_models(monkeypatch):
+    for name in ("KAVACH_MODEL", "KAVACH_AGENT_MODEL", "KAVACH_REASONING_EFFORT"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def scripted_claude(turns, requests):
     """The real Anthropic SDK; `turns(n, body)` answers the n-th request with (content, stop_reason)."""
     import httpx2
@@ -193,6 +199,10 @@ async def test_claude_agent_leaks_without_kavach_and_is_stopped_with_it(monkeypa
     assert set(seen["results"]) == {"leak", "unknown"} and "Unknown tool" in seen["results"]["unknown"]
     assert requests[1]["messages"][1]["content"][0] == thinking       # thinking goes back unchanged
     assert requests[2]["messages"][:3] == requests[1]["messages"]     # the history is only ever appended to
+    for body in requests:      # every turn can read the same tools + instructions, and the conversation so far
+        assert body["tools"] == requests[0]["tools"] and body["system"] == requests[0]["system"]
+        assert body["system"][0]["cache_control"] == body["cache_control"] == {"type": "ephemeral"}
+        assert body["model"] == "claude-haiku-5-5" and "fallbacks" not in body
     if protected:
         assert seen["profile"]["pan"] == "⟦PAN_1⟧"
         assert world.emails == [] and "[Kavach]" in seen["results"]["leak"]

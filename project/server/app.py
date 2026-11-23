@@ -28,7 +28,7 @@ from kavach.catalog import public as rule_catalogue
 from kavach.integrations.telegram import TelegramApprover
 from kavach.integrations.webhook import WebhookAlerter
 from kavach.lint import lint_policy
-from kavach.llm import LLM, agent_model, live_mode, load_env
+from kavach.llm import LLM, agent_model, claude_tokens, live_mode, load_env
 from kavach.models import Verdict
 from kavach.policy import load_policy, validate_policy
 from kavach.provenance import hidden_html
@@ -237,7 +237,8 @@ async def health(request: Request) -> dict[str, Any]:
             "llm": {"enabled": llm.enabled, "provider": llm.provider, "model": llm.model if llm.enabled else None,
                     "agent_model": agent_model() if llm.enabled else None, "last_error": llm.last_error,
                     "live_mode": live_mode(llm.provider) if llm.enabled else None,
-                    "calls_today": llm.calls_today, "daily_limit": llm.daily_limit}}
+                    "calls_today": llm.calls_today, "daily_limit": llm.daily_limit,
+                    "tokens": dict(claude_tokens) if llm.provider == "anthropic" else None}}
 
 
 @app.get("/api/scenarios")

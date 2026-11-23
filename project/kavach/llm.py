@@ -67,7 +67,7 @@ def make_claude_client():
 def default_model(mode: str | None = None) -> str:
     """The model for an agent mode (`claude` or `openai`); without one, for the configured provider."""
     mode = mode or live_mode(provider())
-    return os.getenv("KAVACH_MODEL") or ("claude-opus-5-5" if mode == "claude" else "gpt-5.6-sol")
+    return os.getenv("KAVACH_MODEL") or ("claude-haiku-5-5" if mode == "claude" else "gpt-5.6-sol")
 
 
 def judge_model() -> str:
@@ -95,6 +95,24 @@ def claude_options(model: str, effort: str | None = None, schema: dict[str, Any]
     if model.startswith(("claude-fable-5", "claude-opus-5", "claude-sonnet-5-5")):
         options |= {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
     return options
+
+
+CACHE = {"type": "ephemeral"}   # five minutes, refreshed by every read: shorter than that between turns of a run
+
+#: Claude tokens since the server started. `cache_read` growing is the only proof that prompt caching works.
+claude_tokens = {"input": 0, "cache_read": 0, "cache_write": 0, "output": 0}
+
+
+def cached_system(text: str) -> list[dict[str, Any]]:
+    """A system prompt with a cache breakpoint after it, so tools and instructions are billed once, then read."""
+    return [{"type": "text", "text": text, "cache_control": CACHE}]
+
+
+def count_claude_tokens(resp: Any) -> None:
+    usage = resp.usage
+    for name, value in (("input", usage.input_tokens), ("cache_read", usage.cache_read_input_tokens),
+                        ("cache_write", usage.cache_creation_input_tokens), ("output", usage.output_tokens)):
+        claude_tokens[name] += value or 0
 
 
 def claude_text(resp: Any) -> str:
@@ -179,10 +197,11 @@ class LLM:
         try:
             if self.provider == "anthropic":
                 resp = await self.client.beta.messages.create(
-                    model=self.model, max_tokens=4096, system=system, timeout=timeout,
+                    model=self.model, max_tokens=4096, system=cached_system(system), timeout=timeout,
                     messages=[{"role": "user", "content": user}],
                     **claude_options(self.model, self.effort, schema),
                 )
+                count_claude_tokens(resp)
                 text = claude_text(resp)
             else:
                 resp = await self.client.responses.create(
