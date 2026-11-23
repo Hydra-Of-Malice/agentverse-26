@@ -4,15 +4,16 @@
 #   ANTHROPIC_API_KEY       live Claude agent and reviewer judge (OPENAI_API_KEY or AZURE_OPENAI_* work too)
 #   TELEGRAM_BOT_TOKEN      approvals on the operator's phone
 #   KAVACH_WEBHOOK_URL      one signed alert per security event (Slack, Discord or any JSON receiver)
-# The free plan has no persistent disk, so edited policies, audit logs and the Telegram pairing reset on each deploy.
-# On a paid plan add `disk: { name: kavach-data, mountPath: /data, sizeGB: 1 }` to the service to keep them.
+# `1c-2g` (1 CPU, 2 GB) stays on when idle; `free` sleeps after 15 minutes. Without a persistent disk, edited policies,
+# audit logs and the Telegram pairing reset on each deploy; `disk: { name: kavach-data, mountPath: /data, sizeGB: 1 }`
+# on the service would keep them at extra cost.
 # KAVACH_OPERATOR_TOKEN unlocks the kill switch, policy edits, live model and Telegram pairing for the team. Render
 # generates it once; read it in the service's Environment tab.
 services:
   - type: web
     name: kavach
     runtime: docker
-    plan: free
+    plan: 1c-2g
     region: singapore
     dockerfilePath: ./project/Dockerfile
     dockerContext: ./project

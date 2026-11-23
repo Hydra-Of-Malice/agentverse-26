@@ -135,7 +135,7 @@ export const BOOT_HEALTH_TIMEOUTS_MS = [6_000, 10_000, 15_000, 20_000, 30_000];
 
 /**
  * Startup health check. A cold edge or proxy can take several seconds to answer, and the hosted demo's
- * free instance sleeps when idle and takes up to a minute to wake. Dropping a visitor into simulated data
+ * server can be restarting, and a free instance sleeps when idle; either takes up to a minute. Dropping a visitor into simulated data
  * is far worse than a wait, so time-outs and network errors are retried. A server that answers with an
  * error status (or a static host without the API) is treated as down at once.
  */

@@ -393,7 +393,7 @@ function StreamBanner() {
   );
 }
 
-/** Below the boot spinner after a few seconds: the hosted API sleeps when idle and takes up to a minute to wake. */
+/** Below the boot spinner after a few seconds: a hosted API that is restarting (or asleep on a free plan) takes up to a minute. */
 function BootHint() {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -401,7 +401,7 @@ function BootHint() {
     return () => clearTimeout(t);
   }, []);
   if (!slow) return null;
-  return <p className="mt-3 max-w-xs text-center text-[12.5px] text-faint">Waking the demo server. It sleeps when nobody is using it, so this first load can take up to a minute.</p>;
+  return <p className="mt-3 max-w-xs text-center text-[12.5px] text-faint">The demo server is starting up. This can take up to a minute.</p>;
 }
 
 export function Layout() {
