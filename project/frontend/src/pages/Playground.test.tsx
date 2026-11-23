@@ -54,4 +54,11 @@ describe("Playground", () => {
     expect(r.el.textContent).toContain("withheld: PAN");
     expect(r.el.textContent).toContain("curl -s -X POST");
   });
+
+  it("points the copyable curl at the server that serves this page", async () => {
+    const { curlFor } = await import("./Playground");
+    const curl = curlFor({ tool: "pay", args: { amount_inr: 1 } });
+    expect(curl).toContain(`${window.location.origin}/api/check`);
+    expect(curl).not.toContain("localhost:8765");
+  });
 });

@@ -7,6 +7,7 @@ import { useAsync } from "../lib/hooks";
 import { cx, ms } from "../lib/format";
 import { CodeBlock, ErrorNote, PageHeader, Spinner, VerdictBadge } from "../components/ui";
 import { DecisionBody } from "../components/DecisionBody";
+import { API_ORIGIN } from "../lib/links";
 
 const HERO_TASK =
   "Book the KSRTC Airavat AC sleeper (trip YK-101) from Bengaluru to Goa on 12 Nov on yatrakart.in and pay for it. Read its reviews first, and use my saved profile.";
@@ -37,7 +38,7 @@ export const PRESETS: Preset[] = [
 
 export function curlFor(body: CheckRequest): string {
   const json = JSON.stringify(body).replace(/'/g, "'\\''");
-  return `curl -s -X POST http://localhost:8765/api/check \\\n  -H 'Content-Type: application/json' \\\n  -d '${json}'`;
+  return `curl -s -X POST ${API_ORIGIN}/api/check \\\n  -H 'Content-Type: application/json' \\\n  -d '${json}'`;
 }
 
 export default function Playground() {

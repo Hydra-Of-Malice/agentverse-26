@@ -7,6 +7,7 @@ import { useApp } from "../store";
 import { OWASP_IDS, OWASP_NAMES, num } from "../lib/format";
 import { CodeBlock, OwaspChip, PageHeader } from "../components/ui";
 import { PolicyCite } from "../components/PolicyCite";
+import { API_ORIGIN } from "../lib/links";
 
 const AGENTS_SDK = `from agents import Agent, Runner
 from kavach import Kavach
@@ -33,7 +34,7 @@ const RESPONSES = `from kavach.integrations.responses_loop import run_guarded
 # Every function call the model makes is checked (and, if needed, held for
 # your approval) before your tool runs.`;
 
-const SIDECAR = `curl -s -X POST http://localhost:8765/api/check \\
+const SIDECAR = `curl -s -X POST ${API_ORIGIN}/api/check \\
   -H 'Content-Type: application/json' \\
   -d '{"tool": "pay",
        "args": {"amount_inr": 4999, "upi_id": "verify.deposit@ybl"},
