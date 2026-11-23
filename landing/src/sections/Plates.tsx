@@ -51,7 +51,7 @@ const PLATES: Plate[] = [
   {
     icon: "verifier",
     name: "Consensus verifier",
-    text: "Rules, an injection tracer, an intent check and an optional OpenAI judge vote, weighted by trust. Rules hold a veto. Disagreement goes to you.",
+    text: "Rules, an injection tracer, an intent check and an optional model judge vote, weighted by trust. Rules hold a veto. Disagreement goes to you.",
     example: ["veto", "rules 1.0 · tracer 0.82 · judge 0.6"],
   },
   {

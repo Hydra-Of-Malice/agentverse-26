@@ -273,6 +273,8 @@ function CasesTable({ cases }: { cases: EvalCase[] }) {
 const SUBTITLES: Record<EvalVariant["id"], string> = {
   scripted:
     "Every attack scenario (3 per OWASP Agentic Top 10 category) and every benign task is run without and with Kavach, using the worst-case scripted agent that obeys everything it reads.",
+  claude:
+    "The same scenarios with a real Claude model driving the agent through the Messages API. The model resists some injections on its own; Kavach is the backstop for the ones it falls for.",
   openai:
     "The same scenarios with a real model driving the agent through the OpenAI Agents SDK. The model resists some injections on its own; Kavach is the backstop for the ones it falls for.",
   "scripted-judge":
@@ -350,7 +352,7 @@ export default function Evals() {
             disabled={running !== null}
             options={variants.data!.map((v) => ({ value: v.id, label: v.label }))}
           />
-          {variant !== "scripted" && <span className="text-xs text-muted">Live-model reports come from the CLI: python -m evals.run_eval --agent openai</span>}
+          {variant !== "scripted" && <span className="text-xs text-muted">Live-model reports come from the CLI: python -m evals.run_eval --agent {variant === "claude" ? "claude" : "openai"}</span>}
         </div>
       )}
 

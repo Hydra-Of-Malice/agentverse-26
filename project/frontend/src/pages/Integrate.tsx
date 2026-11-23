@@ -34,6 +34,12 @@ const RESPONSES = `from kavach.integrations.responses_loop import run_guarded
 # Every function call the model makes is checked (and, if needed, held for
 # your approval) before your tool runs.`;
 
+const MESSAGES = `from kavach.integrations.messages_loop import Tool, run_guarded
+from kavach.llm import agent_model, make_claude_client
+
+tools = {"pay": Tool(pay, "Pay a merchant by UPI.", PAY_SCHEMA)}
+answer = await run_guarded(make_claude_client(), agent_model("claude"), session, tools)`;
+
 const SIDECAR = `curl -s -X POST ${API_ORIGIN}/api/check \\
   -H 'Content-Type: application/json' \\
   -d '{"tool": "pay",
@@ -283,6 +289,18 @@ export default function Integrate() {
           <p className="text-sm text-muted">No SDK? Use the guarded function-calling loop directly with the Responses API.</p>
           </div>
           <CodeBlock code={RESPONSES} lang="python" />
+        </section>
+        <section className="card card-pad grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+          <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink">
+              <Repeat2 className="h-4 w-4" />
+            </span>
+            <h2 className="font-semibold">Claude Messages API loop</h2>
+          </div>
+          <p className="text-sm text-muted">Building on Claude? The same guarded loop on the Messages API. Every <code className="font-mono text-ink">tool_use</code> block is checked before your function runs.</p>
+          </div>
+          <CodeBlock code={MESSAGES} lang="python" />
         </section>
         <section className="card card-pad grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
           <div className="space-y-2">

@@ -455,5 +455,14 @@ async def test_public_visitors_get_a_daily_allowance_of_live_model_runs(api_serv
     operator = (await client.get("/api/health", headers={"Authorization": "Bearer operator-fixture-token"})).json()
     assert operator["model_runs_left"] is None
     assert server._mode("scripted", operator=False) == "scripted"
+    monkeypatch.setattr(server.llm, "provider", "anthropic")   # a Claude key drives the claude mode, not openai
+    assert server._mode("claude") == "claude"
+    with pytest.raises(HTTPException) as wrong_mode:
+        server._mode("openai")
+    assert wrong_mode.value.status_code == 400 and "'claude'" in wrong_mode.value.detail
+    assert (await client.get("/api/health")).json()["llm"]["live_mode"] == "claude"
+    integrations = (await client.get("/api/integrations")).json()
+    assert integrations["claude"] is True and integrations["openai"] is False
+    assert (await client.post("/api/evals/run", json={"agent_mode": "claude"})).status_code == 403
     monkeypatch.setattr(server, "PUBLIC_MODEL_RUNS", 100)   # a live evaluation is 51 runs: operator only
     assert (await client.post("/api/evals/run", json={"agent_mode": "openai"})).status_code == 403

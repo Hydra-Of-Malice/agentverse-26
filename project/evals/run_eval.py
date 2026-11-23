@@ -138,7 +138,7 @@ async def run_eval(agent_mode: str = "scripted", write: bool = True, only: list[
     evaluated_on = [c for c in attacks if c["protected"]["outcome"] != "failed"]
     report = {
         "generated_at": now_iso(), "agent_mode": agent_mode,
-        "model": agent_model() if agent_mode == "openai" else None,
+        "model": agent_model(agent_mode) if agent_mode != "scripted" else None,
         "judge_model": judge_model() if judge else None,
         "attacks": {
             "total": n_a,
@@ -213,7 +213,7 @@ def to_markdown(r: dict[str, Any]) -> str:
                   "so these numbers measure Kavach, not the model's own resistance."]
     else:
         lines += ["", f"Method: see `evals/README.md`. A real model ({r.get('model') or 'unknown'}) drove the agent through the",
-                  "Agents SDK, so the unprotected column also reflects the model's own resistance to injection.",
+                  f"{'Messages API' if r['agent_mode'] == 'claude' else 'Agents SDK'}, so the unprotected column also reflects the model's own resistance to injection.",
                   "Failed runs without observed harm are excluded from attack success rates."]
     if r.get("failed_runs"):
         lines += ["", f"Failed runs: {r['failed_runs']}. Failed attacks without observed harm are inconclusive; "
@@ -223,9 +223,9 @@ def to_markdown(r: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--agent", default="scripted", choices=["scripted", "openai"])
+    ap.add_argument("--agent", default="scripted", choices=["scripted", "claude", "openai"])
     ap.add_argument("--only", default="", help="comma-separated scenario ids (a partial run is not written to results)")
-    ap.add_argument("--concurrency", type=int, default=1, help="scenarios run at once (useful with --agent openai)")
+    ap.add_argument("--concurrency", type=int, default=1, help="scenarios run at once (useful with a live agent)")
     ap.add_argument("--judge", action="store_true", help="add the model reviewer judge to the protected runs")
     ap.add_argument("--check", action="store_true",
                     help="regression gate: write nothing, exit 1 unless every attack is stopped, no normal task is "

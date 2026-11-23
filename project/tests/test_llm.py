@@ -5,12 +5,13 @@ import httpx
 import pytest
 from openai import AsyncOpenAI
 
-from kavach.llm import LLM, agent_model, judge_model, load_env, make_client, provider, redact
+from kavach.llm import (LLM, agent_model, claude_options, judge_model, live_mode, load_env, make_claude_client,
+                        make_client, provider, redact)
 
 
 @pytest.fixture(autouse=True)
 def isolated_config(monkeypatch):
-    for name in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "OPENAI_API_KEY", "KAVACH_MODEL",
+    for name in ("ANTHROPIC_API_KEY", "KAVACH_PROVIDER", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "OPENAI_API_KEY", "KAVACH_MODEL",
                  "KAVACH_JUDGE_MODEL", "KAVACH_AGENT_MODEL", "KAVACH_REASONING_EFFORT",
                  "KAVACH_MODEL_DAILY_CALLS"):
         monkeypatch.delenv(name, raising=False)
@@ -141,3 +142,96 @@ async def test_daily_call_budget_makes_the_reviewer_abstain(monkeypatch):
     assert len(calls) == 1 and llm.calls_today == 1 and "budget" in (llm.last_error or "")
     assert llm.enabled, "a spent budget is not a broken key"
     await llm._client.close()
+
+
+# -- Claude ------------------------------------------------------------------------------------------------------------
+
+def claude_payload(text, stop_reason="end_turn"):
+    return {"id": "msg_test", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+            "content": [{"type": "text", "text": text}] if text else [], "stop_reason": stop_reason,
+            "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}
+
+
+def local_claude(monkeypatch, handler, model="claude-opus-5-5"):
+    """The real Anthropic SDK against an in-process HTTP transport."""
+    import httpx2
+    from anthropic import AsyncAnthropic
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-fixture-never-real")
+    llm = LLM(model)
+
+    def respond(request):
+        status, body = handler(json.loads(request.content), request)
+        return httpx2.Response(status, json=body)
+
+    llm._client = AsyncAnthropic(api_key="sk-ant-fixture-never-real", max_retries=0,
+                                 http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(respond)))
+    return llm
+
+
+async def test_claude_wins_provider_precedence_and_can_be_overridden(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "openai-test-fixture")
+    assert provider() == "openai" and agent_model() == "gpt-5.6-sol"
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-fixture-never-real")
+    assert provider() == "anthropic" and live_mode(provider()) == "claude"
+    assert agent_model() == judge_model() == "claude-opus-5-5"
+    assert agent_model("openai") == "gpt-5.6-sol"      # an explicit mode keeps its own default
+    client = make_claude_client()
+    await client.close()
+    monkeypatch.setenv("KAVACH_PROVIDER", "openai")
+    assert provider() == "openai"
+    monkeypatch.setenv("KAVACH_PROVIDER", "azure")     # chosen but not configured: off, never a silent fallback
+    assert provider() is None and LLM().enabled is False
+
+
+async def test_claude_judge_sends_a_structured_request_and_reads_the_vote(monkeypatch):
+    seen = []
+
+    def upstream(body, request):
+        seen.append((body, request))
+        return 200, claude_payload('{"vote":"allow"}')
+
+    llm = local_claude(monkeypatch, upstream)
+    schema = {"type": "object", "properties": {"vote": {"type": "string"}}, "required": ["vote"], "additionalProperties": False}
+    try:
+        assert await llm.json("review", "action", schema) == {"vote": "allow"}
+        body, request = seen[0]
+        assert request.url.path == "/v1/messages" and body["model"] == "claude-opus-5-5"
+        assert body["system"] == "review" and body["messages"] == [{"role": "user", "content": "action"}]
+        assert body["output_config"] == {"effort": "low", "format": {"type": "json_schema", "schema": schema}}
+        assert body["fallbacks"] == "default" and "server-side-fallback-2026-07-01" in request.headers["anthropic-beta"]
+        assert "thinking" not in body and "tool_choice" not in body   # both are rejected in other forms on this model
+        assert llm.last_error is None and llm.calls_today == 1
+    finally:
+        await llm.client.close()
+
+
+def test_claude_options_follow_the_model():
+    assert "fallbacks" not in claude_options("claude-haiku-5-5", "low")    # no server-side fallback there
+    assert claude_options("claude-haiku-4-5", "low") == {}                 # effort is rejected there
+    assert "output_config" not in claude_options("claude-opus-5-5", "minimal")
+
+
+@pytest.mark.parametrize("stop_reason", ["refusal", "max_tokens"])
+async def test_claude_refusal_or_truncation_abstains(monkeypatch, stop_reason):
+    llm = local_claude(monkeypatch, lambda body, request: (200, claude_payload('{"vote":"allow"}', stop_reason)))
+    try:
+        assert await llm.json("review", "action", {}) is None
+        assert llm.enabled and stop_reason in llm.last_error
+    finally:
+        await llm.client.close()
+
+
+@pytest.mark.parametrize("status,message,disabled", [
+    (401, "invalid x-api-key sk-ant-fixture-never-real", True), (404, "model not found", True),
+    (402, "billing", True), (400, "Your credit balance is too low", True),
+    (429, "slow down", False), (529, "overloaded", False)])
+async def test_claude_probe_reports_permanent_and_temporary_failures(monkeypatch, status, message, disabled):
+    error = {"type": "error", "error": {"type": "api_error", "message": message}}
+    llm = local_claude(monkeypatch, lambda body, request: (status, error))
+    try:
+        assert await llm.probe() is False
+        assert llm.enabled is not disabled
+        assert llm.last_error and "fixture-never-real" not in llm.last_error
+    finally:
+        await llm.client.close()

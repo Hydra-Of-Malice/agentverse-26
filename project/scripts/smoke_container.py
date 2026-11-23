@@ -98,7 +98,7 @@ async def smoke(origin: str, result: dict[str, Any]) -> None:
         require(health["ok"] and health["public"] and not health["llm"]["enabled"],
                 f"Expected healthy public offline API: {health}")
         integrations = await get("/api/integrations")
-        require(not integrations["openai"] and not integrations["telegram"]["enabled"],
+        require(not integrations["openai"] and not integrations["claude"] and not integrations["telegram"]["enabled"],
                 f"External integrations must be disabled: {integrations}")
         passed("health_public_offline", version=health["version"], llm_enabled=False, telegram_enabled=False)
 

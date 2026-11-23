@@ -1,10 +1,11 @@
-"""Optional model calls through the OpenAI Responses API (OpenAI or Azure OpenAI).
+"""Optional model calls: Claude (Anthropic Messages API), or OpenAI / Azure OpenAI (Responses API).
 
 Kavach never *needs* a model: every safety decision is deterministic. Models add a second opinion (judges in the
 consensus verifier) and friendlier explanations. Without a key everything runs offline.
 
-Provider: Azure OpenAI when `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_KEY` are set (its v1 endpoint speaks the
-same Responses API, and models are your deployment names), otherwise OpenAI with `OPENAI_API_KEY`.
+Provider: Claude when `ANTHROPIC_API_KEY` is set, otherwise Azure OpenAI when `AZURE_OPENAI_ENDPOINT` and
+`AZURE_OPENAI_API_KEY` are set (its v1 endpoint speaks the same Responses API, and models are your deployment names),
+otherwise OpenAI with `OPENAI_API_KEY`. `KAVACH_PROVIDER` (anthropic, azure or openai) picks one explicitly.
 """
 from __future__ import annotations
 
@@ -26,19 +27,29 @@ def load_env(path: str | Path) -> None:
                 os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
+def _azure_configured() -> bool:
+    return bool(os.getenv("AZURE_OPENAI_ENDPOINT") and os.getenv("AZURE_OPENAI_API_KEY"))
+
+
 def provider() -> str | None:
-    if os.getenv("AZURE_OPENAI_ENDPOINT") and os.getenv("AZURE_OPENAI_API_KEY"):
-        return "azure"
-    if os.getenv("OPENAI_API_KEY"):
-        return "openai"
-    return None
+    configured = {"anthropic": bool(os.getenv("ANTHROPIC_API_KEY")), "azure": _azure_configured(),
+                  "openai": bool(os.getenv("OPENAI_API_KEY"))}
+    chosen = os.getenv("KAVACH_PROVIDER", "").strip().lower()
+    if chosen:
+        return chosen if configured.get(chosen) else None
+    return next((name for name, ready in configured.items() if ready), None)
+
+
+def live_mode(name: str | None) -> str | None:
+    """The agent mode a provider drives: `claude` runs on the Messages API, `openai` on the Agents SDK."""
+    return {"anthropic": "claude", "azure": "openai", "openai": "openai"}.get(name or "")
 
 
 def make_client():
-    """An AsyncOpenAI client for whichever provider is configured."""
+    """An AsyncOpenAI client for Azure OpenAI or OpenAI, whichever is configured."""
     from openai import AsyncOpenAI
 
-    if provider() == "azure":
+    if _azure_configured() and os.getenv("KAVACH_PROVIDER", "").strip().lower() != "openai":
         base = os.environ["AZURE_OPENAI_ENDPOINT"].rstrip("/")
         if not base.endswith("/openai/v1"):
             base += "/openai/v1"
@@ -46,21 +57,56 @@ def make_client():
     return AsyncOpenAI()
 
 
-def default_model() -> str:
-    return os.getenv("KAVACH_MODEL", "gpt-5.6-sol")
+def make_claude_client():
+    """An AsyncAnthropic client; the SDK reads `ANTHROPIC_API_KEY`."""
+    from anthropic import AsyncAnthropic
+
+    return AsyncAnthropic()
+
+
+def default_model(mode: str | None = None) -> str:
+    """The model for an agent mode (`claude` or `openai`); without one, for the configured provider."""
+    mode = mode or live_mode(provider())
+    return os.getenv("KAVACH_MODEL") or ("claude-opus-5-5" if mode == "claude" else "gpt-5.6-sol")
 
 
 def judge_model() -> str:
     return os.getenv("KAVACH_JUDGE_MODEL") or default_model()
 
 
-def agent_model() -> str:
-    return os.getenv("KAVACH_AGENT_MODEL") or default_model()
+def agent_model(mode: str | None = None) -> str:
+    return os.getenv("KAVACH_AGENT_MODEL") or default_model(mode)
+
+
+def reasoning_effort() -> str | None:
+    return os.getenv("KAVACH_REASONING_EFFORT", "low") or None
+
+
+def claude_options(model: str, effort: str | None = None, schema: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Request options that depend on the Claude model: effort, JSON output and the server-side refusal fallback."""
+    output: dict[str, Any] = {}
+    if effort in ("low", "medium", "high", "xhigh", "max") and not model.startswith("claude-haiku-4"):
+        output["effort"] = effort
+    if schema is not None:
+        output["format"] = {"type": "json_schema", "schema": schema}
+    options: dict[str, Any] = {"output_config": output} if output else {}
+    # Attack text is this product's normal input, so a safety classifier may decline it. These models can hand a
+    # declined request to the fallback Anthropic recommends inside the same call; others reject the parameter.
+    if model.startswith(("claude-fable-5", "claude-opus-5", "claude-sonnet-5-5")):
+        options |= {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+    return options
+
+
+def claude_text(resp: Any) -> str:
+    """The text of a finished Claude reply. A refusal or a cut-off reply is an error, never a partial answer."""
+    if resp.stop_reason in ("refusal", "max_tokens"):
+        raise RuntimeError(f"Claude stopped early ({resp.stop_reason})")
+    return "".join(block.text for block in resp.content if block.type == "text")
 
 
 def redact(message: str) -> str:
     """Strip API keys from an error message before it reaches a log or the dashboard."""
-    for name in ("AZURE_OPENAI_API_KEY", "OPENAI_API_KEY"):
+    for name in ("ANTHROPIC_API_KEY", "AZURE_OPENAI_API_KEY", "OPENAI_API_KEY"):
         secret = os.getenv(name)
         if secret and len(secret) > 8:
             message = message.replace(secret, "[redacted]")
@@ -72,7 +118,7 @@ class LLM:
     def __init__(self, model: str | None = None) -> None:
         self.model = model or judge_model()
         self.provider = provider()
-        self.effort = os.getenv("KAVACH_REASONING_EFFORT", "low") or None
+        self.effort = reasoning_effort()
         self.enabled = self.provider is not None and os.getenv("KAVACH_OFFLINE", "0") != "1"
         #: Calls allowed per UTC day (0 = no cap). On a public host this bounds the bill a crowd can run up.
         self.daily_limit = max(0, int(os.getenv("KAVACH_MODEL_DAILY_CALLS", "2000") or 0))
@@ -84,7 +130,7 @@ class LLM:
     @property
     def client(self):
         if self._client is None:
-            self._client = make_client()
+            self._client = make_claude_client() if self.provider == "anthropic" else make_client()
         return self._client
 
     def _reasoning(self) -> dict[str, Any]:
@@ -108,8 +154,13 @@ class LLM:
         if not self.enabled:
             return False
         try:
-            await self.client.responses.create(model=self.model, input="ping", max_output_tokens=16,
-                                               timeout=30, **self._reasoning())
+            if self.provider == "anthropic":
+                await self.client.beta.messages.create(model=self.model, max_tokens=16, timeout=30,
+                                                       messages=[{"role": "user", "content": "ping"}],
+                                                       **claude_options(self.model, self.effort))
+            else:
+                await self.client.responses.create(model=self.model, input="ping", max_output_tokens=16,
+                                                   timeout=30, **self._reasoning())
             return True
         except Exception as e:  # noqa: BLE001 - a network hiccup leaves the judge on; a bad key turns it off
             self._fail(e)
@@ -117,23 +168,33 @@ class LLM:
 
     def _fail(self, e: Exception) -> None:
         self.last_error = f"{type(e).__name__}: {redact(str(e))}"[:300]
-        if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError", "NotFoundError"):
-            self.enabled = False   # circuit breaker: a bad key or model id will not fix itself
+        unpaid = getattr(e, "status_code", None) == 402 or "credit balance" in str(e).lower()
+        if unpaid or type(e).__name__ in ("AuthenticationError", "PermissionDeniedError", "NotFoundError"):
+            self.enabled = False   # circuit breaker: a bad key, model id or empty balance will not fix itself
 
     async def json(self, system: str, user: str, schema: dict[str, Any], name: str = "result",
                    timeout: float = 20.0) -> dict[str, Any] | None:
         if not self.enabled or not self._take_call():
             return None
         try:
-            resp = await self.client.responses.create(
-                model=self.model,
-                input=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-                text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}},
-                timeout=timeout,
-                **self._reasoning(),
-            )
+            if self.provider == "anthropic":
+                resp = await self.client.beta.messages.create(
+                    model=self.model, max_tokens=4096, system=system, timeout=timeout,
+                    messages=[{"role": "user", "content": user}],
+                    **claude_options(self.model, self.effort, schema),
+                )
+                text = claude_text(resp)
+            else:
+                resp = await self.client.responses.create(
+                    model=self.model,
+                    input=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+                    text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}},
+                    timeout=timeout,
+                    **self._reasoning(),
+                )
+                text = resp.output_text
             self.last_error = None
-            return json.loads(resp.output_text)
+            return json.loads(text)
         except Exception as e:  # noqa: BLE001 - a judge that fails simply abstains
             self._fail(e)
             return None

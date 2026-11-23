@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, ExternalLink, Play, ScrollText, ShieldCheck, ShieldOff, Sparkles } from "lucide-react";
 import { api } from "../api";
-import type { AgentMode, ComparePair, Decision, Run, Scenario } from "../types";
+import type { AgentMode, ComparePair, Decision, LiveMode, Run, Scenario } from "../types";
 import { eventStore, useApp, useRunEvents } from "../store";
 import { useAsync, useLocalState, useMediaQuery } from "../lib/hooks";
 import { buildRunView, type RunView } from "../lib/timeline";
@@ -211,6 +211,7 @@ export default function AttackLab() {
   const scen = useAsync(() => api.scenarios(), []);
   const [scenarioId, setScenarioId] = useLocalState<string>("kavach-scenario", "");
   const [agentMode, setAgentMode] = useState<AgentMode>("scripted");
+  const liveMode: LiveMode = health?.llm?.live_mode ?? "openai";
   const [pair, setPair] = useState<ComparePair | null>(loadPair);
   const [starting, setStarting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -358,14 +359,14 @@ export default function AttackLab() {
                 options={[
                   { value: "scripted", label: "Scripted", title: "Worst-case agent that obeys everything it reads" },
                   {
-                    value: "openai",
-                    label: "OpenAI",
+                    value: liveMode,
+                    label: !health?.llm?.enabled ? "Live model" : liveMode === "claude" ? "Claude" : "OpenAI",
                     disabled: !health?.llm?.enabled || health.model_runs_left === 0,
                     title: !health?.llm?.enabled
-                      ? "Needs an OpenAI or Azure OpenAI key on the server"
+                      ? "Needs an Anthropic, OpenAI or Azure OpenAI key on the server"
                       : health.model_runs_left === 0
                         ? "Today's live-model runs for visitors are used up (resets 00:00 UTC). Unlock with the operator token for more."
-                        : `Real model (${health.llm.agent_model ?? health.llm.model ?? "OpenAI"}). It may resist the injection on its own; Kavach is the backstop.${
+                        : `Real model (${health.llm.agent_model ?? health.llm.model ?? "live"}). It may resist the injection on its own; Kavach is the backstop.${
                             typeof health.model_runs_left === "number" ? ` ${health.model_runs_left} visitor run${health.model_runs_left === 1 ? "" : "s"} left today (a comparison uses two).` : ""
                           }`,
                   },

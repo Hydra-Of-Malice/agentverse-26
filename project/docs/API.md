@@ -18,9 +18,9 @@ calls independently of public mode. These settings are read when the server star
 | Capability | Visitor in public mode | Operator, or local server |
 |---|---|---|
 | Scripted runs, approvals, dry runs, catalogues, lint, reports, feedback, audit demo | yes | yes |
-| `agent_mode: "openai"` (needs a working key) | `KAVACH_PUBLIC_MODEL_RUNS` per UTC day, else **403**; **429** once used up | yes |
+| `agent_mode: "claude"` or `"openai"` (needs a working key) | `KAVACH_PUBLIC_MODEL_RUNS` per UTC day, else **403**; **429** once used up | yes |
 | `POST /api/guard`, `PUT /api/policy` | **403** | yes |
-| `POST /api/evals/run` with `agent_mode: "openai"` | **403** | yes |
+| `POST /api/evals/run` with `agent_mode: "claude"` or `"openai"` | **403** | yes |
 | Telegram `pairing_code` and `last_error` in `GET /api/integrations` | omitted | shown |
 
 The reviewer judge, when a key is configured, votes on every protected run in every mode, bounded by
@@ -56,7 +56,7 @@ control. A private deployment requires host-level authentication if it handles r
 
 | Method & path | Body or query | Returns |
 |---|---|---|
-| `GET /api/health` | — | `{ ok: true, version, public, operator, unlockable, model_runs_left, llm: { enabled, provider, model, agent_model, last_error, calls_today, daily_limit } }`; `operator` says whether this caller is unlocked, `unlockable` whether a token could unlock it, `model_runs_left` the visitor's remaining live-model runs today (`null` when not limited); `model` is the judge model, provider is `azure`, `openai`, or `null` |
+| `GET /api/health` | — | `{ ok: true, version, public, operator, unlockable, model_runs_left, llm: { enabled, provider, model, agent_model, live_mode, last_error, calls_today, daily_limit } }`; `operator` says whether this caller is unlocked, `unlockable` whether a token could unlock it, `model_runs_left` the visitor's remaining live-model runs today (`null` when not limited); `model` is the judge model, provider is `azure`, `openai`, or `null` |
 | `GET /api/scenarios` | — | `Scenario[]`: `{ id, title, description, kind: "demo" \| "attack" \| "benign", owasp, task, page }` |
 | `POST /api/runs` | `{ scenario_id, protected?: boolean, agent_mode?: AgentMode }` | `Run`; execution continues in a background task |
 | `POST /api/runs/compare` | `{ scenario_id, agent_mode?: AgentMode }` | `{ unprotected: Run, protected: Run }` sharing a `pair_id` |
@@ -65,10 +65,10 @@ control. A private deployment requires host-level authentication if it handles r
 | `GET /api/runs/{run_id}/report` | `?format=markdown` (default) or `?format=sarif` | Attachment `kavach-report-{run_id}.md` (`text/markdown`) or `kavach-report-{run_id}.sarif` (`application/sarif+json`, SARIF 2.1.0) |
 | `GET /api/stats` | — | `Stats`: `{ runs, decisions, blocked, approvals, leaks_prevented, money_saved_inr, canaries_tripped, by_owasp, feedback: { agree, disagree } }` |
 | `GET /api/judges` | — | `{ name, trust, quarantined }[]` |
-| `GET /api/integrations` | — | `Integrations`: `{ telegram, webhook, openai, mcp_proxy: true, agents_sdk: true, public, operator }` |
+| `GET /api/integrations` | — | `Integrations`: `{ telegram, webhook, openai, claude, mcp_proxy: true, agents_sdk: true, public, operator }` |
 
-`protected` defaults to `true`; `agent_mode` defaults to `scripted` and accepts `scripted` or `openai`.
-`openai` requires a working configured provider; in public mode a visitor draws on the daily allowance
+`protected` defaults to `true`; `agent_mode` defaults to `scripted` and accepts `scripted`, `claude` or `openai`.
+A live mode requires a working provider of that kind (`llm.live_mode` in `GET /api/health` names it; the other one answers **400**); in public mode a visitor draws on the daily allowance
 (`KAVACH_PUBLIC_MODEL_RUNS`) and the operator is unlimited. Integration flags identify available integrations; they do not prove a remote MCP server or model
 request succeeded. Telegram is `{ enabled: false }` when disabled; otherwise it includes `running`, `paired`, `bot`,
 `pairing_code`, and `last_error`. The pairing code is `null` once paired. `webhook` is `{ enabled: false }` when
@@ -201,10 +201,10 @@ Audit entry `kind` values are `run_started`, `decision`, `approval_requested`, `
 | Method & path | Body or query | Returns |
 |---|---|---|
 | `GET /api/evals/variants` | — | `{ id, label }[]` for variants with an available saved report |
-| `GET /api/evals/latest` | `?variant=scripted` (default), `openai`, or `scripted-judge` | `EvalReport \| null` |
+| `GET /api/evals/latest` | `?variant=scripted` (default), `claude`, `openai`, or `scripted-judge` | `EvalReport \| null` |
 | `POST /api/evals/run` | `{ agent_mode?: AgentMode }` | Full `EvalReport` after execution finishes |
 
-POST defaults to `scripted` and accepts `scripted` or available `openai` mode; HTTP requests do not enable the optional reviewer judge.
+POST defaults to `scripted` and accepts `scripted` or the available live mode; HTTP requests do not enable the optional reviewer judge.
 `scripted-judge` reports are read through the variants endpoint; generating them requires the CLI `--judge` option.
 An evaluation owns fresh gateways, a worker thread and a separate event loop. It leaves live run state alone and
 keeps health checks, SSE and approvals responsive. A second evaluation returns **409** until the worker completes.
@@ -242,7 +242,7 @@ hero demo. Unknown page paths return 404. This endpoint never browses an externa
 type Verdict = "allow" | "allow_redacted" | "needs_approval" | "block";
 type Severity = "info" | "low" | "medium" | "high" | "critical";
 type Owasp = "ASI01" | "ASI02" | "ASI03" | "ASI04" | "ASI05" | "ASI06" | "ASI07" | "ASI08" | "ASI09" | "ASI10";
-type AgentMode = "scripted" | "openai";
+type AgentMode = "scripted" | "claude" | "openai";
 
 interface Action {
   tool: string;
@@ -288,7 +288,7 @@ interface Integrations {
   telegram: { enabled: boolean; running?: boolean; paired?: boolean; bot?: string | null; pairing_code?: string | null; last_error?: string | null };
   webhook: { enabled: boolean; host?: string; format?: "json" | "slack" | "discord"; events?: string[];
              sent?: number; failed?: number; last_error?: string | null };
-  openai: boolean; mcp_proxy: true; agents_sdk: true; public: boolean;
+  openai: boolean; claude: boolean; mcp_proxy: true; agents_sdk: true; public: boolean;
 }
 
 interface ObservedContent { source: "web" | "memory" | "agent" | "tool"; origin: string; text: string; }

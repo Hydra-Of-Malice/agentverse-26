@@ -117,7 +117,7 @@ class ScenarioRunner:
         try:
             if sc.setup:
                 sc.setup(world)
-            if run["agent_mode"] == "openai":
+            if run["agent_mode"] in ("openai", "claude"):
                 from .llm_agent import run_llm_agent
                 await run_llm_agent(self.k, sc, world, run, run["protected"])
             else:

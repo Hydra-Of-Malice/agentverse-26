@@ -41,6 +41,16 @@ from kavach.llm import agent_model, make_client  # OpenAI, or Azure OpenAI
 tools = {"pay": Tool(pay_fn, "Pay a merchant by UPI.", {"type": "object", "properties": {...}})}
 answer = await run_guarded(make_client(), agent_model(), session, tools)`,
   },
+  {
+    id: "claude",
+    label: "Claude",
+    lang: "python",
+    code: `from kavach.integrations.messages_loop import Tool, run_guarded
+from kavach.llm import agent_model, make_claude_client
+
+tools = {"pay": Tool(pay_fn, "Pay a merchant by UPI.", {"type": "object", "properties": {...}})}
+answer = await run_guarded(make_claude_client(), agent_model("claude"), session, tools)`,
+  },
 ];
 
 const PY = /(#.*$)|("(?:[^"\\]|\\.)*")|\b(from|import|await|async|def|return|as)\b|\b([A-Za-z_]\w*)(?=\()|(⟦\w+⟧)/gm;

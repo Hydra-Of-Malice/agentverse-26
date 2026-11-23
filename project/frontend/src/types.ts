@@ -93,7 +93,8 @@ export interface RunCounts {
   blocked: number;
 }
 
-export type AgentMode = "scripted" | "openai";
+export type LiveMode = "claude" | "openai";
+export type AgentMode = "scripted" | LiveMode;
 export type RunStatus = "running" | "waiting_approval" | "completed" | "failed";
 
 export interface Run {
@@ -163,7 +164,8 @@ export interface Health {
   llm: {
     enabled: boolean;
     model: string | null;
-    provider?: "azure" | "openai" | null;
+    provider?: "anthropic" | "azure" | "openai" | null;
+    live_mode?: LiveMode | null; // the agent mode a live run must ask for; null when no model works
     agent_model?: string | null;
     last_error?: string | null;
     calls_today?: number;
@@ -182,6 +184,7 @@ export interface Integrations {
     last_error?: string | null;
   };
   openai: boolean;
+  claude?: boolean;
   public?: boolean;
   operator?: boolean;
   webhook?: {
@@ -196,7 +199,7 @@ export interface Integrations {
 }
 
 export interface EvalVariant {
-  id: "scripted" | "openai" | "scripted-judge";
+  id: AgentMode | "scripted-judge";
   label: string;
 }
 

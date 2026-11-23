@@ -1,12 +1,13 @@
 # Render blueprint for the public Kavach demo: one Docker web service (API + dashboard + demo site).
 # Public mode: visitors get the scripted agent, web approvals and a read-only policy; no key is needed for that.
 # The `sync: false` entries are set in the Render dashboard (service → Environment), never in this file:
-#   OPENAI_API_KEY          live model agent and reviewer judge (or AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_API_KEY)
-#   KAVACH_OPERATOR_TOKEN   unlocks the kill switch, policy edits, live model and Telegram pairing for the team
+#   ANTHROPIC_API_KEY       live Claude agent and reviewer judge (OPENAI_API_KEY or AZURE_OPENAI_* work too)
 #   TELEGRAM_BOT_TOKEN      approvals on the operator's phone
 #   KAVACH_WEBHOOK_URL      one signed alert per security event (Slack, Discord or any JSON receiver)
 # The free plan has no persistent disk, so edited policies, audit logs and the Telegram pairing reset on each deploy.
 # On a paid plan add `disk: { name: kavach-data, mountPath: /data, sizeGB: 1 }` to the service to keep them.
+# KAVACH_OPERATOR_TOKEN unlocks the kill switch, policy edits, live model and Telegram pairing for the team. Render
+# generates it once; read it in the service's Environment tab.
 services:
   - type: web
     name: kavach
@@ -30,10 +31,10 @@ services:
         value: "6"
       - key: KAVACH_MODEL_DAILY_CALLS
         value: "1500"
-      - key: OPENAI_API_KEY
+      - key: ANTHROPIC_API_KEY
         sync: false
       - key: KAVACH_OPERATOR_TOKEN
-        sync: false
+        generateValue: true
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: KAVACH_WEBHOOK_URL

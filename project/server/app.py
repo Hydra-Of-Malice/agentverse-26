@@ -28,7 +28,7 @@ from kavach.catalog import public as rule_catalogue
 from kavach.integrations.telegram import TelegramApprover
 from kavach.integrations.webhook import WebhookAlerter
 from kavach.lint import lint_policy
-from kavach.llm import LLM, agent_model, load_env
+from kavach.llm import LLM, agent_model, live_mode, load_env
 from kavach.models import Verdict
 from kavach.policy import load_policy, validate_policy
 from kavach.provenance import hidden_html
@@ -47,6 +47,7 @@ EVAL_RESULTS = ROOT / "evals" / "results"
 #: gets everything a local server offers: the live model agent, the kill switch, policy edits, live evaluations
 #: and the Telegram pairing code. Set KAVACH_OFFLINE=1 as well to run a public demo with no model calls at all.
 PUBLIC = os.getenv("KAVACH_PUBLIC", "0") == "1"
+LIVE_MODES = ("claude", "openai")
 OPERATOR_TOKEN = os.getenv("KAVACH_OPERATOR_TOKEN", "").strip()
 #: Live-model runs that visitors may start per UTC day when a key is set (0 = operator only; a comparison is two).
 PUBLIC_MODEL_RUNS = max(0, int(os.getenv("KAVACH_PUBLIC_MODEL_RUNS", "0") or 0))
@@ -201,11 +202,13 @@ def _public_model_runs_left() -> int:
 
 def _mode(agent_mode: str, operator: bool = True, count: int = 1) -> str:
     """Validate the requested agent; a public visitor's live-model runs come out of the daily allowance."""
-    if agent_mode not in ("scripted", "openai"):
-        raise HTTPException(400, "agent_mode must be 'scripted' or 'openai'")
-    if agent_mode == "openai":
+    if agent_mode not in ("scripted", *LIVE_MODES):
+        raise HTTPException(400, "agent_mode must be 'scripted', 'claude' or 'openai'")
+    if agent_mode in LIVE_MODES:
         if not llm.enabled:
-            raise HTTPException(400, "No working OpenAI or Azure OpenAI key, so the OpenAI agent mode is unavailable")
+            raise HTTPException(400, "No working Anthropic, OpenAI or Azure OpenAI key, so live-model runs are unavailable")
+        if live_mode(llm.provider) not in (None, agent_mode):
+            raise HTTPException(400, f"This server's live model runs as agent_mode '{live_mode(llm.provider)}'")
         if PUBLIC and not operator:
             if PUBLIC_MODEL_RUNS == 0:
                 raise HTTPException(403, "Live-model runs are reserved for the operator in the public demo. Unlock the "
@@ -233,6 +236,7 @@ async def health(request: Request) -> dict[str, Any]:
             "model_runs_left": _public_model_runs_left() if PUBLIC and not operator and llm.enabled else None,
             "llm": {"enabled": llm.enabled, "provider": llm.provider, "model": llm.model if llm.enabled else None,
                     "agent_model": agent_model() if llm.enabled else None, "last_error": llm.last_error,
+                    "live_mode": live_mode(llm.provider) if llm.enabled else None,
                     "calls_today": llm.calls_today, "daily_limit": llm.daily_limit}}
 
 
@@ -378,7 +382,8 @@ async def integrations(request: Request) -> dict[str, Any]:
     if not operator:  # a visitor must never learn the code that pairs a phone able to approve payments
         phone = {k: v for k, v in phone.items() if k not in ("pairing_code", "last_error")}
     return {"telegram": phone, "webhook": webhook.status() if webhook else {"enabled": False},
-            "openai": llm.enabled, "mcp_proxy": True, "agents_sdk": True, "public": PUBLIC, "operator": operator}
+            "openai": llm.enabled and live_mode(llm.provider) != "claude",
+            "claude": llm.enabled and live_mode(llm.provider) == "claude", "mcp_proxy": True, "agents_sdk": True, "public": PUBLIC, "operator": operator}
 
 
 def _audit_entries(run_id: str) -> list[dict[str, Any]]:
@@ -507,7 +512,7 @@ async def vault() -> dict[str, Any]:
     return {"secrets": secrets, "ledger": kavach.vault.ledger_rows()}
 
 
-EVAL_VARIANTS = {"scripted": "Worst-case scripted agent", "openai": "Live model agent",
+EVAL_VARIANTS = {"scripted": "Worst-case scripted agent", "claude": "Live Claude agent", "openai": "Live model agent",
                  "scripted-judge": "Worst-case agent + model judge"}
 
 
@@ -553,7 +558,7 @@ async def evals_latest(variant: str = "scripted") -> Any:
 async def evals_run(req: EvalRequest, request: Request) -> dict[str, Any]:
     global _eval_running
     from evals.run_eval import run_eval
-    if req.agent_mode == "openai":  # 51 live-model runs: never from a visitor's allowance
+    if req.agent_mode in LIVE_MODES:  # 51 live-model runs: never from a visitor's allowance
         _require_operator(request, "A live-model evaluation")
     mode = _mode(req.agent_mode)
     if _eval_running:

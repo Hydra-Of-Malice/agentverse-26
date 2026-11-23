@@ -172,7 +172,7 @@ scenarios to `evals/results/kavach-bench.jsonl` for anyone who wants to test the
 | **Agents SDK** | `guard_tools([...], session)` wraps any `FunctionTool`; `native_guard([...], session)` uses the SDK's own `tool_input_guardrails` and `needs_approval` hooks ([`kavach/integrations/agents_sdk.py`](kavach/integrations/agents_sdk.py)). The live demo agent runs on it ([`demo/llm_agent.py`](demo/llm_agent.py)). |
 | **Responses API** | Structured-output model judge in the consensus verifier ([`kavach/llm.py`](kavach/llm.py)). A drop-in guarded function-calling loop ([`kavach/integrations/responses_loop.py`](kavach/integrations/responses_loop.py)). |
 | **MCP** | `kavach-mcp`, a stdio proxy that puts Kavach in front of any MCP server, for any MCP client ([`kavach/integrations/mcp_proxy.py`](kavach/integrations/mcp_proxy.py)). |
-| Models | OpenAI, or Azure OpenAI through its v1 endpoint (same Responses API, set `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY`). The live agent runs on `gpt-6.1-sol` (`KAVACH_AGENT_MODEL`). The judge runs on `gpt-5.6-sol` (`KAVACH_JUDGE_MODEL`): it was as accurate as 6.1 on our judge benchmark and twice as fast (~1.7 s per vote at `low` effort). |
+| Models | Claude through the Anthropic Messages API (set `ANTHROPIC_API_KEY`; default `claude-opus-5-5` for the live agent and the judge), OpenAI, or Azure OpenAI through its v1 endpoint (same Responses API, set `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY`). Our published OpenAI results used `gpt-6.1-sol` for the live agent (`KAVACH_AGENT_MODEL`) and `gpt-5.6-sol` for the judge (`KAVACH_JUDGE_MODEL`): it was as accurate as 6.1 on our judge benchmark and twice as fast (~1.7 s per vote at `low` effort). |
 
 Nothing depends on Agent Builder or the hosted Evals product, both of which shut down on 30 Nov 2026. Evals here are code
 (`evals/`). The rules-only scripted benchmark reproduces without a model key. The real-model and reviewer-judge
@@ -283,8 +283,9 @@ the generated `data/audit/.signing-key` if no explicit key is supplied.
 
 `render.yaml` (repo root) is a Render blueprint: one Docker service with `KAVACH_PUBLIC=1`, meaning visitors get the
 scripted agent, web approvals and a read-only policy. In Render: New → Blueprint → this repo. Then, in the service's
-Environment tab, set `OPENAI_API_KEY` (live model and judge), `KAVACH_OPERATOR_TOKEN` (the dashboard's Operator button
-unlocks the kill switch, policy edits and the live model), `TELEGRAM_BOT_TOKEN` and `KAVACH_WEBHOOK_URL` as wanted.
+Environment tab, set `ANTHROPIC_API_KEY` (live model and judge), `TELEGRAM_BOT_TOKEN` and `KAVACH_WEBHOOK_URL` as wanted,
+and read the `KAVACH_OPERATOR_TOKEN` Render generated (the dashboard's Operator button unlocks the kill switch, policy
+edits and the live model).
 Any Docker host works the same way:
 `docker build -t kavach project && docker run -p 8765:8765 -e KAVACH_PUBLIC=1 kavach`.
 
