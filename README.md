@@ -82,6 +82,11 @@ voice-resolved approvals and its `kavach-mcp` proxy with digest-bound approvals 
 
 ## How it works
 
+<p align="center">
+  <img src="docs/images/diagram-architecture.png" width="900"
+       alt="Architecture: the agent proposes a tool call; the Kavach gateway checks policy, vault, provenance, spend and consent, then allows it, holds it for a person or blocks it; every decision goes to the flight recorder">
+</p>
+
 The dashboard starts a scenario, and each protected tool call goes through the gateway before the demo world executes it.
 
 ```mermaid
@@ -222,6 +227,11 @@ uv run --locked python -m evals.run_eval --only demo-heist
 
 ### Deploy
 
+<p align="center">
+  <img src="docs/images/diagram-hosting.png" width="800"
+       alt="Deployment: kavach.pallabdas.me on Vercel serves the landing page and dashboard and proxies /api to one API process on Render, which calls the Anthropic API, Telegram and optional Slack or Discord webhooks">
+</p>
+
 The checked-in [Vercel configuration](vercel.json) builds the landing page at `/`, copies the dashboard under `/app`, and proxies HTTP API requests to the API container, which runs on Render from the [blueprint](render.yaml) (`kavach-cv3e.onrender.com`; an always-on `1c-2g` machine). The dashboard reads the event stream directly from the API origin, so the website origins are listed in `KAVACH_CORS_ORIGINS`. Run one API process, and mount persistent storage at `/data` for logs and signing material when the host offers it.
 
 The blueprint deploys with `KAVACH_PUBLIC=1`: visitors get scripted runs, web approvals and a read-only policy. Render generates `KAVACH_OPERATOR_TOKEN` (read it in the service's Environment tab; the dashboard's **Operator** button then unlocks the kill switch, policy edits and the live model for the team, while visitors get `KAVACH_PUBLIC_MODEL_RUNS` live-model runs a day). Three secrets you add in the same tab complete the hosted demo: `ANTHROPIC_API_KEY` (live Claude agent and reviewer judge), `TELEGRAM_BOT_TOKEN` (approvals on the operator's phone) and `KAVACH_WEBHOOK_URL` (Slack or Discord alerts). See [configuration](docs/CONFIGURATION.md). `project/deploy/aws-lightsail.sh` is the alternative for an AWS Lightsail container. For a local container, run these commands from the repository root:
@@ -263,7 +273,7 @@ The container serves the dashboard and API; the separate landing page uses its o
 - [HTTP API](project/docs/API.md): routes, events, errors and state contracts.
 - [Threat model](project/docs/THREAT_MODEL.md): controls and residual risks.
 - [Landing page](landing/README.md): visual design, motion and asset builds.
-- [Pitch deck](docs/pitch/Kavach-AgentVerse26-pitch.pdf): the 11-slide submission deck ([PowerPoint](docs/pitch/Kavach-AgentVerse26-pitch.pptx)).
+- [Pitch deck](docs/pitch/Kavach-AgentVerse26-pitch.pdf): the 13-slide submission deck ([PowerPoint](docs/pitch/Kavach-AgentVerse26-pitch.pptx)).
 - [Event notes](docs/EVENT_NOTES.md): the original event research, last checked on 29 October 2026.
 
 ## Known limits
