@@ -1,7 +1,7 @@
 # Feature inventory: HackIndia AI Agents Hackathon, May 2026 edition
 
-Compiled 22 Nov 2026 from the 42 READMEs saved in [`data/may-2026-ai-agents-readmes/`](data/may-2026-ai-agents-readmes/),
-the repo TSVs under `data/github-repos/` and the event record `data/hackindia-events/h18.json`. Seven READMEs are
+Compiled 22 Nov 2026 from 42 public READMEs saved locally in `data/may-2026-ai-agents-readmes/` (third-party text, not published in this repository),
+the repository lists under `data/github-repos/` (also kept local) and the event record `data/hackindia-events/h18.json`. Seven READMEs are
 empty placeholders and two are near-empty, so **33 READMEs have real content**. Citely (`teamcitelyapptech`) and
 FinPilot are AgentVerse '26 entries that were saved alongside; Citely is kept as a reference point because it is a
 likely competitor. None of the READMEs reports a placement.

@@ -66,7 +66,7 @@ HackIndia has run ~40 events (full list: `data/hackindia-events/INDEX.tsv`). The
 HackIndia team repos are **public**. That means you can study past entries — and everyone can see yours.
 
 ### Previous edition (May 2026): 1,000+ team repos, only **~42 with real code**
-Repos with substance (READMEs saved in `data/may-2026-ai-agents-readmes/`) cluster into:
+Repos with substance (READMEs saved locally in `data/may-2026-ai-agents-readmes/`, not published here) cluster into:
 
 | Theme | Examples | Saturation |
 |---|---|---|

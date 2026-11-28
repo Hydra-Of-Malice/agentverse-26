@@ -29,8 +29,9 @@ submission format. Do not treat historical benchmark reports as a fresh remote-s
 | Alert webhooks | Signed POSTs for Slack, Discord or JSON receivers, tested against a mock transport | `kavach/integrations/webhook.py`, `tests/test_webhook.py` |
 | Agents SDK native hooks and browser adapter | `native_guard` (tool guardrail + `needs_approval`); `guard_page` for Playwright with read-back verification | `kavach/integrations/agents_sdk.py`, `kavach/integrations/browser.py`, their tests |
 | Regression gate and benchmark | `run_eval --check --sarif` in CI (push and weekly); `kavach-bench.jsonl` | `evals/`, `.github/workflows/quality.yml` |
-| Final demo video and pitch deck | Assigned to teammates; final files/links are not present in this checklist | `docs/OPEN_QUESTIONS.md` |
-| HackIndia team repository / submission receipt | Team repository URL and completed submission have not been recorded | `docs/OPEN_QUESTIONS.md` |
+| Pitch deck | 11 slides, PowerPoint and PDF (28 Nov 2026) | `../../docs/pitch/` |
+| Final demo video | Recording in progress; add the link to the README before the 5 Dec freeze | `docs/DEMO_SCRIPT.md` |
+| HackIndia submission | Team Vulcan submits on its HackIndia team page: problem statement, idea, one project .zip, then "Mark as submitted" | `docs/OPEN_QUESTIONS.md` |
 | License and authors | MIT, Aditya Arnav and Pallab Das | `LICENSE`, `README.md` |
 
 ## Features outside the shipped demo

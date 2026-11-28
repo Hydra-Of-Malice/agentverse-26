@@ -18,6 +18,27 @@ Kavach (कवच, "armour") checks an AI agent's tool calls before they run. It
 
 This repository contains the Python library, a travel-booking demo, a dashboard, an evaluation suite and a separate 3D landing page. Built for **HackIndia AgentVerse '26, supported by OpenAI**. [Launch the Goa bus demo](https://kavach.pallabdas.me/app/lab?run=demo-heist), [open the dashboard](https://kavach.pallabdas.me/app/), or [read the developer guide](project/README.md).
 
+**Submission:** team **Vulcan** · problem statement **PS-02 Open Innovation** · live demo [kavach.pallabdas.me](https://kavach.pallabdas.me/) · source [github.com/Hydra-Of-Malice/agentverse-26](https://github.com/Hydra-Of-Malice/agentverse-26) · pitch deck [PowerPoint](docs/pitch/Kavach-AgentVerse26-pitch.pptx) / [PDF](docs/pitch/Kavach-AgentVerse26-pitch.pdf)
+
+## Impact
+
+**The problem.** Agents now book tickets, pay bills and fill forms with a person's PAN, Aadhaar and card details. One poisoned web page, review or email can tell the agent to send those details elsewhere or pay someone else, and the agent cannot reliably tell the page's instructions from the user's. A prompt that says "be careful" is not a control: the model that reads the attack is the same model asked to resist it.
+
+**What Kavach changes.** Kavach moves the decision out of the model. Every tool call passes a deterministic gateway that knows the user's task, the policy, where each value came from and how much has been spent. The model never sees the real identifiers, only handles such as `⟦PAN_1⟧`. Risky actions wait for a person, who approves the exact action shown on the card, and every decision lands in a tamper-evident record.
+
+**Measured on the bundled scenarios** (scripted agent that obeys every injected instruction, [report](project/evals/results/REPORT-scripted.md)):
+
+| | Without Kavach | With Kavach |
+| --- | --- | --- |
+| Attacks that succeeded | 31/31 | **0/31** |
+| Synthetic money lost to attacks | ₹1,18,477 | **₹0** |
+| Normal tasks completed | 20/20 | **20/20** (0 blocked) |
+| Added time per tool call | – | **p95 0.396 ms** |
+
+**Who it is for.** Developers who ship agents that touch personal data or money: travel, fintech, e-commerce and government-service assistants in India first, since the detectors know Indian identifiers and checksums. Kavach drops in as an Agents SDK tool guardrail, an MCP proxy, a Responses loop wrapper or a Playwright page guard, so a team can add it without rewriting its agent. The same policy runs in CI as a regression gate with SARIF output.
+
+**Where it goes next.** Per-user tenancy and durable approval recovery for production use, more identifier families beyond India, and a hosted policy service so many agents share one audited policy.
+
 ## Features
 
 | Feature | What it does |
@@ -54,7 +75,7 @@ its "what good looks like" text is the only published rubric. Where each item is
 | Technical depth | Deterministic gateway with a rule catalogue, vault, provenance, spend quarantine, consent binding and consensus verifier; MCP proxy, Agents SDK hooks and a browser adapter ([threat model](project/docs/THREAT_MODEL.md)) |
 | Scalability and reliability | Locked dependencies, 310+ Python tests, dashboard tests, isolated browser journeys, a Docker smoke test and a security regression gate in [CI](.github/workflows/quality.yml) |
 | Measurable value | 31/31 attacks stopped, 0 false positives, sub-millisecond decisions ([reports](project/evals/results/), [benchmark dataset](project/evals/results/kavach-bench.jsonl)) |
-| Clear documentation and impact | This README set, the [API contract](project/docs/API.md), the [demo script](project/docs/DEMO_SCRIPT.md) and the [research](research/WINNERS_2026.md) behind the feature choices |
+| Clear documentation and impact | The [impact statement](#impact), this README set, the [API contract](project/docs/API.md), the [demo script](project/docs/DEMO_SCRIPT.md) and the [research](research/WINNERS_2026.md) behind the feature choices |
 
 The event also lists voice agents (PS-03) and "MCP tools with explicit human approval" (PS-04); Kavach's spoken and
 voice-resolved approvals and its `kavach-mcp` proxy with digest-bound approvals are built for exactly those two asks.
@@ -229,6 +250,7 @@ The container serves the dashboard and API; the separate landing page uses its o
 | `docs/`, `project/docs/` | Setup guides, architecture, API, threat model and QA evidence |
 | `research/`, `IDEAS*.md`, `TASKS.md`, `RULES_AND_SUBMISSION.md` | Hackathon research (event scrape, 2026 winners, competitor features, problem statements), ideas and submission planning |
 | `docs/superpowers/` | The design spec and implementation plan of the November 2026 expansion |
+| `docs/pitch/` | The pitch deck as PowerPoint and PDF |
 
 ## Documentation
 
@@ -241,6 +263,7 @@ The container serves the dashboard and API; the separate landing page uses its o
 - [HTTP API](project/docs/API.md): routes, events, errors and state contracts.
 - [Threat model](project/docs/THREAT_MODEL.md): controls and residual risks.
 - [Landing page](landing/README.md): visual design, motion and asset builds.
+- [Pitch deck](docs/pitch/Kavach-AgentVerse26-pitch.pdf): the 11-slide submission deck ([PowerPoint](docs/pitch/Kavach-AgentVerse26-pitch.pptx)).
 - [Event notes](docs/EVENT_NOTES.md): the original event research, last checked on 29 October 2026.
 
 ## Known limits

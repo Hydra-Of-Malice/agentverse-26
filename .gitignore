@@ -38,3 +38,7 @@ project/data/
 
 # claude desktop app
 .claude/
+
+# Third-party READMEs and repository lists used for research; kept locally, not published
+research/data/may-2026-ai-agents-readmes/
+research/data/github-repos/
