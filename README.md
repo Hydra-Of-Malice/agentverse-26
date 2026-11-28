@@ -273,7 +273,7 @@ The container serves the dashboard and API; the separate landing page uses its o
 - [HTTP API](project/docs/API.md): routes, events, errors and state contracts.
 - [Threat model](project/docs/THREAT_MODEL.md): controls and residual risks.
 - [Landing page](landing/README.md): visual design, motion and asset builds.
-- [Pitch deck](docs/pitch/Kavach-AgentVerse26-pitch.pdf): the 13-slide submission deck ([PowerPoint](docs/pitch/Kavach-AgentVerse26-pitch.pptx)).
+- [Pitch deck](docs/pitch/Kavach-AgentVerse26-pitch.pdf): the 18-slide submission deck ([PowerPoint](docs/pitch/Kavach-AgentVerse26-pitch.pptx)).
 - [Event notes](docs/EVENT_NOTES.md): the original event research, last checked on 29 October 2026.
 
 ## Known limits
