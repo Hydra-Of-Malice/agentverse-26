@@ -137,7 +137,7 @@ def _sarif_shell(version: str, rules: dict[str, dict[str, Any]], results: list[d
                  properties: dict[str, Any]) -> dict[str, Any]:
     return {"$schema": SARIF_SCHEMA, "version": "2.1.0",
             "runs": [{"tool": {"driver": {"name": "Kavach", "version": version, "semanticVersion": version,
-                                          "informationUri": "https://github.com/Hydra-Of-Malice/agentverse-26",
+                                          "informationUri": "https://github.com/Hydra-Of-Malice/Kavach-Agentverse2026",
                                           "rules": list(rules.values())}},
                       "results": results, "properties": properties}]}
 

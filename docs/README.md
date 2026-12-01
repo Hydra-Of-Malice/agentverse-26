@@ -33,7 +33,7 @@ Sources: [Python package and commands](../project/pyproject.toml), [HTTP server]
 A maintainer with repository-settings access can set the website, description and topics with:
 
 ```sh
-gh repo edit Hydra-Of-Malice/agentverse-26 --homepage https://kavach.pallabdas.me/ --description "Kavach checks AI agent tool calls against a policy, binds approvals to actions, and records tamper-evident audit logs." --add-topic ai-agents --add-topic prompt-injection --add-topic agent-safety --add-topic openai-agents-sdk --add-topic mcp --add-topic python --add-topic react
+gh repo edit Hydra-Of-Malice/Kavach-Agentverse2026 --homepage https://kavach.pallabdas.me/ --description "Kavach checks AI agent tool calls against a policy, binds approvals to actions, and records tamper-evident audit logs." --add-topic ai-agents --add-topic prompt-injection --add-topic agent-safety --add-topic openai-agents-sdk --add-topic mcp --add-topic python --add-topic react
 ```
 
 To set the repository's social preview, upload [the hero image](images/hero.png) in **Settings → General → Social preview**.

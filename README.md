@@ -18,7 +18,7 @@ Kavach (कवच, "armour") checks an AI agent's tool calls before they run. It
 
 This repository contains the Python library, a travel-booking demo, a dashboard, an evaluation suite and a separate 3D landing page. Built for **HackIndia AgentVerse '26, supported by OpenAI**. [Launch the Goa bus demo](https://kavach.pallabdas.me/app/lab?run=demo-heist), [open the dashboard](https://kavach.pallabdas.me/app/), or [read the developer guide](project/README.md).
 
-**Submission:** team **Vulcan** · problem statement **PS-02 Open Innovation** · live demo [kavach.pallabdas.me](https://kavach.pallabdas.me/) · source [github.com/Hydra-Of-Malice/agentverse-26](https://github.com/Hydra-Of-Malice/agentverse-26) · pitch deck [PowerPoint](docs/pitch/Kavach-AgentVerse26-pitch.pptx) / [PDF](docs/pitch/Kavach-AgentVerse26-pitch.pdf)
+**Submission:** team **Vulcan** · problem statement **PS-02 Open Innovation** · live demo [kavach.pallabdas.me](https://kavach.pallabdas.me/) · source [github.com/Hydra-Of-Malice/Kavach-Agentverse2026](https://github.com/Hydra-Of-Malice/Kavach-Agentverse2026) · pitch deck [PowerPoint](docs/pitch/Kavach-AgentVerse26-pitch.pptx) / [PDF](docs/pitch/Kavach-AgentVerse26-pitch.pdf)
 
 ## Impact
 
@@ -181,8 +181,8 @@ See [third-party notices](THIRD_PARTY_NOTICES.md) for upstream links and package
 Install [Git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Node.js 24 LTS](https://nodejs.org/). The package supports Python 3.11+; this setup uses Python 3.12, matching CI. `uv` manages the Python environment from the lockfile.
 
 ```sh
-git clone https://github.com/Hydra-Of-Malice/agentverse-26.git
-cd agentverse-26/project
+git clone https://github.com/Hydra-Of-Malice/Kavach-Agentverse2026.git
+cd Kavach-Agentverse2026/project
 uv sync --locked --all-extras --python 3.12
 npm --prefix frontend ci
 npm --prefix frontend run build

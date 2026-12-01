@@ -13,7 +13,7 @@ export const LINKS = {
   attackLab: `${DEMO_URL}/lab`,
   evals: `${DEMO_URL}/evals`,
   integrate: `${DEMO_URL}/integrate`,
-  repo: "https://github.com/Hydra-Of-Malice/agentverse-26",
+  repo: "https://github.com/Hydra-Of-Malice/Kavach-Agentverse2026",
   event: "https://hackindia.org/2026/agentverse-26-supported-by-openai",
   aditya: "https://github.com/Hydra-Of-Malice",
   pallab: "https://github.com/PDGamerSG",
