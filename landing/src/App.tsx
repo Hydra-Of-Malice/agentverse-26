@@ -41,10 +41,10 @@ export function App() {
     ScrollTrigger.addEventListener("refresh", measureMarkers);
 
     let minimumTimer: ReturnType<typeof setTimeout>;
-    const minTime = new Promise<void>((r) => { minimumTimer = setTimeout(r, reducedMotion ? 200 : 1500); });
+    const minTime = new Promise<void>((r) => { minimumTimer = setTimeout(r, reducedMotion ? 200 : 900); });
     // Bound the entire boot, including the scene's code download and fonts. Late assets can
     // still fill in after the content is usable; a stalled connection never traps the visitor.
-    const LOAD_BUDGET_MS = 9000;
+    const LOAD_BUDGET_MS = 6000;
     let budgetTimer: ReturnType<typeof setTimeout>;
     const budget = new Promise<void>((r) => { budgetTimer = setTimeout(r, LOAD_BUDGET_MS); });
     const el = canvas.current;

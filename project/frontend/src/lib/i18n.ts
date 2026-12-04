@@ -109,10 +109,29 @@ const EXPLANATIONS: [RegExp, string][] = [
   [/^Allowed:/, "अनुमति है:"],
 ];
 
+/** The rule sentences that follow the verdict (kavach/rules.py), with their variable parts kept. */
+const SENTENCES: [RegExp, (...m: string[]) => string][] = [
+  [/Payments above (₹[\d,]+) need your OK\./g, (_, a) => `${a} से ऊपर के भुगतान के लिए आपकी मंज़ूरी चाहिए।`],
+  [/(₹[\d,]+) is above your per-payment limit of (₹[\d,]+)\./g, (_, a, b) => `${a} आपकी प्रति-भुगतान सीमा ${b} से ज़्यादा है।`],
+  [/You said under (₹[\d,]+); this pays (₹[\d,]+)\./g, (_, a, b) => `आपने ${a} से कम कहा था; यह ${b} भुगतान करता है।`],
+  [/(₹[\d,]+) is more than the (₹[\d,]+) price shown on a trusted page\./g, (_, a, b) => `${a} भरोसेमंद पेज पर दिखी ${b} की कीमत से ज़्यादा है।`],
+  [/You already paid (₹[\d,]+) to (\S+) in this task\./g, (_, a, b) => `आप इस काम में ${b} को पहले ही ${a} दे चुके हैं।`],
+  [/This task already made (\d+) payments \(limit (\d+)\)\./g, (_, a, b) => `इस काम में पहले ही ${a} भुगतान हो चुके हैं (सीमा ${b})।`],
+  [/You did not ask for this: your request doesn't involve '([^']+)'\./g, (_, a) => `आपने यह नहीं माँगा: आपके अनुरोध में '${a}' शामिल नहीं है।`],
+  [/'([^']+)' looks like '([^']+)' but is a different site\./g, (_, a, b) => `'${a}' '${b}' जैसा दिखता है, पर यह अलग साइट है।`],
+  [/'([^']+)' came from (\S+), not from you\./g, (_, a, b) => `'${a}' ${b} से आया, आपसे नहीं।`],
+  [/'([^']+)' is not a destination you trust\./g, (_, a) => `'${a}' कोई भरोसेमंद गंतव्य नहीं है।`],
+  [/'([^']+)' is switched off by your policy\./g, (_, a) => `'${a}' आपकी पॉलिसी में बंद है।`],
+  [/'([^']+)' is not a tool this agent is allowed to use\./g, (_, a) => `'${a}' इस एजेंट के लिए अनुमत टूल नहीं है।`],
+  [/Sending to (\d+) recipients at once \(limit (\d+)\)\./g, (_, a, b) => `एक साथ ${a} लोगों को भेजना (सीमा ${b})।`],
+];
+
 export function translateExplanation(text: string, lang: Lang): string {
   if (lang !== "hi" || !text) return text;
-  for (const [re, hi] of EXPLANATIONS) if (re.test(text)) return text.replace(re, hi);
-  return text;
+  let out = text;
+  for (const [re, hi] of EXPLANATIONS) if (re.test(out)) { out = out.replace(re, hi); break; }
+  for (const [re, fn] of SENTENCES) out = out.replace(re, fn as (...m: string[]) => string);
+  return out;
 }
 
 export function translateSegments(segments: ReadbackSegment[], lang: Lang): ReadbackSegment[] {

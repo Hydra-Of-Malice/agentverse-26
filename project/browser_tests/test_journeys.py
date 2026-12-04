@@ -9,7 +9,7 @@ import pytest
 from playwright.sync_api import expect
 
 
-# The app bounds boot at 9 s; allow the loader's exit transition within a fixed 12 s gate.
+# The app bounds boot at 6 s; allow the loader's exit transition within a fixed 12 s gate.
 LANDING_READY_TIMEOUT_MS = 12_000
 
 

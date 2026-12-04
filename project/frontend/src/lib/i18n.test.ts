@@ -15,7 +15,8 @@ describe("Hindi read-back", () => {
   });
   it("translates the leading verdict sentence of an explanation", () => {
     expect(translateExplanation("Blocked. 'x@evil.in' came from the page.", "hi")).toBe("रोक दिया गया। 'x@evil.in' came from the page.");
-    expect(translateExplanation("Needs your OK. Payments above ₹2,000 need your OK.", "hi")).toContain("आपकी मंज़ूरी चाहिए।");
+    expect(translateExplanation("Needs your OK. Payments above ₹2,000 need your OK.", "hi")).toBe("आपकी मंज़ूरी चाहिए। ₹2,000 से ऊपर के भुगतान के लिए आपकी मंज़ूरी चाहिए।");
+    expect(translateExplanation("Needs your OK. Payments above ₹2,000 need your OK.", "en")).toBe("Needs your OK. Payments above ₹2,000 need your OK.");
     expect(translateSegments([{ label: "To", value: "x", risk: "high", note: "never mentioned in your request" }], "hi")[0]).toMatchObject({ label: "किसे", note: "आपके अनुरोध में कभी नहीं था" });
   });
 });
